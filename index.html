@@ -804,6 +804,27 @@
   .bsd { font-size: .74rem; font-weight: 500; color: var(--muted); letter-spacing: .02em; }
   .sitelogo { height: 52px; width: auto; filter: drop-shadow(0 3px 8px rgba(33,120,255,.25)); }
   @media (min-width: 900px) { #nav { top: 62px !important; height: calc(100vh - 62px) !important; } }
+  .mail-prev { text-align: start; background: rgba(255,255,255,.8); border: 1px solid rgba(30,70,140,.12); border-radius: 14px; padding: 10px 14px; margin-bottom: 10px; }
+  .mail-prev summary { cursor: pointer; font-weight: 700; color: var(--primary-d); }
+  .mail-prev .mp-h { margin-top: 10px; font-size: .88rem; color: var(--muted); }
+  .mail-prev .mp-h b { color: var(--text); }
+  .mail-prev pre { white-space: pre-wrap; word-break: break-word; font: inherit; font-size: .92rem; line-height: 1.55; margin: 8px 0 0; max-height: 320px; overflow: auto; direction: rtl; text-align: right; }
+  .tpl-mode .stats, .tpl-mode .afilters { display: none; }
+  .tpl { display: grid; gap: 14px; padding: 4px 0 24px; }
+  .tpl .card { background: #fff; border-radius: 16px; padding: 16px; box-shadow: var(--soft); display: grid; gap: 12px; }
+  .tpl h3 { margin: 0; font-size: 1.05rem; }
+  .tpl .presets { display: grid; gap: 8px; }
+  .tpl .preset { text-align: start; border: 1.5px solid var(--hair); background: #fff; border-radius: 12px; padding: 12px 14px; font-weight: 600; cursor: pointer; }
+  .tpl .preset.on { border-color: var(--primary); background: var(--primary-bg); color: var(--primary-d); }
+  .tpl label.f { display: grid; gap: 6px; font-weight: 600; font-size: .9rem; color: var(--muted); }
+  .tpl input[type=text], .tpl textarea { font: inherit; padding: 10px 12px; border: 1.5px solid var(--hair); border-radius: 10px; background: #fff; color: var(--text); width: 100%; box-sizing: border-box; }
+  .tpl textarea { min-height: 64px; resize: vertical; }
+  .tpl .tgl { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--text); }
+  .tpl .hint2 { font-size: .8rem; color: var(--muted); margin: 0; }
+  .tpl pre.preview { white-space: pre-wrap; word-break: break-word; font: inherit; font-size: .9rem; line-height: 1.55; background: #f5f8fd; border-radius: 12px; padding: 12px; margin: 0; max-height: 380px; overflow: auto; direction: rtl; text-align: right; }
+  .tpl .save-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .tpl .save-msg { font-weight: 600; color: var(--muted); }
+  @media (min-width: 900px) { .tpl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } .tpl .wide { grid-column: 1 / -1; } }
 </style>
 </head>
 <body>
@@ -960,6 +981,7 @@
       <p class="lead" id="done-lead"></p>
       <span class="status-pill" id="done-status"></span>
       <div class="done-actions">
+        <details class="mail-prev" id="d-prevbox"><summary>תצוגה מקדימה של המייל</summary><div id="d-prev"></div></details>
         <button id="d-mail" class="cta" type="button">פתיחת מייל למנהל</button>
         <button id="d-copy" class="btn2" type="button">העתקת האפיון</button>
         <button id="d-sent" class="btn2 ok" type="button">סימנתי כנשלח</button>
@@ -1043,6 +1065,7 @@
     <button class="atab on" data-tab="sessions" type="button" role="tab">לפי סשן</button>
     <button class="atab" data-tab="feed" type="button" role="tab">יומן חי</button>
     <button class="atab" data-tab="specs" type="button" role="tab">אפיונים</button>
+    <button class="atab" data-tab="templates" type="button" role="tab">תבניות שליחה</button>
   </div>
   <div class="afilters">
     <button class="achip on" data-f="all" type="button">הכול</button>

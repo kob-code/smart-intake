@@ -1,6 +1,6 @@
 // ממשק המנהל: יומן האירועים של כל הסוכנים, בזמן אמת. מוצג רק למנהל.
 import { isAdmin, watchEvents } from "./events.js";
-import { watchAllSpecs, STATUS } from "./specs.js";
+import { watchAllSpecs, STATUS, DEFAULT_TEMPLATE, TEMPLATE_PRESETS, getTemplate, saveTemplate, buildSummary } from "./specs.js";
 
 const $ = (id) => document.getElementById(id);
 const STEP_NAMES = { 1: "סוג לקוח", 2: "פרטי לקוח", 3: "מעבר", 4: "בחירת מוצרים", 5: "שאלות המוצרים", 6: "סיכום", 7: "סיום" };
@@ -40,6 +40,10 @@ export function describe(ev) {
     case "product_selected": return `סימן מוצר: ${iso(d.name)}`;
     case "product_deselected": return `ביטל סימון מוצר: ${iso(d.name)}`;
     case "sub_selected": return `${iso(d.product)}: בחר ${iso(d.name)}`;
+    case "sub_toggled": return `${iso(d.product)}: ${d.on ? "סימן" : "ביטל סימון"} ${iso(d.name)}`;
+    case "erp_db_selected": return `בחר מסד נתונים ב-${iso(d.erp)}: ${iso(d.db)}`;
+    case "spec_cancelled": return `ביטל את האפיון`;
+    case "spec_cancel_undone": return `ביטל את הביטול של האפיון`;
     case "sub_changed": return `${iso(d.product)}: שינה מ-${iso(d.fromName)} ל-${iso(d.name)}`;
     case "products_done": return `סיים לבחור מוצרים: ${iso((d.products || []).join(", "))}`;
     case "product_done": return `סיים את השאלות של ${iso(d.name)}`;
@@ -135,8 +139,79 @@ function eventRow(ev, withAgent) {
   return row;
 }
 
+/* ---------- תבניות שליחה ---------- */
+let tplBuilt = false;
+const SAMPLE = {
+  id: "sample", status: "completed", agent: "שם הסוכן", email: "agent@example.com",
+  customer: { type: "new", name: "חברת לדוגמה", code: "C100", erp: "priority" },
+  products: ["smadar", "docserver", "smadarmobile"], subs: { smadarmobile: "pro" },
+  answers: { smadar: { stations: 3, barcode: "no", smartcard: "no" }, docserver: { channels: ["sms", "mail"], attachments: "yes" }, smadarmobile: { drivers: 12, dispatchers: 2 }, __shared: { conn: "api_ours", sh: "tosend" } },
+};
+function buildTemplates() {
+  const box = $("admin-list");
+  box.replaceChildren();
+  const t = { ...DEFAULT_TEMPLATE, ...getTemplate() };
+  const wrap = el("div", "tpl");
+  const msg = el("span", "save-msg", "");
+  const pre = el("pre", "preview");
+  const inputs = {};
+  const refresh = () => {
+    for (const [k, i] of Object.entries(inputs)) t[k] = i.type === "checkbox" ? i.checked : i.value;
+    const s = buildSummary(SAMPLE, { ...DEFAULT_TEMPLATE, ...t });
+    pre.textContent = `${s.mailTo ? `אל: ${s.mailTo}\n` : ""}נושא: ${s.mailSubject}\n\n${s.mailBody}`;
+  };
+
+  const c1 = el("div", "card");
+  c1.append(el("h3", "", "סגנון המייל"));
+  const presets = el("div", "presets");
+  const pbtns = {};
+  for (const [id, p] of Object.entries(TEMPLATE_PRESETS)) {
+    const b = el("button", "preset" + (t.preset === id ? " on" : ""), p.label); b.type = "button";
+    b.addEventListener("click", () => {
+      t.preset = id; inputs.showActions.checked = p.showActions; inputs.showFull.checked = p.showFull;
+      Object.entries(pbtns).forEach(([k, x]) => x.classList.toggle("on", k === id)); refresh();
+    });
+    pbtns[id] = b; presets.append(b);
+  }
+  c1.append(presets);
+  const tg = (key, label) => { const l = el("label", "tgl"); const i = document.createElement("input"); i.type = "checkbox"; i.checked = !!t[key]; inputs[key] = i; i.addEventListener("input", () => { Object.values(pbtns).forEach((x) => x.classList.remove("on")); t.preset = "custom"; refresh(); }); l.append(i, document.createTextNode(label)); return l; };
+  c1.append(tg("showActions", "להציג רשימת מה נדרש מהמנהל"), tg("showFull", "להציג את האפיון המלא"));
+
+  const c2 = el("div", "card");
+  c2.append(el("h3", "", "הטקסט"));
+  const fld = (key, label, multi) => { const l = el("label", "f", label); const i = document.createElement(multi ? "textarea" : "input"); if (!multi) i.type = "text"; i.value = t[key] ?? ""; inputs[key] = i; i.addEventListener("input", refresh); l.append(i); return l; };
+  c2.append(fld("to", "נמען ברירת מחדל (מייל המנהל, אפשר כמה מופרדים בפסיק)"), fld("subject", "נושא המייל"), fld("greeting", "פתיחה"), fld("intro", "משפט פתיחה", true),
+    fld("actionsTitle", "כותרת רשימת הפעולות"), fld("noActions", "טקסט כשאין פעולות"), fld("fullTitle", "כותרת האפיון המלא"), fld("closing", "סיום וחתימה", true));
+  c2.append(el("p", "hint2", "אפשר להשתמש בשדות: {customer} שם לקוח, {code} קוד לקוח, {customer_code} שם וקוד, {erp} מערכת, {type} סוג לקוח, {agent} שם הסוכן, {date} תאריך."));
+
+  const c3 = el("div", "card wide");
+  c3.append(el("h3", "", "תצוגה מקדימה (עם נתוני דוגמה)"), pre);
+  const row = el("div", "save-row");
+  const save = el("button", "cta", "שמירה לכל הסוכנים"); save.type = "button";
+  save.addEventListener("click", async () => {
+    refresh(); save.disabled = true; msg.textContent = "שומר...";
+    try { await saveTemplate({ ...t }); msg.textContent = "נשמר. כל הסוכנים יראו את התבנית החדשה"; }
+    catch (e) { msg.textContent = e?.code === "permission-denied" ? "אין הרשאה: כללי Firestore עדיין לא עודכנו" : "השמירה נכשלה"; }
+    save.disabled = false;
+  });
+  const reset = el("button", "btn2 sm", "איפוס לברירת מחדל"); reset.type = "button";
+  reset.addEventListener("click", () => {
+    for (const [k, i] of Object.entries(inputs)) { if (i.type === "checkbox") i.checked = !!DEFAULT_TEMPLATE[k]; else i.value = DEFAULT_TEMPLATE[k] ?? ""; }
+    Object.entries(pbtns).forEach(([k, x]) => x.classList.toggle("on", k === "full"));
+    t.preset = "full"; refresh(); msg.textContent = "הוחזר לברירת מחדל. לחץ שמירה כדי להחיל על כולם";
+  });
+  row.append(save, reset, msg); c3.append(row);
+  wrap.append(c1, c2, c3);
+  box.append(wrap);
+  tplBuilt = true;
+  refresh();
+}
+
 function render() {
   const listEl = $("admin-list");
+  $("admin-view").classList.toggle("tpl-mode", tab === "templates");
+  if (tab === "templates") { if (!tplBuilt) buildTemplates(); return; }
+  tplBuilt = false;
   if (lastError) {
     listEl.replaceChildren(el("p", "admin-empty",
       lastError.code === "permission-denied"

@@ -417,6 +417,15 @@ function renderDone() {
   $("done-status").classList.toggle("sent", sent);
   $("d-sent").classList.toggle("hidden", sent);
   $("d-mail").textContent = sent ? "פתיחת המייל שוב" : "פתיחת מייל למנהל";
+  const sm = buildSummary(spec);
+  const pv = $("d-prev");
+  pv.replaceChildren();
+  const hd = document.createElement("div"); hd.className = "mp-h";
+  hd.append(Object.assign(document.createElement("div"), { innerHTML: "" }));
+  const line = (k, val) => { const d = document.createElement("div"); d.append(Object.assign(document.createElement("b"), { textContent: k + " " }), document.createTextNode(val)); return d; };
+  if (sm.mailTo) hd.append(line("אל:", sm.mailTo));
+  hd.append(line("נושא:", sm.mailSubject));
+  pv.append(hd, Object.assign(document.createElement("pre"), { textContent: sm.mailBody }));
   return spec;
 }
 

@@ -7,7 +7,44 @@ import { productById, subLabel, erpById, erpBase, erpLabel, hasSub, TYPE_LABEL, 
 import { screenFor, getAnswer, formatAnswer, connOwner, selectedIds, SH_QUESTION, needsSH, arr } from "./questions.js";
 
 const COL = "specs";
-let db = null, user = null, stopMine = null;
+
+/* ---------- תבנית שליחה (מוגדרת על ידי המנהל, חלה על כולם) ---------- */
+export const DEFAULT_TEMPLATE = {
+  preset: "full",
+  to: "",
+  subject: "אפיון התקנה: {customer_code}",
+  greeting: "שלום,",
+  intro: "להלן אפיון התקנה ללקוח {customer_code}.",
+  actionsTitle: "נדרש ממך:",
+  noActions: "לא נדרשות פעולות מיוחדות ממך.",
+  fullTitle: "האפיון המלא:",
+  closing: "בברכה,\n{agent}",
+  showActions: true,
+  showFull: true,
+};
+export const TEMPLATE_PRESETS = {
+  full: { label: "מלא: מה נדרש מהמנהל + האפיון המלא", showActions: true, showFull: true },
+  short: { label: "תמציתי: רק מה נדרש מהמנהל", showActions: true, showFull: false },
+  spec: { label: "אפיון בלבד: בלי רשימת פעולות", showActions: false, showFull: true },
+};
+const TKEY = "si_send_template";
+let tpl = (() => { try { return { ...DEFAULT_TEMPLATE, ...JSON.parse(localStorage.getItem(TKEY) || "{}") }; } catch { return { ...DEFAULT_TEMPLATE }; } })();
+const tplListeners = new Set();
+export const getTemplate = () => tpl;
+export const onTemplate = (fn) => { tplListeners.add(fn); return () => tplListeners.delete(fn); };
+function setTpl(t) {
+  tpl = { ...DEFAULT_TEMPLATE, ...t };
+  try { localStorage.setItem(TKEY, JSON.stringify(tpl)); } catch { /* ignore */ }
+  tplListeners.forEach((f) => { try { f(tpl); } catch { /* ignore */ } });
+}
+export async function saveTemplate(t) {
+  const clean = { ...DEFAULT_TEMPLATE, ...t, updatedMs: Date.now(), updatedBy: user?.email || "" };
+  if (!db) throw new Error("no-db");
+  await setDoc(doc(db, "config", "sendTemplate"), clean);
+  setTpl(clean);
+}
+export const fillTpl = (str, v) => String(str ?? "").replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
+let db = null, user = null, stopMine = null, stopTpl = null;
 let cloud = [];           // מה שחזר מהענן (של המשתמש)
 const listeners = new Set();
 
@@ -18,8 +55,9 @@ function writeLocal(list) { try { localStorage.setItem(lsKey(), JSON.stringify(l
 export function initSpecs(app, u) {
   user = u;
   try { db = getFirestore(app); } catch { db = null; }
-  stopMine?.();
+  stopMine?.(); stopTpl?.();
   if (db) {
+    try { stopTpl = onSnapshot(doc(db, "config", "sendTemplate"), (snap) => { if (typeof snap.exists === "function" && snap.exists()) setTpl(snap.data()); }, () => {}); } catch { /* ignore */ }
     try {
       stopMine = onSnapshot(query(collection(db, COL), where("uid", "==", u.uid)),
         (snap) => { cloud = snap.docs.map((d) => ({ id: d.id, ...d.data() })); emit(); },
@@ -28,7 +66,7 @@ export function initSpecs(app, u) {
   }
   emit();
 }
-export function endSpecs() { stopMine?.(); stopMine = null; cloud = []; user = null; db = null; emit(); }
+export function endSpecs() { stopMine?.(); stopMine = null; stopTpl?.(); stopTpl = null; cloud = []; user = null; db = null; emit(); }
 
 export function listSpecs() {
   const map = new Map();
@@ -93,7 +131,7 @@ export function productLines(ctx, pid) {
   return { rows, auto, connNote };
 }
 
-export function buildSummary(spec) {
+export function buildSummary(spec, tOverride) {
   const ctx = ctxOf(spec);
   const erp = erpById(ctx.erp);
   const ids = selectedIds(ctx);
@@ -137,15 +175,24 @@ export function buildSummary(spec) {
   }
   if (sel("docrelay")) m.push(`- DocRelay: חיבור API מול Priority, מדפסות: ${A("docrelay").printers ?? "?"}.`);
   if (needsSH(ctx) && sh === "tosend") m.push("- יש לשלוח ללקוח את קבצי ה-SH.");
-  const mailBody = [
-    `שלום,`, `להלן אפיון התקנה ללקוח ${spec.customer.name}${spec.customer.code ? ` (${spec.customer.code})` : ""}.`, "",
-    m.length ? "נדרש ממך:" : "לא נדרשות פעולות מיוחדות ממך.", ...m, "", "האפיון המלא:", "", full,
-  ].join("\n");
-  return { text: full, mailSubject: `אפיון התקנה: ${spec.customer.name}${spec.customer.code ? ` (${spec.customer.code})` : ""}`, mailBody, managerLines: m };
+  const t = tOverride || tpl;
+  const v = {
+    customer: spec.customer.name, code: spec.customer.code || "",
+    customer_code: `${spec.customer.name}${spec.customer.code ? ` (${spec.customer.code})` : ""}`,
+    erp: ctx.erpLabel || "", agent: spec.agent || spec.email || "", date: new Date().toLocaleDateString("he-IL"),
+    type: TYPE_LABEL[ctx.type] || "",
+  };
+  const parts = [fillTpl(t.greeting, v), fillTpl(t.intro, v)].filter((x) => x.trim());
+  const blocks = [parts.join("\n")];
+  if (t.showActions) blocks.push([m.length ? fillTpl(t.actionsTitle, v) : fillTpl(t.noActions, v), ...m].join("\n"));
+  if (t.showFull) blocks.push([fillTpl(t.fullTitle, v), "", full].join("\n"));
+  if (t.closing?.trim()) blocks.push(fillTpl(t.closing, v));
+  const mailBody = blocks.filter((x) => x.trim()).join("\n\n");
+  return { text: full, mailSubject: fillTpl(t.subject, v), mailTo: (t.to || "").trim(), mailBody, managerLines: m };
 }
 
 export function mailtoFor(spec) {
   const s = buildSummary(spec);
-  return `mailto:?subject=${encodeURIComponent(s.mailSubject)}&body=${encodeURIComponent(s.mailBody)}`;
+  return `mailto:${encodeURIComponent(s.mailTo).replace(/%40/g, "@").replace(/%2C/g, ",")}?subject=${encodeURIComponent(s.mailSubject)}&body=${encodeURIComponent(s.mailBody)}`;
 }
 export { PRODUCTS, supports, arr, SH_QUESTION, connOwner, bidi };
