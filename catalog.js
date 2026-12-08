@@ -4,14 +4,28 @@ export const TYPE_LABEL = { new: "לקוח חדש", existing: "לקוח קיים
 // תגים: אותיות על רקע צבעוני בלבד. אפשר להחליף בלוגו רשמי על ידי מילוי השדה logo
 // (למשל logo: "erp/priority.png"), והקובץ יוצג במקום האותיות.
 export const ERPS = [
-  { id: "one",          name: "ONE",      mono: "ONE", colors: ["#26a69a", "#00796b"], logo: null },
-  { id: "priority",     name: "Priority", mono: "Pr",  colors: ["#42a5f5", "#1565c0"], logo: null },
-  { id: "sap",          name: "SAP",      mono: "SAP", colors: ["#7986cb", "#3949ab"], logo: null },
-  { id: "hashavshevet", name: "חשבשבת",   mono: "חש",  colors: ["#ffb74d", "#ef6c00"], logo: null },
-  { id: "financit",     name: "פיננסית",  mono: "פי",  colors: ["#f06292", "#c2185b"], logo: null },
-  { id: "nesher",       name: "נשר",      mono: "נש",  colors: ["#81c784", "#2e7d32"], logo: null },
+  { id: "one",          name: "ONE",      mono: "ONE", colors: ["#26a69a", "#00796b"], logo: "icons/erp/one.svg" },
+  { id: "priority",     name: "Priority", mono: "Pr",  colors: ["#42a5f5", "#1565c0"], logo: "icons/erp/priority.svg" },
+  { id: "priorityzoom", name: "Priority Zoom", mono: "Pz", base: "priority", colors: ["#26c6da", "#00838f"], logo: "icons/erp/priorityzoom.svg" },
+  { id: "sap",          name: "SAP",      mono: "SAP", colors: ["#7986cb", "#3949ab"], logo: "icons/erp/sap.svg",
+    dbs: [{ id: "sql", label: "SQL" }, { id: "hana", label: "HANA" }] },
+  { id: "hashavshevet", name: "חשבשבת",   mono: "חש",  colors: ["#ffb74d", "#ef6c00"], logo: "icons/erp/hashavshevet.svg" },
+  { id: "financit",     name: "פיננסית",  mono: "פי",  colors: ["#f06292", "#c2185b"], logo: "icons/erp/financit.svg" },
+  { id: "nesher",       name: "נשר",      mono: "נש",  colors: ["#81c784", "#2e7d32"], logo: "icons/erp/nesher.svg" },
+  { id: "other",        name: "אחר",      mono: "+",   colors: ["#90a4ae", "#546e7a"], logo: "icons/erp/other.svg", other: true },
 ];
 export const erpById = (id) => ERPS.find((e) => e.id === id);
+// ERP לוגי (Priority Zoom מתנהג כמו Priority)
+export const erpBase = (id) => erpById(id)?.base || id;
+// שם להצגה: כולל מסד נתונים (SAP) או שם חופשי (אחר)
+export function erpLabel(c = {}) {
+  const e = erpById(c.erp);
+  if (!e) return "";
+  let n = e.other ? (c.erpName?.trim() || e.name) : e.name;
+  const db = e.dbs?.find((d) => d.id === c.erpDb);
+  if (db) n += ` · ${db.label}`;
+  return n;
+}
 
 // erps: באילו ERP המוצר נתמך (אם חסר: בכולם). מחוץ לרשימה הכרטיס אפור.
 export const PRODUCTS = [
@@ -21,7 +35,7 @@ export const PRODUCTS = [
   { id: "smadarmobile", logo: "icons/logos/smadarmobile.svg", name: "Smadar Mobile",
     subs: [{ id: "pro", label: "Pro" }, { id: "regular", label: "רגיל" }] },
   { id: "doccycle", logo: "icons/logos/doccycle.svg",     name: "DocCycle",
-    subs: [{ id: "qr", label: "QR" }, { id: "cycle", label: "סבב חתימות" }] },
+    multiSub: true, subs: [{ id: "qr", label: "QR" }, { id: "cycle", label: "סבב חתימות" }] },
   { id: "winsert", logo: "icons/logos/winsert.svg",      name: "WInsert", desc: "חשבוניות במייל" },
   { id: "docrelay", logo: "icons/logos/docrelay.svg",     name: "DocRelay", erps: ["priority"] },
   { id: "custom",       name: "מותאם אישית", rtl: true },
@@ -31,7 +45,9 @@ export const supports = (pid, erp) => {
   const p = productById(pid);
   return !!p && (!p.erps || !erp || p.erps.includes(erp));
 };
-export const subLabel = (pid, sid) => productById(pid)?.subs?.find((o) => o.id === sid)?.label ?? sid;
+export const subList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+export const hasSub = (v, id) => subList(v).includes(id);
+export const subLabel = (pid, sid) => subList(sid).map((x) => productById(pid)?.subs?.find((o) => o.id === x)?.label ?? x).join(" + ");
 
 export function makeBadge(erp, small = false) {
   const el = document.createElement("span");

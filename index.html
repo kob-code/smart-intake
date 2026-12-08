@@ -780,6 +780,11 @@
   .set-row.stack { flex-direction: column; align-items: stretch; gap: 10px; }
   .txt-in { width: 100%; box-sizing: border-box; font: inherit; padding: 12px 14px; border: 1.5px solid var(--hair); border-radius: 12px; background: #fff; }
   .txt-in:focus { border-color: var(--primary); }
+  #erp-db { display: grid; gap: 8px; }
+  #erp-db .pick-label { font-weight: 700; color: var(--muted); font-size: .9rem; }
+  #erp-db .subs { display: flex; gap: 8px; }
+  #erp-db .seg { flex: 1; min-height: 46px; border-radius: 12px; border: 1.5px solid var(--hair); background: #fff; }
+  #erp-db .seg.on { background: var(--primary); color: #fff; border-color: var(--primary); }
 </style>
 </head>
 <body>
@@ -872,6 +877,11 @@
             <span class="pick-val" id="erp-val"></span>
           </button>
           <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="field hidden" id="erp-db"><span class="pick-label">סוג מסד נתונים ב-SAP</span><div class="subs" role="radiogroup" aria-label="סוג מסד נתונים"></div></div>
+        <div class="field hidden" id="erp-other">
+          <input id="erp-other-in" type="text" placeholder=" " autocomplete="off" maxlength="40">
+          <label for="erp-other-in">שם מערכת ה-ERP</label>
         </div>
       </form>
       <button id="cust-next" class="cta" type="button" disabled>המשך</button>

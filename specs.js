@@ -3,7 +3,7 @@
 import {
   getFirestore, doc, setDoc, collection, query, where, onSnapshot,
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-import { productById, subLabel, erpById, TYPE_LABEL, PRODUCTS, supports } from "./catalog.js";
+import { productById, subLabel, erpById, erpBase, erpLabel, hasSub, TYPE_LABEL, PRODUCTS, supports } from "./catalog.js";
 import { screenFor, getAnswer, formatAnswer, connOwner, selectedIds, SH_QUESTION, needsSH, arr } from "./questions.js";
 
 const COL = "specs";
@@ -73,7 +73,7 @@ export const isUnsent = (s) => s.status === "completed";
 const bidi = (t) => `⁨${t}⁩`;
 
 export function ctxOf(spec) {
-  return { type: spec.customer.type, erp: spec.customer.erp, products: new Set(spec.products), subs: spec.subs || {}, answers: spec.answers || {} };
+  return { type: spec.customer.type, erp: erpBase(spec.customer.erp), erpLabel: erpLabel(spec.customer), products: new Set(spec.products), subs: spec.subs || {}, answers: spec.answers || {} };
 }
 
 // שורות לכל מוצר: [{label, value}] + שורות אוטומטיות
@@ -96,7 +96,7 @@ export function buildSummary(spec) {
   const head = [
     `אפיון התקנה: ${spec.customer.name}${spec.customer.code ? ` (קוד ${spec.customer.code})` : ""}`,
     `סוג לקוח: ${TYPE_LABEL[ctx.type] || ""}`,
-    `מערכת ERP: ${erp?.name || ""}`,
+    `מערכת ERP: ${ctx.erpLabel || ""}`,
     `סוכן: ${spec.agent || spec.email || ""}`,
     "",
   ];
@@ -125,7 +125,7 @@ export function buildSummary(spec) {
   if (sel("doccycle")) {
     const a = A("doccycle");
     const ch = formatAnswer({ type: "multi", options: [{ id: "sms", label: "SMS" }, { id: "whatsapp", label: "WhatsApp" }] }, a.channels);
-    m.push(`- לפתוח סביבת עבודה DocCycle (${subLabel("doccycle", ctx.subs.doccycle) || ""})${ctx.subs.doccycle === "cycle" ? `, משתמשים: ${a.users ?? "?"}` : ""}${ch ? `, ערוצים: ${ch}` : ""}.`);
+    m.push(`- לפתוח סביבת עבודה DocCycle (${subLabel("doccycle", ctx.subs.doccycle) || ""})${hasSub(ctx.subs.doccycle, "cycle") ? `, משתמשים: ${a.users ?? "?"}` : ""}${ch ? `, ערוצים: ${ch}` : ""}.`);
   }
   if (sel("docserver")) {
     const ch = formatAnswer({ type: "multi", options: [{ id: "sms", label: "SMS" }, { id: "whatsapp", label: "WhatsApp" }, { id: "mail", label: "מייל" }] }, A("docserver").channels);

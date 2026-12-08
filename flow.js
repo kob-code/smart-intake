@@ -3,7 +3,7 @@
 
 const $ = (id) => document.getElementById(id);
 import { log, setCustomerGetter } from "./events.js";
-import { PRODUCTS, ERPS, productById, erpById, makeBadge, makeProductMark, TYPE_LABEL, supports, subLabel } from "./catalog.js";
+import { PRODUCTS, ERPS, productById, erpById, erpBase, erpLabel, subList, makeBadge, makeProductMark, TYPE_LABEL, supports, subLabel } from "./catalog.js";
 import { selectedIds, screenFor, screenComplete, pruneAnswers, SH_QUESTION, needsSH, getAnswer, setAnswer } from "./questions.js";
 import { renderQuestions } from "./qui.js";
 import { saveSpec, getSpec, newSpecId, buildSummary, productLines, mailtoFor, ctxOf, STATUS } from "./specs.js";
@@ -13,7 +13,7 @@ const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)")
 const TICK = '<span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>';
 
 const state = {
-  type: null, name: "", code: "", erp: null, step: 1, products: new Set(), subs: {},
+  type: null, name: "", code: "", erp: null, erpDb: null, erpName: "", step: 1, products: new Set(), subs: {},
   answers: {}, qi: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0,
 };
 let busy = false;
@@ -21,15 +21,15 @@ let transitionTimer = null;
 let bound = false;
 let hooks = { onSpecChange: () => {}, toast: () => {}, onSignOut: () => {} };
 
-setCustomerGetter(() => ({ type: state.type, name: state.name, code: state.code, erp: state.erp }));
-const ctx = () => ({ type: state.type, erp: state.erp, products: state.products, subs: state.subs, answers: state.answers });
+setCustomerGetter(() => ({ type: state.type, name: state.name, code: state.code, erp: state.erp, erpDb: state.erpDb, erpName: state.erpName }));
+const ctx = () => ({ type: state.type, erp: erpBase(state.erp), erpLabel: erpLabel(state), products: state.products, subs: state.subs, answers: state.answers });
 const subName = subLabel;
 
 /* ---------- אחסון ---------- */
 function save() {
   try {
     sessionStorage.setItem(STORE, JSON.stringify({
-      type: state.type, name: state.name, code: state.code, erp: state.erp,
+      type: state.type, name: state.name, code: state.code, erp: state.erp, erpDb: state.erpDb, erpName: state.erpName,
       step: state.step === 3 ? 4 : state.step, products: [...state.products], subs: state.subs,
       answers: state.answers, qi: state.qi, specId: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs,
     }));
@@ -48,10 +48,14 @@ function applySnapshot(s) {
   state.name = s.name ?? "";
   state.code = s.code ?? "";
   state.erp = erpById(s.erp) ? s.erp : null;
+  state.erpDb = erpById(state.erp)?.dbs?.some((d) => d.id === s.erpDb) ? s.erpDb : null;
+  state.erpName = typeof s.erpName === "string" ? s.erpName : "";
   state.products = new Set((s.products ?? []).filter(productById));
   state.subs = {};
   for (const [k, v] of Object.entries(s.subs ?? {})) {
-    if (state.products.has(k) && productById(k)?.subs?.some((o) => o.id === v)) state.subs[k] = v;
+    const p = productById(k);
+    const ok = subList(v).filter((x) => p?.subs?.some((o) => o.id === x));
+    if (state.products.has(k) && ok.length) state.subs[k] = p.multiSub ? ok : ok[0];
   }
   state.answers = s.answers && typeof s.answers === "object" ? s.answers : {};
   state.qi = s.qi ?? 0;
@@ -67,7 +71,7 @@ let persistTimer = null;
 function specSnapshot() {
   return {
     id: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs || null,
-    customer: { type: state.type, name: state.name, code: state.code, erp: state.erp },
+    customer: { type: state.type, name: state.name, code: state.code, erp: state.erp, erpDb: state.erpDb, erpName: state.erpName },
     products: [...state.products], subs: state.subs, answers: state.answers,
   };
 }
@@ -89,6 +93,27 @@ function paintErp() {
   val.replaceChildren();
   if (erp) val.append(makeBadge(erp, true), Object.assign(document.createElement("span"), { textContent: erp.name }));
   $("erp-btn").classList.toggle("has", !!erp);
+  paintErpExtra();
+}
+
+function paintErpExtra() {
+  const erp = erpById(state.erp);
+  const dbBox = $("erp-db"), otherBox = $("erp-other");
+  dbBox.classList.toggle("hidden", !erp?.dbs);
+  otherBox.classList.toggle("hidden", !erp?.other);
+  if (erp?.dbs) {
+    const g = dbBox.querySelector(".subs");
+    g.replaceChildren();
+    for (const d of erp.dbs) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "seg" + (state.erpDb === d.id ? " on" : "");
+      b.setAttribute("role", "radio"); b.setAttribute("aria-checked", state.erpDb === d.id ? "true" : "false");
+      b.textContent = d.label;
+      b.addEventListener("click", () => { state.erpDb = d.id; log("erp_db_selected", { erp: erp.name, db: d.label }); paintErpExtra(); validate(); save(); });
+      g.appendChild(b);
+    }
+  }
+  if (erp?.other && document.activeElement !== $("erp-other-in")) $("erp-other-in").value = state.erpName;
 }
 
 function renderErpList() {
@@ -147,6 +172,7 @@ async function closeSheet(returnFocus = true) {
 function pickErp(id) {
   const prev = state.erp;
   state.erp = id;
+  if (prev !== id) { state.erpDb = null; state.erpName = ""; }
   picked = true;
   if (prev && prev !== id) log("erp_changed", { from: prev, fromName: erpById(prev)?.name, to: id, name: erpById(id)?.name }, { hesitation: true });
   else if (prev !== id) log("erp_selected", { erp: id, name: erpById(id)?.name });
@@ -193,7 +219,7 @@ function paintCustomer() {
   const erp = erpById(state.erp);
   const line = $("cust-erp");
   line.replaceChildren();
-  if (erp) line.append(makeBadge(erp, true), Object.assign(document.createElement("span"), { textContent: erp.name }));
+  if (erp) line.append(makeBadge(erp, true), Object.assign(document.createElement("span"), { textContent: erpLabel(state) }));
   $("t3b").textContent = state.name;
 }
 
@@ -207,7 +233,7 @@ function renderProducts() {
   const box = $("products");
   box.textContent = "";
   for (const p of PRODUCTS) {
-    const ok = supports(p.id, state.erp);
+    const ok = supports(p.id, erpBase(state.erp));
     if (!ok && state.products.has(p.id)) { state.products.delete(p.id); delete state.subs[p.id]; }
     const tile = document.createElement("div");
     tile.className = "tile" + (state.products.has(p.id) ? " sel" : "") + (ok ? "" : " off");
@@ -235,19 +261,27 @@ function renderProducts() {
       for (const o of p.subs) {
         const sb = document.createElement("button");
         sb.type = "button";
-        sb.className = "seg" + (state.subs[p.id] === o.id ? " on" : "");
-        sb.setAttribute("role", "radio");
-        sb.setAttribute("aria-checked", state.subs[p.id] === o.id ? "true" : "false");
+        const isOn = () => subList(state.subs[p.id]).includes(o.id);
+        sb.className = "seg" + (isOn() ? " on" : "");
+        sb.setAttribute("role", p.multiSub ? "checkbox" : "radio");
+        sb.setAttribute("aria-checked", isOn() ? "true" : "false");
         sb.dataset.sub = o.id;
         sb.textContent = o.label;
         sb.addEventListener("click", () => {
           const prev = state.subs[p.id];
-          if (prev && prev !== o.id) log("sub_changed", { product: p.name, from: prev, fromName: subName(p.id, prev), to: o.id, name: o.label }, { hesitation: true });
-          else if (!prev) log("sub_selected", { product: p.name, to: o.id, name: o.label });
-          state.subs[p.id] = o.id;
+          if (p.multiSub) {
+            const cur = subList(prev);
+            state.subs[p.id] = cur.includes(o.id) ? cur.filter((x) => x !== o.id) : [...cur, o.id];
+            if (!state.subs[p.id].length) delete state.subs[p.id];
+            log("sub_toggled", { product: p.name, name: o.label, on: isOn() });
+          } else {
+            if (prev && prev !== o.id) log("sub_changed", { product: p.name, from: prev, fromName: subName(p.id, prev), to: o.id, name: o.label }, { hesitation: true });
+            else if (!prev) log("sub_selected", { product: p.name, to: o.id, name: o.label });
+            state.subs[p.id] = o.id;
+          }
           pruneAnswers(ctx());
           subs.querySelectorAll(".seg").forEach((x) => {
-            const on = x === sb;
+            const on = subList(state.subs[p.id]).includes(x.dataset.sub);
             x.classList.toggle("on", on);
             x.setAttribute("aria-checked", on ? "true" : "false");
           });
@@ -275,7 +309,8 @@ function renderProducts() {
 }
 
 function validate() {
-  $("cust-next").disabled = !(state.name.trim() && state.erp);
+  const e = erpById(state.erp);
+  $("cust-next").disabled = !(state.name.trim() && e && (!e.dbs || state.erpDb) && (!e.other || state.erpName.trim()));
 }
 
 /* ---------- שאלות לכל מוצר ---------- */
@@ -294,7 +329,7 @@ function renderQ() {
   $("ptitle").dir = p.rtl ? "rtl" : "ltr";
   $("ptitle").style.textAlign = "right";
   const sub = state.subs[pid];
-  $("psub").textContent = (sub ? `${subName(pid, sub)} · ` : "") + `${erpById(state.erp)?.name ?? ""} · ${TYPE_LABEL[state.type] ?? ""}`;
+  $("psub").textContent = (sub ? `${subName(pid, sub)} · ` : "") + `${erpLabel(state)} · ${TYPE_LABEL[state.type] ?? ""}`;
   const paint = () => {
     $("q-next").disabled = !screenComplete(pid, ctx());
     $("q-next").textContent = state.qi === ids.length - 1 ? "לסיכום" : "המוצר הבא";
@@ -323,7 +358,7 @@ async function nextQ() {
 function renderSummary() {
   const c = ctx();
   const ids = ids5();
-  $("sum-lead").textContent = `${state.name} · ${erpById(state.erp)?.name ?? ""} · ${TYPE_LABEL[state.type] ?? ""}`;
+  $("sum-lead").textContent = `${state.name} · ${erpLabel(state)} · ${TYPE_LABEL[state.type] ?? ""}`;
   const box = $("sum-box");
   box.replaceChildren();
   ids.forEach((pid, i) => {
@@ -375,7 +410,7 @@ function finish() {
 
 function renderDone() {
   const spec = specSnapshot();
-  $("done-lead").textContent = `${state.name} · ${erpById(state.erp)?.name ?? ""}`;
+  $("done-lead").textContent = `${state.name} · ${erpLabel(state)}`;
   const sent = state.status === "sent";
   $("done-status").textContent = sent ? "נשלח" : "עדיין לא נשלח";
   $("done-status").classList.toggle("sent", sent);
@@ -495,6 +530,7 @@ function bind() {
   $("cust-code").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); state.erp ? next2() : openSheet(); } });
   $("cust-form").addEventListener("submit", (e) => e.preventDefault());
   bindSheet();
+  $("erp-other-in").addEventListener("input", (e) => { state.erpName = e.target.value; validate(); save(); });
   $("cust-next").addEventListener("click", next2);
 
   $("back").addEventListener("click", () => {
@@ -563,12 +599,12 @@ function next2() {
   const erpChanged = state.erp !== state.lastErp;
   state.lastErp = state.erp;
   if (erpChanged) pruneAnswers(ctx());
-  log("customer_done", { erp: erpById(state.erp)?.name });
+  log("customer_done", { erp: erpLabel(state) });
   go(3, "fwd");
 }
 
 function resetState() {
-  Object.assign(state, { fromEdit: false, type: null, name: "", code: "", erp: null, step: 1, products: new Set(), subs: {}, answers: {}, qi: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0, lastErp: null });
+  Object.assign(state, { fromEdit: false, type: null, name: "", code: "", erp: null, erpDb: null, erpName: "", step: 1, products: new Set(), subs: {}, answers: {}, qi: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0, lastErp: null });
 }
 
 /* ---------- ממשק ציבורי ---------- */
@@ -618,7 +654,7 @@ export function openSpec(id) {
   busy = false;
   resetState();
   applySnapshot({
-    type: s.customer.type, name: s.customer.name, code: s.customer.code, erp: s.customer.erp,
+    type: s.customer.type, name: s.customer.name, code: s.customer.code, erp: s.customer.erp, erpDb: s.customer.erpDb, erpName: s.customer.erpName,
     products: s.products, subs: s.subs, answers: s.answers, specId: s.id, status: s.status,
     createdMs: s.createdMs, sentMs: s.sentMs,
     step: s.status === "draft" ? 4 : 7,

@@ -1,6 +1,6 @@
 // מנוע השאלות: לכל מוצר רשימת שאלות שתלויה ב-ERP של הלקוח, בסוג הלקוח ובתשובות קודמות.
 // כל הכללים כאן נגזרים ממסמך האפיון שאושר.
-import { PRODUCTS, productById, supports, subLabel } from "./catalog.js";
+import { PRODUCTS, hasSub, productById, supports, subLabel } from "./catalog.js";
 
 export const DOCS = [
   { id: "tax_invoice", label: "חשבונית מס" },
@@ -53,7 +53,7 @@ function connKind(pid, ctx) {
     return null;
   }
   if (["docserver", "smadarmobile", "winsert"].includes(pid)) return erp === "priority" && buttonOrStatus(a) ? "conn" : null;
-  if (pid === "doccycle") return erp === "priority" && a.mode === "qr" && buttonOrStatus(a) ? "conn" : null;
+  if (pid === "doccycle") return erp === "priority" && hasSub(ctx.subs.doccycle, "qr") && buttonOrStatus(a) ? "conn" : null;
   return null;
 }
 
@@ -159,23 +159,22 @@ export function screenFor(pid, ctx) {
       break;
     }
     case "doccycle": {
-      qs.push(q("mode", "single", "איזה מצב?", { options: productById(pid).subs, bind: "sub" }));
-      if (sub === "qr") {
+      qs.push(q("mode", "multi", "איזה מצב? (אפשר לבחור את שניהם)", { options: productById(pid).subs, bind: "sub", dk: false }));
+      const qr = hasSub(sub, "qr"), cycle = hasSub(sub, "cycle");
+      if (qr) {
         auto.push("משמש כ-POD לנהגים חיצוניים");
-        qs.push(
-          q("docs", "multi", "איזה מסמכים לאפשר?", { options: DOCS }),
-          q("channels", "multi", "באילו ערוצים שולחים?", { options: CH2 }),
-        );
-        if (erp === "priority") qs.push(...triggerQs(ctx, a, "איך המסמך מגיע?")); else auto.push(VIRTUAL);
-      } else if (sub === "cycle") {
+        qs.push(q("docs", "multi", "איזה מסמכים לאפשר ב-QR?", { options: DOCS }));
+      }
+      if (cycle) {
         auto.push("חתימה דיגיטלית של מספר אנשים בחברה");
-        qs.push(
-          q("users", "number", "כמה משתמשים?"),
-          q("channels", "multi", "באילו ערוצים שולחים?", { options: CH2 }),
-        );
-        if (erp === "priority" || erp === "sap") {
-          qs.push(q("modwi", "single", "להשתמש במודול או ב-WInsert?", { options: [{ id: "module", label: "מודול" }, { id: "winsert", label: "WInsert" }] }));
-        }
+        qs.push(q("users", "number", "כמה משתמשים בסבב חתימות?"));
+      }
+      if (qr || cycle) qs.push(q("channels", "multi", "באילו ערוצים שולחים?", { options: CH2 }));
+      if (qr) {
+        if (erp === "priority") qs.push(...triggerQs(ctx, a, "איך המסמך מגיע?")); else auto.push(VIRTUAL);
+      }
+      if (cycle && (erp === "priority" || erp === "sap")) {
+        qs.push(q("modwi", "single", "להשתמש במודול או ב-WInsert?", { options: [{ id: "module", label: "מודול" }, { id: "winsert", label: "WInsert" }] }));
       }
       break;
     }
@@ -221,7 +220,7 @@ export function getAnswer(ctx, pid, qq) {
   return (ctx.answers[pid] || {})[qq.id];
 }
 export function setAnswer(ctx, pid, qq, v) {
-  if (qq.bind === "sub") { v === undefined ? delete ctx.subs[pid] : (ctx.subs[pid] = v); return; }
+  if (qq.bind === "sub") { (v === undefined || (Array.isArray(v) && !v.length)) ? delete ctx.subs[pid] : (ctx.subs[pid] = v); return; }
   if (qq.shared) { ctx.answers.__shared = ctx.answers.__shared || {}; ctx.answers.__shared[qq.id] = v; return; }
   ctx.answers[pid] = ctx.answers[pid] || {};
   if (v === undefined) delete ctx.answers[pid][qq.id]; else ctx.answers[pid][qq.id] = v;

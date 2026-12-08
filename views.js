@@ -1,6 +1,6 @@
 // ניווט תחתון, היסטוריית אפיונים, הגדרות והתראות.
 import { listSpecs, onSpecs, STATUS, isUnsent } from "./specs.js";
-import { erpById, makeBadge, productById } from "./catalog.js";
+import { erpById, erpLabel, makeBadge, productById } from "./catalog.js";
 import { openSpec, currentStep, newSpec } from "./flow.js";
 import { log } from "./events.js";
 
@@ -98,7 +98,7 @@ function renderHistory() {
       Object.assign(document.createElement("span"), { className: `pill ${s.status}`, textContent: STATUS[s.status] || s.status }));
     const h2 = document.createElement("div"); h2.className = "h2";
     const erp = erpById(s.customer?.erp);
-    if (erp) h2.append(makeBadge(erp, true), Object.assign(document.createElement("span"), { textContent: erp.name }));
+    if (erp) h2.append(makeBadge(erp, true), Object.assign(document.createElement("span"), { textContent: erpLabel(s.customer) }));
     h2.append(Object.assign(document.createElement("span"), { textContent: s.customer?.code ? `קוד ${s.customer.code}` : "ללא קוד" }));
     const names = (s.products || []).map((id) => productById(id)?.name).filter(Boolean).join(", ");
     const h3 = Object.assign(document.createElement("div"), { className: "h3", textContent: `${names || "ללא מוצרים"} · ${fmt(s.updatedMs)}` });
