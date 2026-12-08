@@ -80,7 +80,7 @@ function connQuestion(pid, ctx) {
 const VIRTUAL = "הפעלת השליחה: מדפסת וירטואלית";
 
 function triggerQs(ctx, a, label = "איך מפעילים את השליחה?") {
-  return ctx.erp === "priority" ? [q("trigger", "multi", label, { options: TRIGGERS })] : [];
+  return ctx.erp === "priority" && !ctx.zoom ? [q("trigger", "multi", label, { options: TRIGGERS })] : [];
 }
 
 function barcodeDocs(a) {
@@ -99,7 +99,8 @@ export function screenFor(pid, ctx) {
     case "smadar": {
       qs.push(q("stations", "number", "כמה תחנות?"));
       if (erp === "priority" || erp === "sap") {
-        qs.push(q("barcode", "yesno", "להוסיף ברקודים?", { options: YN }), ...barcodeDocs(a));
+        // ב-Priority Zoom אין בחירת מסך לברקוד
+        if (!ctx.zoom) qs.push(q("barcode", "yesno", "להוסיף ברקודים?", { options: YN }), ...barcodeDocs(a));
       } else if (erp === "hashavshevet") {
         qs.push(q("stickers", "yesno", "גם מדבקות לספקים?", { options: YN }));
         if (a.stickers === "yes") {
@@ -272,5 +273,5 @@ export function pruneAnswers(ctx) {
 export const SH_QUESTION = q("sh", "single", "קבצי SH", {
   options: [{ id: "sent", label: "כבר נשלחו ללקוח" }, { id: "tosend", label: "יש לשלוח ללקוח" }], dk: false,
 });
-export const needsSH = (ctx) => ctx.erp === "priority" && selectedIds(ctx).length > 0;
+export const needsSH = (ctx) => ctx.erp === "priority" && !ctx.zoom && selectedIds(ctx).length > 0;
 export { subLabel };

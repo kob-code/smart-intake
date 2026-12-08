@@ -22,7 +22,7 @@ let bound = false;
 let hooks = { onSpecChange: () => {}, toast: () => {}, onSignOut: () => {} };
 
 setCustomerGetter(() => ({ type: state.type, name: state.name, code: state.code, erp: state.erp, erpDb: state.erpDb, erpName: state.erpName }));
-const ctx = () => ({ type: state.type, erp: erpBase(state.erp), erpLabel: erpLabel(state), products: state.products, subs: state.subs, answers: state.answers });
+const ctx = () => ({ type: state.type, erp: erpBase(state.erp), zoom: state.erp === "priorityzoom", erpLabel: erpLabel(state), products: state.products, subs: state.subs, answers: state.answers });
 const subName = subLabel;
 
 /* ---------- אחסון ---------- */

@@ -73,7 +73,7 @@ export const isUnsent = (s) => s.status === "completed";
 const bidi = (t) => `⁨${t}⁩`;
 
 export function ctxOf(spec) {
-  return { type: spec.customer.type, erp: erpBase(spec.customer.erp), erpLabel: erpLabel(spec.customer), products: new Set(spec.products), subs: spec.subs || {}, answers: spec.answers || {} };
+  return { type: spec.customer.type, erp: erpBase(spec.customer.erp), zoom: spec.customer.erp === "priorityzoom", erpLabel: erpLabel(spec.customer), products: new Set(spec.products), subs: spec.subs || {}, answers: spec.answers || {} };
 }
 
 // שורות לכל מוצר: [{label, value}] + שורות אוטומטיות
