@@ -94,7 +94,7 @@ export function buildSummary(spec) {
   const erp = erpById(ctx.erp);
   const ids = selectedIds(ctx);
   const head = [
-    `אפיון התקנה: ${spec.customer.name} (קוד ${spec.customer.code})`,
+    `אפיון התקנה: ${spec.customer.name}${spec.customer.code ? ` (קוד ${spec.customer.code})` : ""}`,
     `סוג לקוח: ${TYPE_LABEL[ctx.type] || ""}`,
     `מערכת ERP: ${erp?.name || ""}`,
     `סוכן: ${spec.agent || spec.email || ""}`,
@@ -134,10 +134,10 @@ export function buildSummary(spec) {
   if (sel("docrelay")) m.push(`- DocRelay: חיבור API מול Priority, מדפסות: ${A("docrelay").printers ?? "?"}.`);
   if (needsSH(ctx) && sh === "tosend") m.push("- יש לשלוח ללקוח את קבצי ה-SH.");
   const mailBody = [
-    `שלום,`, `להלן אפיון התקנה ללקוח ${spec.customer.name} (${spec.customer.code}).`, "",
+    `שלום,`, `להלן אפיון התקנה ללקוח ${spec.customer.name}${spec.customer.code ? ` (${spec.customer.code})` : ""}.`, "",
     m.length ? "נדרש ממך:" : "לא נדרשות פעולות מיוחדות ממך.", ...m, "", "האפיון המלא:", "", full,
   ].join("\n");
-  return { text: full, mailSubject: `אפיון התקנה: ${spec.customer.name} (${spec.customer.code})`, mailBody, managerLines: m };
+  return { text: full, mailSubject: `אפיון התקנה: ${spec.customer.name}${spec.customer.code ? ` (${spec.customer.code})` : ""}`, mailBody, managerLines: m };
 }
 
 export function mailtoFor(spec) {

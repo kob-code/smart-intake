@@ -72,7 +72,7 @@ function specSnapshot() {
   };
 }
 function persistSpec(now = false) {
-  if (!(state.name && state.code && state.erp && state.step >= 4)) return;
+  if (!(state.name && state.erp && state.step >= 4)) return;
   if (!state.specId) { state.specId = newSpecId(); state.createdMs = Date.now(); }
   const run = () => { persistTimer = null; saveSpec(specSnapshot()); hooks.onSpecChange(); };
   clearTimeout(persistTimer);
@@ -188,7 +188,7 @@ function paintChoices() {
 function paintCustomer() {
   $("chip-type-text").textContent = TYPE_LABEL[state.type] ?? "";
   $("cust-nm").textContent = state.name;
-  $("cust-cd").replaceChildren("קוד לקוח: ", Object.assign(document.createElement("bdi"), { textContent: state.code }));
+  $("cust-cd").replaceChildren("קוד לקוח: ", Object.assign(document.createElement("bdi"), { textContent: state.code || "ללא קוד" }));
   $("cust-av").textContent = (state.name.trim()[0] || "").toUpperCase();
   const erp = erpById(state.erp);
   const line = $("cust-erp");
@@ -275,7 +275,7 @@ function renderProducts() {
 }
 
 function validate() {
-  $("cust-next").disabled = !(state.name.trim() && state.code.trim() && state.erp);
+  $("cust-next").disabled = !(state.name.trim() && state.erp);
 }
 
 /* ---------- שאלות לכל מוצר ---------- */
@@ -513,12 +513,23 @@ function bind() {
   $("prod-next").addEventListener("click", () => {
     if ($("prod-next").disabled || busy) return;
     log("products_done", { products: ids5().map((i) => productById(i).name) });
-    state.qi = 0;
     pruneAnswers(ctx());
+    const c = ctx();
+    const ids = ids5();
+    const open = ids.findIndex((pid) => !screenComplete(pid, c));
+    if (state.fromEdit) {
+      state.fromEdit = false;
+      if (open === -1) { go(6, "fwd"); return; }
+      state.qi = open; go(5, "fwd"); return;
+    }
+    state.qi = 0;
     go(5, "fwd");
   });
   $("q-next").addEventListener("click", nextQ);
   $("finish").addEventListener("click", finish);
+  const editProducts = (where) => () => { log("products_edit", { from: where }, { hesitation: true }); state.fromEdit = true; save(); go(4, "back"); };
+  $("sum-products").addEventListener("click", editProducts("summary"));
+  $("q-products").addEventListener("click", editProducts("questions"));
 
   $("d-mail").addEventListener("click", () => {
     log("mail_opened", {});
@@ -557,7 +568,7 @@ function next2() {
 }
 
 function resetState() {
-  Object.assign(state, { type: null, name: "", code: "", erp: null, step: 1, products: new Set(), subs: {}, answers: {}, qi: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0, lastErp: null });
+  Object.assign(state, { fromEdit: false, type: null, name: "", code: "", erp: null, step: 1, products: new Set(), subs: {}, answers: {}, qi: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0, lastErp: null });
 }
 
 /* ---------- ממשק ציבורי ---------- */
@@ -580,7 +591,7 @@ export function startFlow() {
   state.lastErp = state.erp;
   paintAll();
   document.querySelectorAll(".step").forEach((s) => s.classList.remove("active"));
-  const ready = state.name && state.code && state.erp;
+  const ready = state.name && state.erp;
   const resume = state.step >= 4 && ready ? Math.min(state.step, 7)
                : state.step >= 2 && state.type ? 2 : 1;
   log("flow_start", { resumed: resume > 1 });

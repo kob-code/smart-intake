@@ -34,6 +34,7 @@ export function describe(ev) {
     case "erp_dismissed": return "סגר את רשימת ה-ERP בלי לבחור";
     case "back": return `חזר אחורה ממסך ${STEP_NAMES[d.from] || d.from}`;
     case "customer_edit": return "לחץ על עריכת פרטי הלקוח";
+    case "products_edit": return "חזר לשנות או להוסיף מוצרים";
     case "customer_done": return "סיים את פרטי הלקוח";
     case "transition_skipped": return "דילג על מסך המעבר";
     case "product_selected": return `סימן מוצר: ${iso(d.name)}`;

@@ -770,6 +770,8 @@
   }
   #nav { background: rgba(255,255,255,.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-inline-start: 1px solid rgba(30,70,140,.1); }
   #nav .nv.on, #nav .nv.sel, #nav .nv[aria-current="page"] { background: linear-gradient(90deg, rgba(0,180,255,.14), rgba(109,74,255,.1)); color: #0868a3; }
+  .link-btn { align-self: flex-start; background: transparent; border: 1.5px dashed rgba(11,126,196,.45); color: var(--primary-d); font-weight: 700; border-radius: 12px; padding: 10px 16px; margin-top: 14px; cursor: pointer; }
+  .link-btn:hover { background: rgba(0,180,255,.08); }
 </style>
 </head>
 <body>
@@ -855,7 +857,7 @@
         </div>
         <div class="field">
           <input id="cust-code" type="text" placeholder=" " enterkeyhint="go" autocomplete="off" autocapitalize="characters">
-          <label for="cust-code">קוד לקוח</label>
+          <label for="cust-code">קוד לקוח (לא חובה)</label>
         </div>
         <div class="field pick">
           <button id="erp-btn" class="pick-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="erp-sheet">
@@ -900,6 +902,7 @@
         <div><div class="pcount" id="pcount"></div><h2 tabindex="-1" id="ptitle"></h2></div></div>
       <p class="lead" id="psub"></p>
       <div id="qbox" class="qbox"></div>
+      <button id="q-products" class="link-btn" type="button">+ הוספה או שינוי של מוצרים</button>
       <button id="q-next" class="cta" type="button" disabled>הבא</button>
     </section>
 
@@ -908,6 +911,7 @@
       <h2 tabindex="-1">סיכום האפיון</h2>
       <p class="lead" id="sum-lead"></p>
       <div id="sum-box" class="sum-box"></div>
+      <button id="sum-products" class="link-btn" type="button">+ הוספה או שינוי של מוצרים</button>
       <div id="sh-box" class="qbox"></div>
       <button id="finish" class="cta" type="button" disabled>סיום אפיון</button>
     </section>

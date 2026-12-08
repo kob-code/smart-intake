@@ -87,7 +87,7 @@ function renderHistory() {
     const h2 = document.createElement("div"); h2.className = "h2";
     const erp = erpById(s.customer?.erp);
     if (erp) h2.append(makeBadge(erp, true), Object.assign(document.createElement("span"), { textContent: erp.name }));
-    h2.append(Object.assign(document.createElement("span"), { textContent: `קוד ${s.customer?.code || ""}` }));
+    h2.append(Object.assign(document.createElement("span"), { textContent: s.customer?.code ? `קוד ${s.customer.code}` : "ללא קוד" }));
     const names = (s.products || []).map((id) => productById(id)?.name).filter(Boolean).join(", ");
     const h3 = Object.assign(document.createElement("div"), { className: "h3", textContent: `${names || "ללא מוצרים"} · ${fmt(s.updatedMs)}` });
     b.append(h1, h2, h3);
