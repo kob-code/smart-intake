@@ -101,6 +101,13 @@ export function screenFor(pid, ctx) {
       if (erp === "priority" || erp === "sap") {
         // ב-Priority Zoom אין בחירת מסך לברקוד
         if (!ctx.zoom) qs.push(q("barcode", "yesno", "להוסיף ברקודים?", { options: YN }), ...barcodeDocs(a));
+        else {
+          qs.push(q("stickers", "yesno", "להוסיף מדבקות ספקים?", { options: YN }));
+          if (a.stickers === "yes") {
+            qs.push(q("sticker_users", "number", "כמה משתמשים במדבקות?"));
+            auto.push("ברקוד על חשבונית ספקים (מדבקות)");
+          }
+        }
       } else if (erp === "hashavshevet") {
         qs.push(q("stickers", "yesno", "גם מדבקות לספקים?", { options: YN }));
         if (a.stickers === "yes") {
