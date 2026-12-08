@@ -15,7 +15,7 @@ import { initFlow, startFlow, resetFlow } from "./flow.js";
 import { initEvents, endEvents, log, watchErrors } from "./events.js";
 import { setupAdmin, teardownAdmin } from "./admin.js";
 import { initSpecs, endSpecs } from "./specs.js";
-import { initViews, endViews, toast, paintBanner, showView } from "./views.js";
+import { initViews, endViews, toast, undoToast, paintBanner, showView } from "./views.js";
 
 const $ = (id) => document.getElementById(id);
 const loginView = $("login-view");
@@ -69,7 +69,7 @@ signinBtn.addEventListener("click", async () => {
 });
 
 watchErrors();
-initFlow({ toast, onStep: () => paintBanner() });
+initFlow({ toast, undoToast, onStep: () => paintBanner() });
 $("signout").addEventListener("click", () => { log("signout", {}); signOut(auth); });
 
 getRedirectResult(auth).catch((err) => {

@@ -1,5 +1,5 @@
 // ניווט תחתון, היסטוריית אפיונים, הגדרות והתראות.
-import { listSpecs, onSpecs, STATUS, isUnsent } from "./specs.js";
+import { listSpecs, onSpecs, STATUS, isUnsent, cancelSpecDoc, restoreSpecDoc } from "./specs.js";
 import { erpById, erpLabel, makeBadge, productById } from "./catalog.js";
 import { openSpec, currentStep, newSpec } from "./flow.js";
 import { log } from "./events.js";
@@ -37,6 +37,22 @@ export function toast(msg, ms = 3600) {
   t.classList.remove("hidden");
   clearTimeout(toastT);
   toastT = setTimeout(() => t.classList.add("hidden"), ms);
+}
+
+// הודעה עם כפתור ביטול למשך 5 שניות
+export function undoToast(msg, onUndo, ms = 5000) {
+  const t = $("toast");
+  t.replaceChildren();
+  const span = Object.assign(document.createElement("span"), { textContent: msg });
+  const btn = Object.assign(document.createElement("button"), { type: "button", className: "toast-undo", textContent: "ביטול" });
+  const bar = Object.assign(document.createElement("i"), { className: "toast-bar" });
+  bar.style.animationDuration = ms + "ms";
+  t.className = "toast has-undo";
+  t.append(span, btn, bar);
+  clearTimeout(toastT);
+  const done = () => { clearTimeout(toastT); t.classList.add("hidden"); t.classList.remove("has-undo"); t.replaceChildren(); };
+  btn.addEventListener("click", () => { done(); onUndo(); }, { once: true });
+  toastT = setTimeout(done, ms);
 }
 
 export function showView(v) {
@@ -104,7 +120,16 @@ function renderHistory() {
     const h3 = Object.assign(document.createElement("div"), { className: "h3", textContent: `${names || "ללא מוצרים"} · ${fmt(s.updatedMs)}` });
     b.append(h1, h2, h3);
     b.addEventListener("click", () => { if (openSpec(s.id)) showView("new"); });
-    box.append(b);
+    const row = document.createElement("div"); row.className = "hist-row";
+    const del = Object.assign(document.createElement("button"), { type: "button", className: "hist-del", textContent: "בטל אפיון" });
+    del.setAttribute("aria-label", `בטל את האפיון של ${s.customer?.name || "הלקוח"}`);
+    del.addEventListener("click", () => {
+      cancelSpecDoc(s.id); log("spec_cancelled", { from: "history", name: s.customer?.name }, { hesitation: true });
+      renderHistory(); paintBadge(); paintBanner();
+      undoToast("האפיון בוטל", () => { restoreSpecDoc(s.id); log("spec_cancel_undone", { from: "history" }); renderHistory(); paintBadge(); paintBanner(); });
+    });
+    row.append(b, del);
+    box.append(row);
   }
 }
 

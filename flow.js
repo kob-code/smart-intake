@@ -6,7 +6,7 @@ import { log, setCustomerGetter } from "./events.js";
 import { PRODUCTS, ERPS, productById, erpById, erpBase, erpLabel, subList, makeBadge, makeProductMark, TYPE_LABEL, supports, subLabel } from "./catalog.js";
 import { selectedIds, screenFor, screenComplete, pruneAnswers, SH_QUESTION, needsSH, getAnswer, setAnswer } from "./questions.js";
 import { renderQuestions } from "./qui.js";
-import { saveSpec, getSpec, newSpecId, buildSummary, productLines, mailtoFor, ctxOf, STATUS } from "./specs.js";
+import { cancelSpecDoc, restoreSpecDoc, saveSpec, getSpec, newSpecId, buildSummary, productLines, mailtoFor, ctxOf, STATUS } from "./specs.js";
 
 const STORE = "si_flow";
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -205,6 +205,7 @@ function paintProgress(n) {
   const p = STEP_P[n] ?? 1;
   document.querySelectorAll(".progress i").forEach((el, i) => el.classList.toggle("on", i < p));
   $("back").classList.toggle("off", n === 1 || n === 3 || n === 7);
+  $("cancel-spec").classList.toggle("hidden", n === 1 || n === 3);
 }
 
 function paintChoices() {
@@ -579,6 +580,7 @@ function bind() {
   });
   $("d-sent").addEventListener("click", () => markSent());
   $("d-new").addEventListener("click", () => newSpec());
+  $("cancel-spec").addEventListener("click", () => cancelCurrent());
 }
 
 export function markSent() {
@@ -632,6 +634,64 @@ export function startFlow() {
                : state.step >= 2 && state.type ? 2 : 1;
   log("flow_start", { resumed: resume > 1 });
   go(resume === 3 ? 4 : resume, "fwd", { instant: true });
+}
+
+// ביטול האפיון הנוכחי והתחלה מחדש, עם אפקט, ועם 5 שניות לבטל את הביטול
+const snapshotNow = () => ({
+  type: state.type, name: state.name, code: state.code, erp: state.erp, erpDb: state.erpDb, erpName: state.erpName,
+  step: state.step === 3 ? 4 : state.step, products: [...state.products], subs: JSON.parse(JSON.stringify(state.subs)),
+  answers: JSON.parse(JSON.stringify(state.answers)), qi: state.qi, specId: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs,
+});
+function sparkle() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const host = document.querySelector("#app-view .stage");
+  const r = host.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = Math.min(r.top + 160, innerHeight / 2);
+  const colors = ["#00b4ff", "#ec008c", "#ffd400", "#7a4de8", "#00c389"];
+  for (let i = 0; i < 18; i++) {
+    const d = document.createElement("i");
+    d.className = "spark";
+    d.style.cssText = `left:${cx}px;top:${cy}px;background:${colors[i % colors.length]}`;
+    document.body.appendChild(d);
+    const a = (Math.PI * 2 * i) / 18, dist = 70 + Math.random() * 90;
+    d.animate([{ transform: "translate(-50%,-50%) scale(1)", opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * dist}px), calc(-50% + ${Math.sin(a) * dist}px)) scale(0)`, opacity: 0 }],
+      { duration: 700 + Math.random() * 300, easing: "cubic-bezier(.2,.7,.2,1)" }).finished.then(() => d.remove(), () => d.remove());
+  }
+}
+export async function cancelCurrent() {
+  if (busy || state.step < 2) return;
+  const snap = snapshotNow();
+  const id = state.specId;
+  clearTimeout(persistTimer);
+  if (id) cancelSpecDoc(id);
+  log("spec_cancelled", { step: snap.step, name: snap.name }, { hesitation: true });
+  hooks.onSpecChange();
+  const stage = document.querySelector("#app-view .stage");
+  const rm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let outAnim = null;
+  if (!rm) { try { outAnim = stage.animate([{ opacity: 1, transform: "none", filter: "blur(0)" }, { opacity: 0, transform: "scale(.92) translateY(12px)", filter: "blur(8px)" }], { duration: 320, easing: "ease-in", fill: "both" }); await outAnim.finished; } catch { /* ignore */ } }
+  newSpec();
+  outAnim?.cancel();
+  if (!rm) {
+    try { stage.animate([{ opacity: 0, transform: "scale(1.06)", filter: "blur(10px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }], { duration: 520, easing: "cubic-bezier(.2,.8,.2,1)" }); } catch { /* ignore */ }
+    stage.querySelector('.step[data-step="1"]')?.classList.add("fresh");
+    setTimeout(() => stage.querySelector('.step[data-step="1"]')?.classList.remove("fresh"), 1400);
+    sparkle();
+  }
+  hooks.undoToast?.("האפיון בוטל", () => {
+    if (id) restoreSpecDoc(id);
+    log("spec_cancel_undone", { step: snap.step });
+    clearTimeout(transitionTimer);
+    busy = false;
+    resetState();
+    applySnapshot(snap);
+    state.lastErp = state.erp;
+    paintAll();
+    save();
+    document.querySelectorAll(".step").forEach((x) => x.classList.remove("active"));
+    go(snap.step, "fwd", { instant: true });
+    hooks.onSpecChange();
+  });
 }
 
 // אפיון חדש (מתחיל מהמסך הראשון)

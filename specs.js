@@ -36,8 +36,12 @@ export function listSpecs() {
     const p = map.get(s.id);
     if (!p || (s.updatedMs || 0) >= (p.updatedMs || 0)) map.set(s.id, s);
   }
-  return [...map.values()].sort((a, b) => (b.updatedMs || 0) - (a.updatedMs || 0));
+  return [...map.values()].filter((s) => !s.cancelled).sort((a, b) => (b.updatedMs || 0) - (a.updatedMs || 0));
 }
+// ביטול רך: האפיון נשאר בענן (לניהול) אך נעלם מהמשתמש. אפשר לשחזר
+function rawSpec(id) { return [...readLocal(), ...cloud].filter((s) => s.id === id).sort((a, b) => (b.updatedMs || 0) - (a.updatedMs || 0))[0]; }
+export function cancelSpecDoc(id) { const s = rawSpec(id); if (s) saveSpec({ ...s, cancelled: true }); }
+export function restoreSpecDoc(id) { const s = rawSpec(id); if (s) saveSpec({ ...s, cancelled: false }); }
 export const getSpec = (id) => listSpecs().find((s) => s.id === id);
 export const onSpecs = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 function emit() { listeners.forEach((f) => { try { f(listSpecs()); } catch { /* ignore */ } }); }
@@ -66,8 +70,8 @@ export function watchAllSpecs(cb) {
     (e) => cb([], e));
 }
 
-export const STATUS = { draft: "טיוטה", completed: "הושלם, לא נשלח", sent: "נשלח" };
-export const isUnsent = (s) => s.status === "completed";
+export const STATUS = { draft: "טיוטה", completed: "הושלם, לא נשלח", sent: "נשלח", cancelled: "בוטל" };
+export const isUnsent = (s) => s.status === "completed" && !s.cancelled;
 
 /* ---------- בניית הסיכום ---------- */
 const bidi = (t) => `⁨${t}⁩`;

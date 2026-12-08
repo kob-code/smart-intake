@@ -159,7 +159,7 @@ function render() {
     for (const x of rows) {
       const c = el("article", "acard" + (x.status === "completed" ? " unsent" : ""));
       const t = el("div", "s1");
-      t.append(el("b", "", `${x.customer?.name || "?"} (${x.customer?.code || ""})`), el("span", `pill ${x.status}`, STATUS[x.status] || x.status));
+      t.append(el("b", "", `${x.customer?.name || "?"} (${x.customer?.code || ""})`), el("span", `pill ${x.cancelled ? "cancelled" : x.status}`, x.cancelled ? "בוטל" : (STATUS[x.status] || x.status)));
       c.append(t, el("div", "s2", `${x.agent || x.email || "?"} · ${dayLabel(x.updatedMs || 0)} ${hhmmss(x.updatedMs || 0)}`),
         el("div", "s2", (x.products || []).length + " מוצרים"));
       frag.append(c);
