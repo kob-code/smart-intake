@@ -15,15 +15,15 @@ export const erpById = (id) => ERPS.find((e) => e.id === id);
 
 // erps: באילו ERP המוצר נתמך (אם חסר: בכולם). מחוץ לרשימה הכרטיס אפור.
 export const PRODUCTS = [
-  { id: "smadar",       name: "SMADAR" },
-  { id: "send2erp",     name: "Send To ERP", erps: ["priority", "sap", "hashavshevet"] },
-  { id: "docserver",    name: "DocServer" },
-  { id: "smadarmobile", name: "Smadar Mobile",
+  { id: "smadar", logo: "icons/logos/smadar.png",       name: "SMADAR" },
+  { id: "send2erp", logo: "icons/logos/send2erp.png",     name: "Send To ERP", erps: ["priority", "sap", "hashavshevet"] },
+  { id: "docserver", logo: "icons/logos/docserver.png",    name: "DocServer" },
+  { id: "smadarmobile", logo: "icons/logos/smadarmobile.png", name: "Smadar Mobile",
     subs: [{ id: "pro", label: "Pro" }, { id: "regular", label: "רגיל" }] },
-  { id: "doccycle",     name: "DocCycle",
+  { id: "doccycle", logo: "icons/logos/doccycle.png",     name: "DocCycle",
     subs: [{ id: "qr", label: "QR" }, { id: "cycle", label: "סבב חתימות" }] },
-  { id: "winsert",      name: "WInsert", desc: "חשבוניות במייל" },
-  { id: "docrelay",     name: "DocRelay", erps: ["priority"] },
+  { id: "winsert", logo: "icons/logos/winsert.png",      name: "WInsert", desc: "חשבוניות במייל" },
+  { id: "docrelay", logo: "icons/logos/docrelay.svg",     name: "DocRelay", erps: ["priority"] },
   { id: "custom",       name: "מותאם אישית", rtl: true },
 ];
 export const productById = (id) => PRODUCTS.find((p) => p.id === id);

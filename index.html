@@ -772,6 +772,10 @@
   #nav .nv.on, #nav .nv.sel, #nav .nv[aria-current="page"] { background: linear-gradient(90deg, rgba(0,180,255,.14), rgba(109,74,255,.1)); color: #0868a3; }
   .link-btn { align-self: flex-start; background: transparent; border: 1.5px dashed rgba(11,126,196,.45); color: var(--primary-d); font-weight: 700; border-radius: 12px; padding: 10px 16px; margin-top: 14px; cursor: pointer; }
   .link-btn:hover { background: rgba(0,180,255,.08); }
+  .sps-logo { display: block; width: min(240px, 70%); height: auto; margin: 0 auto 10px; filter: drop-shadow(0 8px 18px rgba(33,120,255,.28)); }
+  .side-logo { width: 74px; height: auto; flex: none; filter: drop-shadow(0 4px 10px rgba(33,120,255,.25)); }
+  .pmark:has(img) { background: #fff; box-shadow: 0 0 0 1px rgba(30,70,140,.12), 0 4px 12px rgba(20,50,120,.08); }
+  .pmark img { object-fit: contain; padding: 3px; box-sizing: border-box; }
 </style>
 </head>
 <body>
@@ -779,9 +783,7 @@
 <div class="login-wrap hidden" id="login-view">
   <main>
     <section class="card">
-      <div class="logo" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><g fill="#fff"><rect x="3" y="4" width="2" height="16"/><rect x="7" y="4" width="1" height="16"/><rect x="10" y="4" width="3" height="16"/><rect x="15" y="4" width="1" height="16"/><rect x="18" y="4" width="3" height="16"/></g><rect x="13.5" y="4" width="1" height="16" fill="#00a8e8"/><rect x="2" y="21" width="20" height="1.6" fill="#e6007e"/></svg>
-      </div>
+      <img class="sps-logo" src="icons/logos/sps.png" alt="SPS Smart Paperless Solutions">
       <h1>אפיון בקליק</h1>
       <p class="sub">כניסה עם חשבון Google כדי להתחיל באפיון</p>
 
@@ -962,7 +964,7 @@
   </section>
 
   <nav class="nav" id="nav" aria-label="ניווט ראשי">
-    <div class="side-brand"><span class="logo-s" aria-hidden="true"><svg viewBox="0 0 24 24"><g fill="#fff"><rect x="3" y="4" width="2" height="16"/><rect x="7" y="4" width="1" height="16"/><rect x="10" y="4" width="3" height="16"/><rect x="15" y="4" width="1" height="16"/><rect x="18" y="4" width="3" height="16"/></g></svg></span><span class="side-name">אפיון בקליק<small>SPS</small></span></div>
+    <div class="side-brand"><img class="side-logo" src="icons/logos/sps.png" alt="SPS"><span class="side-name">אפיון בקליק<small>SPS</small></span></div>
     <button class="nv on" data-nav="new" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>אפיון חדש</span></button>
     <button class="nv" data-nav="history" type="button"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>היסטוריה</span><i class="nbadge hidden" id="nav-badge"></i></button>
     <button class="nv" data-nav="settings" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg><span>הגדרות</span></button>
