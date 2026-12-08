@@ -17,6 +17,18 @@ let timer = null;
 let toastT = null;
 
 const getSettings = () => { try { return { remind: true, notif: false, ...JSON.parse(localStorage.getItem(SKEY) || "{}") }; } catch { return { remind: true, notif: false }; } };
+export const agentName = () => {
+  const s = getSettings().agentName;
+  if (s && s.trim()) return s.trim();
+  const dn = (user?.displayName || "").trim();
+  return dn ? dn.split(/\s+/)[0] : ((user?.email || "").split("@")[0] || "");
+};
+export function paintGreeting() {
+  const n = agentName();
+  const g = document.getElementById("greet-hi");
+  if (g) g.textContent = n ? `שלום ${n}` : "שלום";
+  const sn = document.getElementById("side-name"); if (sn) sn.textContent = n;
+}
 const putSettings = (s) => { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch { /* ignore */ } };
 
 export function toast(msg, ms = 3600) {
@@ -98,7 +110,8 @@ function renderHistory() {
 
 function renderSettings() {
   const st = getSettings();
-  $("set-name").textContent = user?.displayName || "";
+  $("set-name").textContent = agentName();
+  if (document.activeElement !== $("set-agent")) $("set-agent").value = getSettings().agentName || "";
   $("set-email").textContent = user?.email || "";
   $("set-av").textContent = ((user?.displayName || user?.email || "?").trim()[0] || "?").toUpperCase();
   $("set-remind").checked = st.remind;
@@ -138,11 +151,15 @@ function checkReminders(first = false) {
 
 export function initViews(u) {
   user = u;
-  $("side-name").textContent = u?.displayName || "";
+  paintGreeting();
   $("side-email").textContent = u?.email || "";
   $("side-av").textContent = ((u?.displayName || u?.email || "?").trim()[0] || "?").toUpperCase();
   if (!initViews.wired) {
     initViews.wired = true;
+    $("set-agent").addEventListener("input", (e) => {
+      putSettings({ ...getSettings(), agentName: e.target.value.slice(0, 30) });
+      paintGreeting(); $("set-name").textContent = agentName();
+    });
     document.querySelectorAll(".nv").forEach((b) => b.addEventListener("click", () => {
       if (b.dataset.nav === "admin") return;      // מטופל ב-admin.js
       showView(b.dataset.nav);

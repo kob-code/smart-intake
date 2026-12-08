@@ -776,6 +776,10 @@
   .side-logo { width: 74px; height: auto; flex: none; filter: drop-shadow(0 4px 10px rgba(33,120,255,.25)); }
   .pmark:has(img) { background: #fff; box-shadow: 0 0 0 1px rgba(30,70,140,.12), 0 4px 12px rgba(20,50,120,.08); }
   .pmark img { object-fit: contain; padding: 3px; box-sizing: border-box; }
+  .greet-hi { margin: 0 0 2px; font-family: var(--serif); font-size: 1.15rem; font-weight: 700; color: var(--primary-d); }
+  .set-row.stack { flex-direction: column; align-items: stretch; gap: 10px; }
+  .txt-in { width: 100%; box-sizing: border-box; font: inherit; padding: 12px 14px; border: 1.5px solid var(--hair); border-radius: 12px; background: #fff; }
+  .txt-in:focus { border-color: var(--primary); }
 </style>
 </head>
 <body>
@@ -831,8 +835,9 @@
   <div class="stage">
     <!-- 1: סוג לקוח -->
     <section class="step" data-step="1">
-      <h2 tabindex="-1">מי הלקוח?</h2>
-      <p class="lead">בחר את סוג הלקוח כדי להתחיל</p>
+      <p class="greet-hi" id="greet-hi"></p>
+      <h2 tabindex="-1">ברכות על המכירה, בוא נאפיין את הלקוח</h2>
+      <p class="lead">קודם בחר את סוג הלקוח</p>
       <div class="choices">
         <button class="choice" type="button" data-type="new">
           <span class="ico"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 14 0"/><path d="M19 8v6M16 11h6"/></svg></span>
@@ -949,6 +954,10 @@
     <div class="card set-acct">
       <span class="av" id="set-av"></span>
       <span class="info"><div class="nm" id="set-name"></div><div class="cd" id="set-email"></div></span>
+    </div>
+    <div class="card set-list">
+      <label class="set-row stack"><span><b>השם שלי</b><small>כך אפנה אליך במסך הפתיחה. ברירת המחדל היא שם חשבון Google.</small></span>
+        <input type="text" id="set-agent" class="txt-in" maxlength="30" autocomplete="off" placeholder="שם פרטי"></label>
     </div>
     <div class="card set-list">
       <label class="set-row"><span><b>תזכורות באפליקציה</b><small>הודעה על אפיון שהושלם ולא נשלח</small></span>
