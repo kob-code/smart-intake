@@ -10,8 +10,10 @@ export const ERPS = [
   { id: "sap",          name: "SAP",      mono: "SAP", colors: ["#7986cb", "#3949ab"], logo: "icons/erp/sap.svg",
     dbs: [{ id: "sql", label: "SQL" }, { id: "hana", label: "HANA" }] },
   { id: "hashavshevet", name: "חשבשבת",   mono: "חש",  colors: ["#ffb74d", "#ef6c00"], logo: "icons/erp/hashavshevet.svg" },
-  { id: "financit",     name: "פיננסית",  mono: "פי",  colors: ["#f06292", "#c2185b"], logo: "icons/erp/financit.svg" },
+  { id: "financit",     name: "פיננסית (אלמוג)",  mono: "פי",  colors: ["#f06292", "#c2185b"], logo: "icons/erp/financit.svg" },
   { id: "nesher",       name: "נשר",      mono: "נש",  colors: ["#81c784", "#2e7d32"], logo: "icons/erp/nesher.svg" },
+  { id: "cav",          name: "קו מערכות", mono: "CAV", base: "one", colors: ["#333", "#111"], logo: "icons/erp/cav.svg" },
+  { id: "kodbina",      name: "קוד בינה",  mono: "קב",  base: "one", colors: ["#2aa5b8", "#0b5a78"], logo: "icons/erp/kodbina.svg" },
   { id: "other",        name: "אחר",      mono: "+",   colors: ["#90a4ae", "#546e7a"], logo: "icons/erp/other.svg", other: true },
 ];
 export const erpById = (id) => ERPS.find((e) => e.id === id);
