@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // יומן האירועים: כל סוכן מחובר יכול לכתוב אירועים על עצמו בלבד.
+    // רק המנהל יכול לקרוא. אי אפשר לעדכן או למחוק.
+    match /events/{eventId} {
+      allow create: if request.auth != null
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.keys().hasOnly(
+                         ['type', 'data', 'hesitation', 'clientTs', 'sessionId',
+                          'customer', 'uid', 'agent', 'email', 'ts'])
+                    && request.resource.data.type is string
+                    && request.resource.data.type.size() < 40;
+      allow read: if request.auth != null
+                  && request.auth.token.email_verified == true
+                  && request.auth.token.email in ['kobi6855@gmail.com'];
+      allow update, delete: if false;
+    }
+
+    // אפיונים: כל סוכן יוצר ומעדכן רק את שלו וקורא רק את שלו. המנהל קורא הכול. אין מחיקה.
+    match /specs/{specId} {
+      allow create: if request.auth != null
+                    && request.resource.data.uid == request.auth.uid;
+      allow update: if request.auth != null
+                    && resource.data.uid == request.auth.uid
+                    && request.resource.data.uid == request.auth.uid;
+      allow read: if request.auth != null
+                  && (resource.data.uid == request.auth.uid
+                      || (request.auth.token.email_verified == true
+                          && request.auth.token.email in ['kobi6855@gmail.com']));
+      allow delete: if false;
+    }
+
+    // כל השאר סגור
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

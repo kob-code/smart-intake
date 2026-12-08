@@ -1,0 +1,179 @@
+// ניווט תחתון, היסטוריית אפיונים, הגדרות והתראות.
+import { listSpecs, onSpecs, STATUS, isUnsent } from "./specs.js";
+import { erpById, makeBadge, productById } from "./catalog.js";
+import { openSpec, currentStep, newSpec } from "./flow.js";
+import { log } from "./events.js";
+
+const $ = (id) => document.getElementById(id);
+const SKEY = "si_settings";
+const RKEY = "si_reminded";
+const REMIND_AFTER = 30 * 60 * 1000;   // אפיון שהושלם ולא נשלח 30 דקות
+const REMIND_EVERY = 60 * 60 * 1000;
+
+let view = "new";
+let hfilter = "all";
+let user = null;
+let timer = null;
+let toastT = null;
+
+const getSettings = () => { try { return { remind: true, notif: false, ...JSON.parse(localStorage.getItem(SKEY) || "{}") }; } catch { return { remind: true, notif: false }; } };
+const putSettings = (s) => { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch { /* ignore */ } };
+
+export function toast(msg, ms = 3600) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.add("hidden"), ms);
+}
+
+export function showView(v) {
+  view = v;
+  const flow = v === "new";
+  document.querySelector("#app-view .stage").classList.toggle("hidden", !flow);
+  document.querySelector("#app-view .topbar").classList.toggle("hidden", !flow);
+  $("view-history").classList.toggle("hidden", v !== "history");
+  $("view-settings").classList.toggle("hidden", v !== "settings");
+  document.querySelectorAll(".nv").forEach((b) => b.classList.toggle("on", b.dataset.nav === v));
+  if (v === "history") { renderHistory(); log("view_history", {}); }
+  if (v === "settings") { renderSettings(); log("view_settings", {}); }
+  paintBanner();
+  window.scrollTo?.(0, 0);
+}
+
+const unsent = () => listSpecs().filter(isUnsent);
+
+function paintBadge() {
+  const n = unsent().length;
+  const b = $("nav-badge");
+  b.textContent = String(n);
+  b.classList.toggle("hidden", n === 0);
+}
+
+function paintBanner() {
+  const n = unsent().length;
+  const bn = $("banner");
+  const show = view === "new" && n > 0 && currentStep() <= 4 && getSettings().remind;
+  bn.classList.toggle("hidden", !show);
+  if (!show) return;
+  bn.replaceChildren(
+    Object.assign(document.createElement("span"), { textContent: n === 1 ? "יש אפיון אחד שהושלם ועדיין לא נשלח" : `יש ${n} אפיונים שהושלמו ועדיין לא נשלחו` }),
+  );
+  const btn = Object.assign(document.createElement("button"), { type: "button", textContent: "הצג" });
+  btn.addEventListener("click", () => { hfilter = "completed"; syncFilterChips(); showView("history"); });
+  bn.append(btn);
+}
+
+const fmt = (ms) => ms ? new Date(ms).toLocaleString("he-IL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+
+function syncFilterChips() {
+  document.querySelectorAll("[data-hf]").forEach((c) => c.classList.toggle("on", c.dataset.hf === hfilter));
+}
+
+function renderHistory() {
+  const list = listSpecs().filter((s) => hfilter === "all" || s.status === hfilter);
+  const box = $("hist-list");
+  box.replaceChildren();
+  if (!list.length) {
+    box.append(Object.assign(document.createElement("div"), { className: "empty", textContent: hfilter === "all" ? "עדיין אין אפיונים. התחל אפיון חדש וזה יופיע כאן." : "אין אפיונים במצב הזה." }));
+    return;
+  }
+  for (const s of list) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "hist"; b.dataset.id = s.id;
+    const h1 = document.createElement("div"); h1.className = "h1";
+    h1.append(Object.assign(document.createElement("b"), { textContent: s.customer?.name || "ללא שם" }),
+      Object.assign(document.createElement("span"), { className: `pill ${s.status}`, textContent: STATUS[s.status] || s.status }));
+    const h2 = document.createElement("div"); h2.className = "h2";
+    const erp = erpById(s.customer?.erp);
+    if (erp) h2.append(makeBadge(erp, true), Object.assign(document.createElement("span"), { textContent: erp.name }));
+    h2.append(Object.assign(document.createElement("span"), { textContent: `קוד ${s.customer?.code || ""}` }));
+    const names = (s.products || []).map((id) => productById(id)?.name).filter(Boolean).join(", ");
+    const h3 = Object.assign(document.createElement("div"), { className: "h3", textContent: `${names || "ללא מוצרים"} · ${fmt(s.updatedMs)}` });
+    b.append(h1, h2, h3);
+    b.addEventListener("click", () => { if (openSpec(s.id)) showView("new"); });
+    box.append(b);
+  }
+}
+
+function renderSettings() {
+  const st = getSettings();
+  $("set-name").textContent = user?.displayName || "";
+  $("set-email").textContent = user?.email || "";
+  $("set-av").textContent = ((user?.displayName || user?.email || "?").trim()[0] || "?").toUpperCase();
+  $("set-remind").checked = st.remind;
+  $("set-notif").checked = st.notif && notifGranted();
+  const hint = $("set-notif-hint");
+  if (!("Notification" in window)) { hint.textContent = "המכשיר או הדפדפן לא תומכים בהתראות. התזכורות יופיעו בתוך האפליקציה."; hint.classList.remove("hidden"); }
+  else if (Notification.permission === "denied") { hint.textContent = "ההתראות חסומות בדפדפן. אפשר לאפשר אותן בהגדרות האתר."; hint.classList.remove("hidden"); }
+  else hint.classList.add("hidden");
+}
+const notifGranted = () => "Notification" in window && Notification.permission === "granted";
+
+async function systemNotify(title, body) {
+  if (!getSettings().notif || !notifGranted()) return;
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration?.();
+    if (reg?.showNotification) await reg.showNotification(title, { body, icon: "icons/icon-192.png", dir: "rtl", lang: "he", tag: "si-unsent" });
+    else new Notification(title, { body, dir: "rtl", lang: "he" });
+  } catch { /* ignore */ }
+}
+
+// תזכורת: אפיון שהושלם ולא נשלח
+function checkReminders(first = false) {
+  const st = getSettings();
+  paintBadge(); paintBanner();
+  if (!st.remind) return;
+  const now = Date.now();
+  const due = unsent().filter((s) => now - (s.updatedMs || 0) >= REMIND_AFTER || first);
+  if (!due.length) return;
+  let last = 0; try { last = Number(sessionStorage.getItem(RKEY) || 0); } catch { /* ignore */ }
+  if (now - last < REMIND_EVERY) return;
+  try { sessionStorage.setItem(RKEY, String(now)); } catch { /* ignore */ }
+  const msg = due.length === 1 ? `האפיון של ${due[0].customer?.name || "הלקוח"} עדיין לא נשלח למנהל` : `${due.length} אפיונים עדיין לא נשלחו למנהל`;
+  toast(msg, 6000);
+  systemNotify("אפיון בקליק", msg);
+  log("unsent_reminder", { count: due.length });
+}
+
+export function initViews(u) {
+  user = u;
+  $("side-name").textContent = u?.displayName || "";
+  $("side-email").textContent = u?.email || "";
+  $("side-av").textContent = ((u?.displayName || u?.email || "?").trim()[0] || "?").toUpperCase();
+  if (!initViews.wired) {
+    initViews.wired = true;
+    document.querySelectorAll(".nv").forEach((b) => b.addEventListener("click", () => {
+      if (b.dataset.nav === "admin") return;      // מטופל ב-admin.js
+      showView(b.dataset.nav);
+    }));
+    document.querySelectorAll("[data-hf]").forEach((c) => c.addEventListener("click", () => { hfilter = c.dataset.hf; syncFilterChips(); renderHistory(); }));
+    $("set-remind").addEventListener("change", (e) => { putSettings({ ...getSettings(), remind: e.target.checked }); log("setting_remind", { on: e.target.checked }); checkReminders(); });
+    $("set-notif").addEventListener("change", async (e) => {
+      const el = e.target;
+      if (!el.checked) { putSettings({ ...getSettings(), notif: false }); return; }
+      if (!("Notification" in window)) { el.checked = false; renderSettings(); return; }
+      let perm = Notification.permission;
+      if (perm === "default") { try { perm = await Notification.requestPermission(); } catch { /* ignore */ } }
+      const ok = perm === "granted";
+      putSettings({ ...getSettings(), notif: ok });
+      el.checked = ok;
+      renderSettings();
+      toast(ok ? "ההתראות הופעלו" : "ההתראות לא אושרו במכשיר");
+    });
+    $("set-clear").addEventListener("click", () => {
+      if (!window.confirm("למחוק מהמכשיר את הטיוטות וההעדפות? אפיונים שנשמרו בענן יחזרו.")) return;
+      try { Object.keys(localStorage).filter((k) => k.startsWith("si_specs_") || k === SKEY).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
+      newSpec(); renderSettings(); renderHistory(); paintBadge(); toast("נמחק מהמכשיר");
+    });
+    onSpecs(() => { paintBadge(); paintBanner(); if (view === "history") renderHistory(); });
+  }
+  hfilter = "all"; syncFilterChips();
+  showView("new");
+  clearInterval(timer);
+  timer = setInterval(() => checkReminders(), 60000);
+  setTimeout(() => checkReminders(true), 1500);
+}
+
+export function endViews() { clearInterval(timer); timer = null; user = null; }
+export { paintBanner, paintBadge, checkReminders };

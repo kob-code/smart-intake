@@ -1,0 +1,18 @@
+# פריסה אוטומטית ל-Firebase Hosting + כללי Firestore בכל דחיפה ל-main.
+name: Deploy to Firebase
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npx -y firebase-tools@latest deploy --only hosting,firestore:rules --project smart-intake-cfe72 --non-interactive

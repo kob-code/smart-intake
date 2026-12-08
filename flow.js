@@ -1,0 +1,632 @@
+// זרימת האפיון: סוג לקוח -> פרטים -> מעבר -> מוצרים -> שאלות לכל מוצר -> סיכום -> סיום.
+// המצב נשמר ב-sessionStorage, והאפיון עצמו נשמר כטיוטה דרך specs.js (מקומי + ענן).
+
+const $ = (id) => document.getElementById(id);
+import { log, setCustomerGetter } from "./events.js";
+import { PRODUCTS, ERPS, productById, erpById, makeBadge, makeProductMark, TYPE_LABEL, supports, subLabel } from "./catalog.js";
+import { selectedIds, screenFor, screenComplete, pruneAnswers, SH_QUESTION, needsSH, getAnswer, setAnswer } from "./questions.js";
+import { renderQuestions } from "./qui.js";
+import { saveSpec, getSpec, newSpecId, buildSummary, productLines, mailtoFor, ctxOf, STATUS } from "./specs.js";
+
+const STORE = "si_flow";
+const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const TICK = '<span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>';
+
+const state = {
+  type: null, name: "", code: "", erp: null, step: 1, products: new Set(), subs: {},
+  answers: {}, qi: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0,
+};
+let busy = false;
+let transitionTimer = null;
+let bound = false;
+let hooks = { onSpecChange: () => {}, toast: () => {}, onSignOut: () => {} };
+
+setCustomerGetter(() => ({ type: state.type, name: state.name, code: state.code, erp: state.erp }));
+const ctx = () => ({ type: state.type, erp: state.erp, products: state.products, subs: state.subs, answers: state.answers });
+const subName = subLabel;
+
+/* ---------- אחסון ---------- */
+function save() {
+  try {
+    sessionStorage.setItem(STORE, JSON.stringify({
+      type: state.type, name: state.name, code: state.code, erp: state.erp,
+      step: state.step === 3 ? 4 : state.step, products: [...state.products], subs: state.subs,
+      answers: state.answers, qi: state.qi, specId: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs,
+    }));
+  } catch { /* ignore */ }
+  persistSpec();
+}
+function load() {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(STORE) || "null");
+    if (!s) return;
+    applySnapshot(s);
+  } catch { /* ignore */ }
+}
+function applySnapshot(s) {
+  state.type = s.type ?? null;
+  state.name = s.name ?? "";
+  state.code = s.code ?? "";
+  state.erp = erpById(s.erp) ? s.erp : null;
+  state.products = new Set((s.products ?? []).filter(productById));
+  state.subs = {};
+  for (const [k, v] of Object.entries(s.subs ?? {})) {
+    if (state.products.has(k) && productById(k)?.subs?.some((o) => o.id === v)) state.subs[k] = v;
+  }
+  state.answers = s.answers && typeof s.answers === "object" ? s.answers : {};
+  state.qi = s.qi ?? 0;
+  state.specId = s.specId ?? null;
+  state.status = s.status ?? "draft";
+  state.createdMs = s.createdMs ?? 0;
+  state.sentMs = s.sentMs ?? 0;
+  state.step = s.step ?? 1;
+}
+
+// שמירת האפיון כטיוטה (מנוע ההיסטוריה). נשמר רק אחרי שיש לקוח ו-ERP
+let persistTimer = null;
+function specSnapshot() {
+  return {
+    id: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs || null,
+    customer: { type: state.type, name: state.name, code: state.code, erp: state.erp },
+    products: [...state.products], subs: state.subs, answers: state.answers,
+  };
+}
+function persistSpec(now = false) {
+  if (!(state.name && state.code && state.erp && state.step >= 4)) return;
+  if (!state.specId) { state.specId = newSpecId(); state.createdMs = Date.now(); }
+  const run = () => { persistTimer = null; saveSpec(specSnapshot()); hooks.onSpecChange(); };
+  clearTimeout(persistTimer);
+  if (now) run(); else persistTimer = setTimeout(run, 600);
+}
+
+/* ---------- בחירת ERP (גיליון נגלל) ---------- */
+let sheetOpen = false;
+let picked = false;
+
+function paintErp() {
+  const erp = erpById(state.erp);
+  const val = $("erp-val");
+  val.replaceChildren();
+  if (erp) val.append(makeBadge(erp, true), Object.assign(document.createElement("span"), { textContent: erp.name }));
+  $("erp-btn").classList.toggle("has", !!erp);
+}
+
+function renderErpList() {
+  const list = $("erp-list");
+  list.replaceChildren();
+  for (const e of ERPS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "opt" + (state.erp === e.id ? " sel" : "");
+    b.setAttribute("role", "option");
+    b.setAttribute("aria-selected", state.erp === e.id ? "true" : "false");
+    b.dataset.id = e.id;
+    b.append(makeBadge(e), Object.assign(document.createElement("span"), { className: "nm", textContent: e.name }));
+    b.insertAdjacentHTML("beforeend", TICK);
+    b.addEventListener("click", () => pickErp(e.id));
+    list.appendChild(b);
+  }
+}
+
+async function openSheet() {
+  if (sheetOpen) return;
+  sheetOpen = true;
+  picked = false;
+  log("erp_opened", {});
+  renderErpList();
+  const wrap = $("erp-sheet");
+  wrap.classList.remove("hidden");
+  $("erp-btn").setAttribute("aria-expanded", "true");
+  document.body.style.overflow = "hidden";
+  const rm = reduceMotion();
+  wrap.querySelector(".backdrop").animate([{ opacity: 0 }, { opacity: 1 }], { duration: rm ? 1 : 220, fill: "both" });
+  const sheet = wrap.querySelector(".sheet");
+  const a = sheet.animate([{ transform: "translateY(100%)" }, { transform: "none" }],
+    { duration: rm ? 1 : 360, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" });
+  (wrap.querySelector(".opt.sel") || wrap.querySelector(".opt")).focus({ preventScroll: true });
+  try { await a.finished; } catch { /* ignore */ }
+}
+
+async function closeSheet(returnFocus = true) {
+  if (!sheetOpen) return;
+  sheetOpen = false;
+  if (!picked && !state.erp) log("erp_dismissed", {}, { hesitation: true });
+  const wrap = $("erp-sheet");
+  const rm = reduceMotion();
+  wrap.querySelector(".backdrop").animate([{ opacity: 1 }, { opacity: 0 }], { duration: rm ? 1 : 180, fill: "both" });
+  try {
+    await wrap.querySelector(".sheet").animate([{ transform: "none" }, { transform: "translateY(100%)" }],
+      { duration: rm ? 1 : 240, easing: "ease-in", fill: "both" }).finished;
+  } catch { /* ignore */ }
+  wrap.classList.add("hidden");
+  $("erp-btn").setAttribute("aria-expanded", "false");
+  document.body.style.overflow = "";
+  if (returnFocus) $("erp-btn").focus({ preventScroll: true });
+}
+
+function pickErp(id) {
+  const prev = state.erp;
+  state.erp = id;
+  picked = true;
+  if (prev && prev !== id) log("erp_changed", { from: prev, fromName: erpById(prev)?.name, to: id, name: erpById(id)?.name }, { hesitation: true });
+  else if (prev !== id) log("erp_selected", { erp: id, name: erpById(id)?.name });
+  paintErp();
+  validate();
+  save();
+  closeSheet();
+}
+
+function bindSheet() {
+  $("erp-btn").addEventListener("click", openSheet);
+  $("erp-backdrop").addEventListener("click", () => closeSheet());
+  $("erp-sheet").addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); closeSheet(); return; }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const opts = [...$("erp-list").querySelectorAll(".opt")];
+      const i = opts.indexOf(document.activeElement);
+      const n = e.key === "ArrowDown" ? Math.min(opts.length - 1, i + 1) : Math.max(0, i - 1);
+      opts[n].focus();
+    }
+  });
+}
+
+/* ---------- תצוגה ---------- */
+const stepEl = (n) => document.querySelector(`.step[data-step="${n}"]`);
+const STEP_P = { 1: 1, 2: 2, 3: 2, 4: 3, 5: 4, 6: 5, 7: 5 };
+
+function paintProgress(n) {
+  const p = STEP_P[n] ?? 1;
+  document.querySelectorAll(".progress i").forEach((el, i) => el.classList.toggle("on", i < p));
+  $("back").classList.toggle("off", n === 1 || n === 3 || n === 7);
+}
+
+function paintChoices() {
+  document.querySelectorAll(".choice").forEach((c) => c.classList.toggle("sel", c.dataset.type === state.type));
+}
+
+function paintCustomer() {
+  $("chip-type-text").textContent = TYPE_LABEL[state.type] ?? "";
+  $("cust-nm").textContent = state.name;
+  $("cust-cd").replaceChildren("קוד לקוח: ", Object.assign(document.createElement("bdi"), { textContent: state.code }));
+  $("cust-av").textContent = (state.name.trim()[0] || "").toUpperCase();
+  const erp = erpById(state.erp);
+  const line = $("cust-erp");
+  line.replaceChildren();
+  if (erp) line.append(makeBadge(erp, true), Object.assign(document.createElement("span"), { textContent: erp.name }));
+  $("t3b").textContent = state.name;
+}
+
+function paintProdNext() {
+  const n = selectedIds(ctx()).length;
+  $("prod-next").disabled = n === 0;
+  $("prod-note").textContent = n ? `נבחרו ${n} מוצרים` : "סמן לפחות מוצר אחד כדי להמשיך";
+}
+
+function renderProducts() {
+  const box = $("products");
+  box.textContent = "";
+  for (const p of PRODUCTS) {
+    const ok = supports(p.id, state.erp);
+    if (!ok && state.products.has(p.id)) { state.products.delete(p.id); delete state.subs[p.id]; }
+    const tile = document.createElement("div");
+    tile.className = "tile" + (state.products.has(p.id) ? " sel" : "") + (ok ? "" : " off");
+    tile.dataset.id = p.id;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tbtn";
+    b.disabled = !ok;
+    b.setAttribute("aria-pressed", state.products.has(p.id) ? "true" : "false");
+    b.innerHTML = '<div class="nm"></div>' + (p.desc || !ok ? '<div class="ds"></div>' : "") + TICK;
+    b.prepend(makeProductMark(p.id, 44));
+    const nm = b.querySelector(".nm");
+    nm.textContent = p.name;
+    if (p.rtl) nm.classList.add("rtl");
+    if (!ok) b.querySelector(".ds").textContent = "לא נתמך ב-ERP הזה";
+    else if (p.desc) b.querySelector(".ds").textContent = p.desc;
+    tile.appendChild(b);
+
+    let subs = null;
+    if (p.subs && ok) {
+      subs = document.createElement("div");
+      subs.className = "subs";
+      subs.setAttribute("role", "radiogroup");
+      subs.setAttribute("aria-label", p.name);
+      for (const o of p.subs) {
+        const sb = document.createElement("button");
+        sb.type = "button";
+        sb.className = "seg" + (state.subs[p.id] === o.id ? " on" : "");
+        sb.setAttribute("role", "radio");
+        sb.setAttribute("aria-checked", state.subs[p.id] === o.id ? "true" : "false");
+        sb.dataset.sub = o.id;
+        sb.textContent = o.label;
+        sb.addEventListener("click", () => {
+          const prev = state.subs[p.id];
+          if (prev && prev !== o.id) log("sub_changed", { product: p.name, from: prev, fromName: subName(p.id, prev), to: o.id, name: o.label }, { hesitation: true });
+          else if (!prev) log("sub_selected", { product: p.name, to: o.id, name: o.label });
+          state.subs[p.id] = o.id;
+          pruneAnswers(ctx());
+          subs.querySelectorAll(".seg").forEach((x) => {
+            const on = x === sb;
+            x.classList.toggle("on", on);
+            x.setAttribute("aria-checked", on ? "true" : "false");
+          });
+          save();
+        });
+        subs.appendChild(sb);
+      }
+      tile.appendChild(subs);
+    }
+
+    if (ok) b.addEventListener("click", () => {
+      const on = !state.products.has(p.id);
+      log(on ? "product_selected" : "product_deselected", { id: p.id, name: p.name }, { hesitation: !on });
+      on ? state.products.add(p.id) : (state.products.delete(p.id), delete state.subs[p.id]);
+      if (!on && subs) subs.querySelectorAll(".seg").forEach((x) => { x.classList.remove("on"); x.setAttribute("aria-checked", "false"); });
+      pruneAnswers(ctx());
+      tile.classList.toggle("sel", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      paintProdNext();
+      save();
+    });
+    box.appendChild(tile);
+  }
+  paintProdNext();
+}
+
+function validate() {
+  $("cust-next").disabled = !(state.name.trim() && state.code.trim() && state.erp);
+}
+
+/* ---------- שאלות לכל מוצר ---------- */
+const ids5 = () => selectedIds(ctx());
+// מוצרים שיש בהם מה לשאול או לרשום (כולם, כי לכל אחד יש לפחות שורה אוטומטית או שאלה)
+
+function renderQ() {
+  const ids = ids5();
+  if (!ids.length) { go(4, "back"); return; }
+  state.qi = Math.min(Math.max(0, state.qi), ids.length - 1);
+  const pid = ids[state.qi];
+  const p = productById(pid);
+  $("pcount").textContent = `מוצר ${state.qi + 1} מתוך ${ids.length}`;
+  $("ptitle").textContent = p.name;
+  $("pmark").replaceChildren(makeProductMark(pid, 52));
+  $("ptitle").dir = p.rtl ? "rtl" : "ltr";
+  $("ptitle").style.textAlign = "right";
+  const sub = state.subs[pid];
+  $("psub").textContent = (sub ? `${subName(pid, sub)} · ` : "") + `${erpById(state.erp)?.name ?? ""} · ${TYPE_LABEL[state.type] ?? ""}`;
+  const paint = () => {
+    $("q-next").disabled = !screenComplete(pid, ctx());
+    $("q-next").textContent = state.qi === ids.length - 1 ? "לסיכום" : "המוצר הבא";
+    save();
+  };
+  renderQuestions($("qbox"), pid, p.name, ctx(), { onChange: paint });
+  // השאלות עשויות להשתנות אחרי ברירות מחדל; מציירים סטטוס כפתור
+  $("q-next").disabled = !screenComplete(pid, ctx());
+  $("q-next").textContent = state.qi === ids.length - 1 ? "לסיכום" : "המוצר הבא";
+}
+
+async function nextQ() {
+  if ($("q-next").disabled || busy) return;
+  const ids = ids5();
+  log("product_done", { name: productById(ids[state.qi]).name });
+  if (state.qi < ids.length - 1) {
+    state.qi++;
+    save();
+    await go(5, "fwd", { force: true });
+  } else {
+    go(6, "fwd");
+  }
+}
+
+/* ---------- סיכום וסיום ---------- */
+function renderSummary() {
+  const c = ctx();
+  const ids = ids5();
+  $("sum-lead").textContent = `${state.name} · ${erpById(state.erp)?.name ?? ""} · ${TYPE_LABEL[state.type] ?? ""}`;
+  const box = $("sum-box");
+  box.replaceChildren();
+  ids.forEach((pid, i) => {
+    const p = productById(pid);
+    const card = document.createElement("article");
+    card.className = "sum";
+    const h = document.createElement("h3");
+    const nm = document.createElement("span"); nm.className = "sum-nm"; nm.dir = p.rtl ? "rtl" : "ltr";
+    nm.append(makeProductMark(pid, 30), document.createTextNode(p.name));
+    h.append(nm);
+    if (state.subs[pid]) h.append(Object.assign(document.createElement("em"), { textContent: subName(pid, state.subs[pid]) }));
+    card.append(h);
+    const { rows, auto, connNote } = productLines(c, pid);
+    for (const r of rows) {
+      const d = document.createElement("div"); d.className = "r" + (r.dk ? " dk" : "");
+      d.append(Object.assign(document.createElement("span"), { textContent: r.label }), Object.assign(document.createElement("span"), { textContent: r.value }));
+      card.append(d);
+    }
+    for (const a of [...auto, ...(connNote ? [connNote] : [])]) {
+      const d = document.createElement("div"); d.className = "r au";
+      d.append(Object.assign(document.createElement("span"), { textContent: a }));
+      card.append(d);
+    }
+    const eb = document.createElement("button"); eb.type = "button"; eb.className = "edit-p"; eb.textContent = "עריכה";
+    eb.addEventListener("click", () => { log("summary_edit", { name: p.name }, { hesitation: true }); state.qi = i; save(); go(5, "back"); });
+    card.append(eb);
+    box.append(card);
+  });
+  const shBox = $("sh-box");
+  shBox.replaceChildren();
+  const paintFinish = () => { $("finish").disabled = needsSH(c) && !(c.answers.__shared || {}).sh; save(); };
+  if (needsSH(c)) {
+    // שאלת SH היא תשובה משותפת, כמו החיבור
+    const fake = { ...SH_QUESTION, shared: true };
+    renderQuestions(shBox, "__sh", "סיום", c, { onChange: paintFinish, only: fake });
+  }
+  paintFinish();
+}
+
+function finish() {
+  if ($("finish").disabled || busy) return;
+  state.status = "completed";
+  persistSpec(true);
+  save();
+  log("spec_completed", { products: ids5().map((i) => productById(i).name) });
+  hooks.toast("האפיון הושלם. הוא עדיין לא נשלח למנהל.");
+  go(7, "fwd");
+}
+
+function renderDone() {
+  const spec = specSnapshot();
+  $("done-lead").textContent = `${state.name} · ${erpById(state.erp)?.name ?? ""}`;
+  const sent = state.status === "sent";
+  $("done-status").textContent = sent ? "נשלח" : "עדיין לא נשלח";
+  $("done-status").classList.toggle("sent", sent);
+  $("d-sent").classList.toggle("hidden", sent);
+  $("d-mail").textContent = sent ? "פתיחת המייל שוב" : "פתיחת מייל למנהל";
+  return spec;
+}
+
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch { /* fallback */ }
+  try {
+    const ta = Object.assign(document.createElement("textarea"), { value: t });
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand("copy"); ta.remove(); return ok;
+  } catch { return false; }
+}
+
+/* ---------- מעברים ---------- */
+async function animate(el, frames, opts) {
+  if (!el.animate) return;
+  try { await el.animate(frames, opts).finished; } catch { /* ignore */ }
+}
+
+// dir: "fwd" = קדימה, "back" = אחורה (הכיוון הפוך כי הממשק מימין לשמאל)
+async function go(n, dir = "fwd", { instant = false, force = false } = {}) {
+  if (busy) return;
+  busy = true;
+  clearTimeout(transitionTimer);
+  const cur = document.querySelector(".step.active");
+  const next = stepEl(n);
+  const rm = reduceMotion();
+  const dx = rm ? 0 : 36;
+  const sign = dir === "fwd" ? 1 : -1;
+
+  if (cur && (cur !== next || force) && !instant) {
+    await animate(cur, [
+      { opacity: 1, transform: "none" },
+      { opacity: 0, transform: `translateX(${sign * dx}px)` },
+    ], { duration: rm ? 120 : 200, easing: "ease-in" });
+  }
+  cur?.classList.remove("active");
+  next.classList.add("active");
+  const from = state.step;
+  state.step = n;
+  if (from !== n) log("step_view", { step: n, from });
+  paintProgress(n);
+  paintCustomer();
+  if (n === 4) { renderProducts(); }
+  if (n === 5) renderQ();
+  if (n === 6) renderSummary();
+  if (n === 7) renderDone();
+  save();
+  hooks.onStep?.(n);
+
+  if (!instant) {
+    await animate(next, [
+      { opacity: 0, transform: `translateX(${-sign * dx}px)` },
+      { opacity: 1, transform: "none" },
+    ], { duration: rm ? 150 : 420, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+  busy = false;
+  next.querySelector("h2")?.focus({ preventScroll: true });
+  window.scrollTo?.(0, 0);
+
+  if (n === 3) playBurst();
+  if (n === 2 && !instant) ($("cust-name").value ? $("cust-code") : $("cust-name")).focus({ preventScroll: true });
+}
+
+function playBurst() {
+  const rm = reduceMotion();
+  const logo = stepEl(3).querySelector(".logo");
+  const ease = "cubic-bezier(.2,.8,.2,1)";
+  if (!rm) {
+    logo.animate([
+      { transform: "scale(.3) rotate(-12deg)", opacity: 0 },
+      { transform: "scale(1.12) rotate(3deg)", opacity: 1, offset: .6 },
+      { transform: "scale(1) rotate(0)", opacity: 1 },
+    ], { duration: 700, easing: ease, fill: "both" });
+    ["ring1", "ring2"].forEach((id, i) => {
+      $(id).animate([
+        { transform: "scale(1)", opacity: .7 },
+        { transform: "scale(1.9)", opacity: 0 },
+      ], { duration: 1100, delay: 250 + i * 220, easing: "ease-out", fill: "both" });
+    });
+    ["t3", "t3b"].forEach((id, i) => {
+      $(id).animate([
+        { opacity: 0, transform: "translateY(14px)" },
+        { opacity: 1, transform: "none" },
+      ], { duration: 500, delay: 350 + i * 150, easing: ease, fill: "both" });
+    });
+  }
+  transitionTimer = setTimeout(() => { if (state.step === 3) go(4, "fwd"); }, rm ? 500 : 1700);
+}
+
+/* ---------- אירועים ---------- */
+function bind() {
+  if (bound) return;
+  bound = true;
+
+  document.querySelectorAll(".choice").forEach((c) =>
+    c.addEventListener("click", () => {
+      if (busy) return;
+      const prev = state.type;
+      state.type = c.dataset.type;
+      if (prev && prev !== state.type) { log("type_changed", { from: prev, to: state.type }, { hesitation: true }); pruneAnswers(ctx()); }
+      else if (!prev) log("type_selected", { type: state.type });
+      paintChoices();
+      save();
+      setTimeout(() => go(2, "fwd"), reduceMotion() ? 0 : 320);
+    })
+  );
+
+  $("cust-name").addEventListener("input", (e) => { state.name = e.target.value; validate(); save(); });
+  $("cust-code").addEventListener("input", (e) => { state.code = e.target.value; validate(); save(); });
+  $("cust-name").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("cust-code").focus(); } });
+  $("cust-code").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); state.erp ? next2() : openSheet(); } });
+  $("cust-form").addEventListener("submit", (e) => e.preventDefault());
+  bindSheet();
+  $("cust-next").addEventListener("click", next2);
+
+  $("back").addEventListener("click", () => {
+    if (busy) return;
+    log("back", { from: state.step }, { hesitation: true });
+    if (state.step === 6) { state.qi = Math.max(0, ids5().length - 1); go(5, "back"); }
+    else if (state.step === 5) {
+      if (state.qi > 0) { state.qi--; save(); go(5, "back", { force: true }); } else go(4, "back");
+    }
+    else if (state.step === 4) go(2, "back");
+    else if (state.step === 2) go(1, "back");
+  });
+  $("cust-edit").addEventListener("click", () => { log("customer_edit", {}, { hesitation: true }); go(2, "back"); });
+  stepEl(3).addEventListener("click", () => { if (state.step === 3 && !busy) { clearTimeout(transitionTimer); log("transition_skipped", {}); go(4, "fwd"); } });
+
+  $("prod-next").addEventListener("click", () => {
+    if ($("prod-next").disabled || busy) return;
+    log("products_done", { products: ids5().map((i) => productById(i).name) });
+    state.qi = 0;
+    pruneAnswers(ctx());
+    go(5, "fwd");
+  });
+  $("q-next").addEventListener("click", nextQ);
+  $("finish").addEventListener("click", finish);
+
+  $("d-mail").addEventListener("click", () => {
+    log("mail_opened", {});
+    persistSpec(true);
+    window.location.href = mailtoFor(specSnapshot());
+  });
+  $("d-copy").addEventListener("click", async () => {
+    const ok = await copyText(buildSummary(specSnapshot()).text);
+    log("spec_copied", {});
+    hooks.toast(ok ? "האפיון הועתק" : "ההעתקה נכשלה");
+  });
+  $("d-sent").addEventListener("click", () => markSent());
+  $("d-new").addEventListener("click", () => newSpec());
+}
+
+export function markSent() {
+  state.status = "sent"; state.sentMs = Date.now();
+  persistSpec(true); save();
+  log("spec_marked_sent", {});
+  hooks.toast("סומן כנשלח");
+  if (state.step === 7) renderDone();
+}
+
+function next2() {
+  if ($("cust-next").disabled || busy) return;
+  state.name = state.name.trim();
+  state.code = state.code.trim();
+  $("cust-name").value = state.name;
+  $("cust-code").value = state.code;
+  document.activeElement?.blur();
+  const erpChanged = state.erp !== state.lastErp;
+  state.lastErp = state.erp;
+  if (erpChanged) pruneAnswers(ctx());
+  log("customer_done", { erp: erpById(state.erp)?.name });
+  go(3, "fwd");
+}
+
+function resetState() {
+  Object.assign(state, { type: null, name: "", code: "", erp: null, step: 1, products: new Set(), subs: {}, answers: {}, qi: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0, lastErp: null });
+}
+
+/* ---------- ממשק ציבורי ---------- */
+export function initFlow(h = {}) { hooks = { ...hooks, ...h }; bind(); }
+
+function paintAll() {
+  $("cust-name").value = state.name;
+  $("cust-code").value = state.code;
+  paintChoices();
+  paintErp();
+  renderProducts();
+  validate();
+}
+
+export function startFlow() {
+  clearTimeout(transitionTimer);
+  busy = false;
+  resetState();
+  load();
+  state.lastErp = state.erp;
+  paintAll();
+  document.querySelectorAll(".step").forEach((s) => s.classList.remove("active"));
+  const ready = state.name && state.code && state.erp;
+  const resume = state.step >= 4 && ready ? Math.min(state.step, 7)
+               : state.step >= 2 && state.type ? 2 : 1;
+  log("flow_start", { resumed: resume > 1 });
+  go(resume === 3 ? 4 : resume, "fwd", { instant: true });
+}
+
+// אפיון חדש (מתחיל מהמסך הראשון)
+export function newSpec() {
+  clearTimeout(transitionTimer);
+  clearTimeout(persistTimer);
+  busy = false;
+  resetState();
+  try { sessionStorage.removeItem(STORE); } catch { /* ignore */ }
+  paintAll();
+  log("flow_start", { resumed: false, fresh: true });
+  go(1, "fwd", { instant: true });
+}
+
+// פתיחת אפיון מההיסטוריה: טיוטה ממשיכה לעריכה, אחרת מסך הסיום
+export function openSpec(id) {
+  const s = getSpec(id);
+  if (!s) return false;
+  clearTimeout(transitionTimer);
+  busy = false;
+  resetState();
+  applySnapshot({
+    type: s.customer.type, name: s.customer.name, code: s.customer.code, erp: s.customer.erp,
+    products: s.products, subs: s.subs, answers: s.answers, specId: s.id, status: s.status,
+    createdMs: s.createdMs, sentMs: s.sentMs,
+    step: s.status === "draft" ? 4 : 7,
+  });
+  state.lastErp = state.erp;
+  paintAll();
+  log("spec_opened", { status: s.status });
+  document.querySelectorAll(".step").forEach((x) => x.classList.remove("active"));
+  go(state.step, "fwd", { instant: true });
+  return true;
+}
+
+export const currentStep = () => state.step;
+export const flowSpecId = () => state.specId;
+
+export function resetFlow() {
+  clearTimeout(transitionTimer);
+  clearTimeout(persistTimer);
+  sheetOpen = false; document.body.style.overflow = "";
+  try { sessionStorage.removeItem(STORE); } catch { /* ignore */ }
+  resetState();
+}
