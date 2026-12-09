@@ -45,79 +45,85 @@ function mergeContacts(base, add) {
   }
   return [...map.values()];
 }
-const drafts = {};
+// רשימת אנשי קשר: כל שורה מציגה שם, מייל ותפקיד. הוספה, עריכה ומחיקה נשמרות מיד לכולם
+let editing = null;   // מייל של השורה שבעריכה, או "new"
 export function buildContactsUI(box, opts) {
-  const { key, save: saveFn, title } = opts;
+  const { save: saveFn } = opts;
+  const list = opts.fresh();
   const rebuild = () => buildContactsUI(box, opts);
-  if (!drafts[key]) drafts[key] = opts.fresh().map((c) => ({ ...c }));
-  let cDraft = drafts[key];
   box.replaceChildren();
-  const wrap = el("div", "tpl contacts");
-  const msg = el("span", "save-msg", "");
-  const dirty = () => { msg.textContent = "יש שינויים שלא נשמרו"; };
+  const wrap = el("div", "clist");
+  const bar = el("div", "cl-bar");
+  const search = Object.assign(document.createElement("input"), { type: "search", className: "cl-search", placeholder: "חיפוש לפי שם או מייל" });
+  search.setAttribute("aria-label", "חיפוש איש קשר");
+  const addB = el("button", "cta cl-add", "+ איש קשר חדש"); addB.type = "button";
+  addB.addEventListener("click", () => { editing = "new"; rebuild(); });
+  bar.append(search, addB);
+  const msg = el("p", "save-msg cl-msg", "");
+  const ul = el("ul", "cl-items");
 
-  const c1 = el("div", "card");
-  c1.append(el("h3", "", "העלאת אנשי קשר"));
-  c1.append(el("p", "hint2", "קובץ CSV (גם מ-Excel), כרטיס איש קשר vcf, או טקסט מודבק. המערכת מזהה לבד מייל ושם, ותפקיד אם כתוב (API, מיישמים, הכל). כתובת שכבר קיימת לא תיכפל."));
-  const file = document.createElement("input"); file.type = "file"; file.accept = ".csv,.vcf,.txt,text/csv,text/vcard"; file.className = "hidden";
-  const pick = el("button", "cta", "בחירת קובץ"); pick.type = "button";
-  pick.addEventListener("click", () => file.click());
-  file.addEventListener("change", async () => {
-    const f = file.files?.[0]; if (!f) return;
-    const found = parseContacts(await f.text());
-    const before = cDraft.length;
-    cDraft = drafts[key] = mergeContacts(cDraft, found);
-    file.value = "";
-    rebuild();
-    box.querySelector(".save-msg").textContent = found.length ? `נקראו ${found.length} אנשי קשר, ${cDraft.length - before} חדשים. לחץ שמירה` : "לא נמצאו כתובות מייל בקובץ";
-  });
-  const paste = document.createElement("textarea"); paste.className = "paste"; paste.rows = 3; paste.placeholder = "או הדבק כאן: שם, מייל, תפקיד (שורה לכל איש קשר)";
-  const pasteBtn = el("button", "btn2 sm", "הוספה מהטקסט"); pasteBtn.type = "button";
-  pasteBtn.addEventListener("click", () => {
-    const found = parseContacts(paste.value);
-    if (!found.length) { msg.textContent = "לא נמצאו כתובות מייל בטקסט"; return; }
-    cDraft = drafts[key] = mergeContacts(cDraft, found); rebuild();
-    box.querySelector(".save-msg").textContent = `נוספו ${found.length}. לחץ שמירה`;
-  });
-  c1.append(el("div", "c-row", ""), paste);
-  c1.querySelector(".c-row").append(pick, pasteBtn, file);
+  const commit = async (next, okText) => {
+    msg.textContent = "שומר...";
+    try { await saveFn(mergeContacts([], next)); editing = null; rebuild(); box.querySelector(".cl-msg").textContent = okText; }
+    catch (e) { msg.textContent = e?.code === "permission-denied" ? "אין הרשאה לשמור" : "השמירה נכשלה. נסה שוב"; }
+  };
 
-  const c2 = el("div", "card wide");
-  c2.append(el("h3", "", `${title} (${cDraft.length})`));
-  c2.append(el("p", "hint2", "התפקיד קובע מי ייבחר מראש בשליחת המייל: מנהל ה-API, מנהל המיישמים או המתאמת. מקבל הכל מתווסף למייל של הכל יחד. במסך הסיום אפשר לבחור כל איש קשר מהרשימה."));
-  const table = el("div", "c-list");
-  cDraft.forEach((c, idx) => {
-    const r = el("div", "c-item");
-    const nm = document.createElement("input"); nm.type = "text"; nm.value = c.name || ""; nm.placeholder = "שם"; nm.setAttribute("aria-label", "שם");
-    nm.addEventListener("input", () => { c.name = nm.value; dirty(); });
-    const em = document.createElement("input"); em.type = "email"; em.value = c.email; em.dir = "ltr"; em.setAttribute("aria-label", "מייל");
-    em.addEventListener("input", () => { c.email = em.value.trim(); dirty(); });
+  const form = (c) => {
+    const li = el("li", "cl-item editing");
+    const nm = Object.assign(document.createElement("input"), { type: "text", value: c?.name || "", placeholder: "שם" });
+    const em = Object.assign(document.createElement("input"), { type: "email", value: c?.email || "", placeholder: "מייל", dir: "ltr" });
+    nm.setAttribute("aria-label", "שם"); em.setAttribute("aria-label", "מייל");
     const rl = document.createElement("select"); rl.setAttribute("aria-label", "תפקיד");
-    for (const [k, v] of Object.entries(CONTACT_ROLES)) rl.append(new Option(v, k, false, c.role === k));
-    rl.addEventListener("change", () => { c.role = rl.value; dirty(); });
-    const del = el("button", "btn2 sm danger", "הסרה"); del.type = "button";
-    del.addEventListener("click", () => { cDraft.splice(idx, 1); rebuild(); box.querySelector(".save-msg").textContent = "הוסר. לחץ שמירה"; });
-    r.append(nm, em, rl, del);
-    table.append(r);
-  });
-  if (!cDraft.length) table.append(el("p", "admin-empty", "אין עדיין אנשי קשר. העלה קובץ או הוסף ידנית."));
-  const add = el("button", "btn2 sm", "+ איש קשר"); add.type = "button";
-  add.addEventListener("click", () => { cDraft.push({ name: "", email: "", role: "none" }); rebuild(); box.querySelector(".c-item:last-of-type input")?.focus(); });
-  const row = el("div", "save-row");
-  const save = el("button", "cta", opts.saveLabel || "שמירה"); save.type = "button";
-  save.addEventListener("click", async () => {
-    const clean = cDraft.map((c) => ({ name: (c.name || "").trim(), email: (c.email || "").trim(), role: c.role || "none" }));
-    const bad = clean.filter((c) => !EMAIL_RE.test(c.email));
-    if (bad.length) { msg.textContent = `יש ${bad.length} שורות בלי מייל תקין`; return; }
-    save.disabled = true; msg.textContent = "שומר...";
-    try { await saveFn(mergeContacts([], clean)); drafts[key] = null; rebuild(); box.querySelector(".save-msg").textContent = "נשמר"; }
-    catch (e) { msg.textContent = e?.code === "permission-denied" ? "אין הרשאה לשמור" : "השמירה נכשלה"; save.disabled = false; }
-  });
-  const reset = el("button", "btn2 sm", "ביטול שינויים"); reset.type = "button";
-  reset.addEventListener("click", () => { drafts[key] = null; rebuild(); });
-  row.append(save, reset, msg);
-  c2.append(table, add, row);
-  wrap.append(c1, c2);
+    for (const [k, v] of Object.entries(CONTACT_ROLES)) rl.append(new Option(v, k, false, (c?.role || "none") === k));
+    const ok = el("button", "cta sm", c ? "שמירה" : "הוספה"); ok.type = "button";
+    const cancel = el("button", "btn2 sm", "ביטול"); cancel.type = "button";
+    cancel.addEventListener("click", () => { editing = null; rebuild(); });
+    const go = () => {
+      const email = em.value.trim();
+      if (!EMAIL_RE.test(email)) { msg.textContent = "צריך מייל תקין"; em.focus(); return; }
+      const item = { name: nm.value.trim(), email: email.match(EMAIL_RE)[0], role: rl.value };
+      const rest = list.filter((x) => x.email.toLowerCase() !== (c?.email || item.email).toLowerCase() && x.email.toLowerCase() !== item.email.toLowerCase());
+      commit([...rest, item], c ? "נשמר" : "נוסף");
+    };
+    ok.addEventListener("click", go);
+    [nm, em].forEach((i) => i.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } }));
+    const f = el("div", "cl-form");
+    f.append(nm, em, rl);
+    const btns = el("div", "cl-btns"); btns.append(ok, cancel);
+    li.append(f, btns);
+    setTimeout(() => nm.focus(), 20);
+    return li;
+  };
+
+  const paintList = () => {
+    ul.replaceChildren();
+    if (editing === "new") ul.append(form(null));
+    const q = search.value.trim().toLowerCase();
+    const shown = list.filter((c) => !q || (c.name || "").toLowerCase().includes(q) || c.email.toLowerCase().includes(q));
+    for (const c of shown) {
+      if (editing === c.email) { ul.append(form(c)); continue; }
+      const li = el("li", "cl-item");
+      const av = el("span", "cl-av", (c.name || c.email).trim().charAt(0).toUpperCase());
+      const info = el("span", "cl-info");
+      info.append(el("b", "", c.name || c.email), el("small", "", c.email));
+      li.append(av, info);
+      if (c.role && c.role !== "none") li.append(el("span", `cl-role r-${c.role}`, CONTACT_ROLES[c.role]));
+      const ed = el("button", "btn2 sm", "עריכה"); ed.type = "button";
+      ed.addEventListener("click", () => { editing = c.email; rebuild(); });
+      const del = el("button", "btn2 sm danger", "מחיקה"); del.type = "button";
+      let armed = false;
+      del.addEventListener("click", () => {
+        if (!armed) { armed = true; del.textContent = "למחוק?"; setTimeout(() => { armed = false; del.textContent = "מחיקה"; }, 3000); return; }
+        commit(list.filter((x) => x !== c), "נמחק");
+      });
+      const act = el("span", "cl-act"); act.append(ed, del);
+      li.append(act);
+      ul.append(li);
+    }
+    if (!shown.length && editing !== "new") ul.append(el("li", "cl-empty", q ? "לא נמצא איש קשר" : "אין עדיין אנשי קשר. לחץ על איש קשר חדש"));
+  };
+  search.addEventListener("input", paintList);
+  paintList();
+  wrap.append(bar, msg, ul);
   box.append(wrap);
 }
-

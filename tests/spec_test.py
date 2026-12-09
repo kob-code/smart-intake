@@ -187,7 +187,7 @@ async def main():
         await pg.uncheck("#set-remind"); await pg.click('.nv[data-nav="history"]'); await pg.wait_for_timeout(200)
         ok("settings page closes on nav", not await pg.is_visible("#view-settings"))
         await pg.click('.nv[data-nav="contacts"]'); await pg.wait_for_timeout(200)
-        ok("contacts page for agent", await pg.is_visible("#my-contacts .c-list"))
+        ok("contacts page for agent", await pg.is_visible("#my-contacts .cl-items"))
         ok("banner hidden after reminders off", await pg.locator("#banner.hidden").count()==1)
         await pg.click('.nv[data-nav="settings"]'); await pg.screenshot(path=f"{SP}/n10_settings.png")
         # תזכורת אחרי שמגדירים עדכון ישן

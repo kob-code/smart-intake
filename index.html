@@ -920,6 +920,32 @@
   .seg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   .seg2 button { border: 1.5px solid var(--hair); background: #fff; border-radius: 12px; padding: 10px; font: inherit; cursor: pointer; }
   .seg2 button.on { border-color: var(--primary); background: var(--primary-bg); color: var(--primary-d); font-weight: 700; }
+  /* רשימת אנשי קשר */
+  .clist { display: grid; gap: 10px; }
+  .cl-bar { display: flex; gap: 10px; flex-wrap: wrap; }
+  .cl-search { flex: 1; min-width: 180px; border: 1.5px solid var(--hair); border-radius: 12px; padding: 10px 12px; font: inherit; background: #fff; }
+  .cl-add { width: auto !important; position: static !important; margin: 0 !important; padding: 0 20px; min-height: 44px; }
+  .cl-msg { min-height: 1em; margin: 0; }
+  .cl-items { list-style: none; margin: 0; padding: 0; background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px rgba(30,70,140,.08); overflow: hidden; }
+  .cl-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--hair); }
+  .cl-item:first-child { border-top: 0; }
+  .cl-av { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--primary-bg); color: var(--primary-d); font-weight: 800; }
+  .cl-info { display: grid; min-width: 0; flex: 1; }
+  .cl-info b, .cl-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cl-info small { color: var(--muted); direction: ltr; text-align: right; }
+  .cl-role { flex: none; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: #eef2fa; color: #33456e; }
+  .cl-role.r-api { background: #e3f1fb; color: #0b6aa6; }
+  .cl-role.r-impl { background: #f0e9fd; color: #6236b8; }
+  .cl-role.r-coord { background: #fdeaf3; color: #b0246a; }
+  .cl-act { display: flex; gap: 6px; flex: none; align-items: center; }
+  .cl-act .btn2, .cl-btns .btn2 { margin: 0 !important; width: auto !important; min-height: 36px; padding: 0 14px; }
+  .cl-item.editing { display: grid; gap: 10px; background: #f6f9fe; }
+  .cl-form { display: grid; grid-template-columns: 1fr 1.3fr 160px; gap: 8px; }
+  .cl-form input, .cl-form select { border: 1.5px solid var(--hair); border-radius: 10px; padding: 9px 10px; font: inherit; background: #fff; min-width: 0; }
+  .cl-btns { display: flex; gap: 8px; }
+  .cl-btns .cta { width: auto !important; position: static !important; margin: 0 !important; padding: 0 22px; min-height: 40px; }
+  .cl-empty { padding: 22px; text-align: center; color: var(--muted); }
+  @media (max-width: 640px) { .cl-form { grid-template-columns: 1fr; } .cl-item:not(.editing) { flex-wrap: wrap; } .cl-act { width: 100%; justify-content: flex-end; } }
 </style>
 </head>
 <body>
@@ -1109,7 +1135,7 @@
 
   <section class="panel hidden" id="view-contacts" aria-label="אנשי קשר">
     <h2 class="ptitle">אנשי קשר</h2>
-    <p class="hint2" id="shared-note">רשימה אחת לכל הסוכנים: מי שמוסיף איש קשר, הוא מופיע אצל כולם.</p>
+    <p class="hint2" id="shared-note">רשימה משותפת לכל הסוכנים. התפקיד קובע מי נבחר מראש בשליחת המייל.</p>
     <div id="my-contacts"></div>
   </section>
 

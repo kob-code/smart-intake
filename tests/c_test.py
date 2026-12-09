@@ -10,9 +10,16 @@ async def main():
     async with async_playwright() as p:
         b,pg=await start(p,"priority")
         await pg.click('.nv[data-nav="contacts"]'); await pg.wait_for_timeout(300)
-        await pg.fill("#my-contacts .paste","דני, dani@x.co, API\nרותי, ruti@x.co, מיישמים\nמיכל, michal@x.co, מתאמת\nיוסי, yosi@x.co")
-        await pg.click("#my-contacts .c-row .btn2"); await pg.wait_for_timeout(200)
-        await pg.click("#my-contacts .save-row .cta"); await pg.wait_for_timeout(300)
+        for n,e,r in [("דני","dani@x.co","api"),("רותי","ruti@x.co","impl"),("מיכל","michal@x.co","coord"),("יוסי","yosi@x.co","none")]:
+            await pg.click("#my-contacts .cl-add"); await pg.wait_for_timeout(100)
+            await pg.fill('#my-contacts .editing input[aria-label="שם"]',n); await pg.fill('#my-contacts .editing input[aria-label="מייל"]',e)
+            await pg.select_option('#my-contacts .editing select',r); await pg.click("#my-contacts .editing .cta"); await pg.wait_for_timeout(250)
+        print("list rows:", await pg.locator("#my-contacts .cl-item").count(), await pg.inner_text("#my-contacts .cl-msg"))
+        await pg.locator("#my-contacts .cl-item", has_text="יוסי").locator("button", has_text="עריכה").click(); await pg.wait_for_timeout(100)
+        await pg.fill('#my-contacts .editing input[aria-label="שם"]',"יוסי כהן"); await pg.click("#my-contacts .editing .cta"); await pg.wait_for_timeout(250)
+        await pg.fill("#my-contacts .cl-search","כהן"); await pg.wait_for_timeout(100)
+        print("search:", await pg.locator("#my-contacts .cl-item").count()); await pg.fill("#my-contacts .cl-search","")
+        await pg.screenshot(path="clist.png")
         print("shared store:", await pg.evaluate("Object.keys(window.__contacts)"), await pg.evaluate("Object.values(window.__contacts).map(c=>c.role)"))
         # מצב רשימה בהגדרות
         await pg.click('.nv[data-nav="settings"]'); await pg.wait_for_timeout(200)
