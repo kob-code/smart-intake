@@ -4,14 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>לני – מורה לאנגלית</title>
-<meta name="claude:search" content="לני היא מורה וירטואלית לאנגלית לדוברי עברית: שיעורים קצרים שמתאימים את עצמם לרמת התלמיד, כרטיסיות מילים עם חזרה חכמה, תרגול הגייה בקול ושיחה עם המורה. לכל תלמיד פרופיל עם רמה, נקודות ורצף ימים. נראית כמו אפליקציית לימוד שפות צבעונית בכחול וצהוב, עם דמות מורה עם אוזניות.">
+<meta name="theme-color" content="#1d27b8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="לני">
 <script src="config.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: warm, encouraging, a little playful; tidy like a good app.
-   IDEA: a language-learning app with a teacher who wears headphones (listening is the point).
-   PICTURE: Leni herself, large, in a flat blue band with a speech bubble; the lesson card is the working picture.
+   IDEA: a one-to-one lesson with a real teacher on a video call; the teacher wears an earpiece.
+   PICTURE: Leni's photo, large, framed like a call window; the lesson card is the working picture.
    COLOUR and TYPE: ultramarine field, sun-yellow support, coral accent; Rubik for Hebrew and English.
    LAYOUT: sticky top bar, one column under 720px, tiles in a grid, lesson card centred. */
 :root{color-scheme:light dark;--bg:light-dark(#f6f7ff,#0c0f2e);--ink:light-dark(#14163a,#eef0ff);--card:light-dark(#ffffff,#161a48);--line:light-dark(#dfe2f6,#2a3070);--mut:light-dark(#555a85,#a9aee0);--blue:light-dark(#2b3cff,#6f7cff);--deep:light-dark(#1d27b8,#232a8c);--sun:#ffd23f;--coral:#ff5a5f;--ok:light-dark(#0f8a5f,#46d39a);--okbg:light-dark(#e3f7ee,#123a2c);--nobg:light-dark(#ffe9e9,#40171c)}
@@ -19,13 +23,14 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,"Segoe UI",Arial,sans-serif;overflow-x:clip}
 h1,h2,h3{line-height:1.1;text-wrap:balance;margin:0}
-button,input{font:inherit;color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;min-height:44px;border-radius:14px;padding:10px 18px;font-weight:500}
-button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .en{direction:ltr;unicode-bidi:isolate}
 [hidden]{display:none!important}
 .wrap{max-width:1000px;margin:0 auto;padding:0 max(4vw,16px)}
 .btn{background:var(--blue);color:#fff}.btn2{background:transparent;border:2px solid var(--line)}.btnsun{background:var(--sun);color:#14163a}
+.av-ph{display:grid;place-items:end center;background:linear-gradient(160deg,#cfd5ea,#9aa3c4);color:#eef1fb;overflow:hidden}.av-ph svg{width:82%;height:82%}
 body.noai .needai,body.nomic .needmic{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -34,61 +39,45 @@ body.noai .needai,body.nomic .needmic{display:none!important}
 
 <style>
 .top{position:sticky;top:0;z-index:5;background:var(--deep);color:#fff}
-.top .wrap{display:flex;align-items:center;gap:12px;min-height:60px;flex-wrap:wrap}
-.logo{font-weight:800;font-size:22px;display:flex;align-items:center;gap:8px}
+.top .wrap{display:flex;align-items:center;gap:8px;min-height:60px;flex-wrap:wrap;padding-block:6px}
+.logo{font-weight:800;font-size:22px;display:flex;align-items:center;gap:8px;margin-inline-end:auto}
 .logo i{width:30px;height:30px;border-radius:50%;background:var(--sun);display:inline-block;position:relative}
 .logo i::after{content:"";position:absolute;inset:7px;border:3px solid var(--coral);border-bottom:0;border-radius:12px 12px 0 0}
-.who{margin-inline-start:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.chip{background:rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:6px 14px;min-height:36px;font-size:14px}
+.who{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{background:rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:6px 14px;min-height:38px;font-size:14px}
+.chip.hot{background:var(--sun);color:#14163a;font-weight:700}
 </style>
 <header class="top"><div class="wrap">
   <div class="logo"><i></i>לני</div>
-  <div class="who" id="who" hidden>
-    <span class="chip" id="whoName"></span>
-    <button class="chip" data-act="pick">החלפת תלמיד</button>
-  </div>
-  <div class="who" id="acct" hidden style="margin-inline-start:0">
-    <button class="chip" data-act="settings">הגדרות</button>
-    <button class="chip" data-act="logout" id="acctOut">יציאה</button>
+  <div class="who">
+    <button class="chip hot" data-act="install" id="instBtn" hidden>התקנת האפליקציה</button>
+    <span class="chip" id="whoName" hidden></span>
+    <button class="chip" data-act="pick" id="swBtn" hidden>החלפת תלמיד</button>
+    <button class="chip" data-act="admin" id="admBtn" hidden>ניהול</button>
+    <button class="chip" data-act="settings" id="setBtn" hidden>הגדרות</button>
+    <button class="chip" data-act="logout" id="outBtn" hidden>יציאה</button>
   </div>
 </div></header>
 
 <style>
 .hero{background:var(--blue);color:#fff;padding:clamp(22px,4vw,48px) 0}
-.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(16px,4vw,48px);align-items:center}
-.leni{width:100%;max-width:300px;aspect-ratio:1;justify-self:center}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr);gap:clamp(16px,4vw,48px);align-items:center}
+.heroPic{width:100%;max-width:300px;aspect-ratio:4/5;justify-self:center;border-radius:28px;overflow:hidden;border:6px solid rgba(255,255,255,.9);box-shadow:0 18px 40px rgba(0,0,0,.25);position:relative}
+.heroPic img,.heroPic .av-ph{width:100%;height:100%;object-fit:cover;display:block}
+.heroPic .badge{position:absolute;inset-inline-start:10px;bottom:10px;background:rgba(10,14,40,.7);color:#fff;border-radius:999px;padding:4px 12px;font-size:13px;display:flex;gap:6px;align-items:center}
+.heroPic .badge i{width:8px;height:8px;border-radius:50%;background:#46d39a}
 .bubble{background:#fff;color:#14163a;border-radius:22px;padding:18px 22px;position:relative;font-size:clamp(18px,2.4vw,22px);font-weight:500;box-shadow:0 8px 0 rgba(0,0,0,.12)}
 .bubble::before{content:"";position:absolute;inset-inline-end:100%;top:34px;border:12px solid transparent;border-inline-end-color:#fff}
 .hero h1{font-size:clamp(30px,5vw,48px);margin:0 0 14px;font-weight:800}
 .stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 .stat{background:rgba(255,255,255,.14);border-radius:16px;padding:8px 14px;display:flex;gap:10px;align-items:center}
-.stat b{font-size:22px;font-weight:800;white-space:nowrap}.stat small{opacity:.85;font-size:13px;display:block}
+.stat b{font-size:22px;font-weight:800;white-space:nowrap;display:block}.stat small{opacity:.85;font-size:13px;display:block}
 .ring{width:46px;height:46px}
-@media(max-width:600px){.hero .wrap{grid-template-columns:1fr}.leni{max-width:170px}.bubble::before{display:none}}
+@media(max-width:600px){.hero .wrap{grid-template-columns:1fr}.heroPic{max-width:190px}.bubble::before{display:none}}
 </style>
 <section class="hero" id="hero">
   <div class="wrap">
-    <svg class="leni" viewBox="0 0 200 200" role="img" aria-label="לני, המורה עם האוזניות">
-      <defs><clipPath id="cc"><circle cx="100" cy="100" r="96"/></clipPath></defs>
-      <circle cx="100" cy="100" r="96" fill="#ffd23f"/>
-      <g clip-path="url(#cc)">
-        <path d="M30 210c4-44 34-62 70-62s66 18 70 62z" fill="#ff5a5f"/>
-        <path d="M78 150h44l-6 18H84z" fill="#f0bd98"/>
-        <path d="M44 108c-6-46 22-74 56-74s64 26 56 74c-4 22-6 40-14 52H58c-8-12-12-30-14-52z" fill="#3a2418"/>
-        <ellipse cx="100" cy="108" rx="44" ry="50" fill="#f6cba8"/>
-        <path d="M56 92c8-30 30-42 52-40 20 2 34 16 38 38-18-2-40-10-52-24-8 14-22 22-38 26z" fill="#3a2418"/>
-        <circle cx="146" cy="40" r="16" fill="#3a2418"/>
-        <ellipse cx="84" cy="110" rx="5" ry="6.5" fill="#14163a"/><ellipse cx="116" cy="110" rx="5" ry="6.5" fill="#14163a"/>
-        <circle cx="86" cy="108" r="1.6" fill="#fff"/><circle cx="118" cy="108" r="1.6" fill="#fff"/>
-        <ellipse cx="74" cy="126" rx="8" ry="5" fill="#ff8f8f" opacity=".5"/><ellipse cx="126" cy="126" rx="8" ry="5" fill="#ff8f8f" opacity=".5"/>
-        <path d="M88 132c6 8 18 8 24 0" fill="none" stroke="#14163a" stroke-width="4" stroke-linecap="round"/>
-        <path d="M50 108c0-44 22-66 50-66s50 22 50 66" fill="none" stroke="#2b3cff" stroke-width="9" stroke-linecap="round"/>
-        <rect x="40" y="96" width="20" height="34" rx="9" fill="#2b3cff"/><rect x="140" y="96" width="20" height="34" rx="9" fill="#2b3cff"/>
-        <rect x="44" y="100" width="6" height="26" rx="3" fill="#6f7cff"/>
-        <path d="M50 128c2 14 14 22 30 20" fill="none" stroke="#2b3cff" stroke-width="4" stroke-linecap="round"/>
-        <circle cx="82" cy="148" r="5" fill="#14163a"/>
-      </g>
-    </svg>
+    <div class="heroPic"><div data-av style="height:100%"></div><span class="badge"><i></i>לני · מורה לאנגלית</span></div>
     <div>
       <h1 id="heroTitle">היי, אני לני</h1>
       <div class="bubble" id="heroSay">אני המורה שלך לאנגלית. קודם כל, מי לומד איתי היום?</div>
@@ -108,25 +97,30 @@ main{padding:clamp(20px,3vw,40px) 0 60px}
 .pcard b{display:block;font-size:18px}.pcard small{color:var(--mut)}
 .add{border-style:dashed;justify-content:center;color:var(--blue);font-weight:700}
 .note{color:var(--mut);font-size:14px;margin-top:18px}
-.tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:start;background:var(--card);border:2px solid var(--line);border-radius:22px;padding:20px;min-height:140px}
-.tile:hover{border-color:var(--blue);transform:translateY(-2px)}.tile{transition:transform .15s}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:start;background:var(--card);border:2px solid var(--line);border-radius:22px;padding:20px;min-height:140px;transition:transform .15s}
+.tile:hover{border-color:var(--blue);transform:translateY(-2px)}
 .tile b{font-size:20px}.tile span{color:var(--mut);font-size:15px}
 .tile .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;margin-bottom:6px}
 .tile.main{background:var(--sun);border-color:var(--sun);color:#14163a}.tile.main span{color:#3b3d5c}
 .tip{background:var(--card);border-inline-start:6px solid var(--coral);border-radius:14px;padding:12px 16px;margin-bottom:18px}
+.tasks{background:var(--card);border:2px solid var(--sun);border-radius:20px;padding:16px 18px;margin-bottom:18px}
+.tasks h3{font-size:18px;margin-bottom:8px}
+.task{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.task:first-of-type{border-top:0}
+.inst{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--deep);color:#fff;border-radius:18px;padding:14px 18px;margin-bottom:18px}
 </style>
 <main><div class="wrap">
 
 <section class="view" id="v-pick">
   <h2>מי לומד היום?</h2>
-  <div class="grid" id="pickList"><div class="card">טוענת פרופילים...</div></div>
+  <div class="grid" id="pickList"><div class="card">טוענת...</div></div>
   <p class="note" id="storeNote"></p>
 </section>
 
 <style>
-.form{max-width:560px;display:grid;gap:18px}
-.form label.t{font-weight:700;display:block;margin-bottom:8px}
-.form input[type=text]{width:100%;font-size:17px;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card);min-height:48px}
+.form{max-width:600px;display:grid;gap:18px}
+.form label.t,.form .t{font-weight:700;display:block;margin-bottom:8px}
+.form input[type=text],.form input[type=number],.form textarea,.form select{width:100%;font-size:16px;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card);min-height:48px}
 .opts{display:flex;gap:8px;flex-wrap:wrap}
 .opt{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:8px 16px}
 .opt[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
@@ -136,13 +130,13 @@ main{padding:clamp(20px,3vw,40px) 0 60px}
   <h2>תלמיד חדש</h2>
   <form class="form" id="newForm">
     <div><label class="t" for="nName">שם</label><input type="text" id="nName" maxlength="24" autocomplete="off" required></div>
-    <div><span class="t" style="font-weight:700;display:block;margin-bottom:8px">גיל</span>
+    <div><span class="t">גיל</span>
       <div class="opts" id="nAge">
         <button type="button" class="opt" data-v="kid" aria-pressed="false">ילד/ה</button>
         <button type="button" class="opt" data-v="teen" aria-pressed="false">נוער</button>
         <button type="button" class="opt" data-v="adult" aria-pressed="true">מבוגר/ת</button>
       </div></div>
-    <div><span class="t" style="font-weight:700;display:block;margin-bottom:8px">מה רוצים ללמוד? (אפשר כמה)</span>
+    <div><span class="t">מה רוצים ללמוד? (אפשר כמה)</span>
       <div class="opts" id="nGoals">
         <button type="button" class="opt" data-v="talk" aria-pressed="true">שיחה יומיומית</button>
         <button type="button" class="opt" data-v="work" aria-pressed="false">אנגלית לעבודה</button>
@@ -154,13 +148,15 @@ main{padding:clamp(20px,3vw,40px) 0 60px}
 </section>
 
 <section class="view" id="v-home" hidden>
+  <div class="inst" id="homeInst" hidden><span>אפשר להתקין את לני בטלפון ולפתוח אותה כמו אפליקציה.</span><button class="btnsun" data-act="install">התקנה</button></div>
+  <div class="tasks" id="tasksBox" hidden></div>
   <div class="tip" id="homeTip" hidden></div>
   <div class="grid">
     <button class="tile main" data-act="lesson"><div class="ic" style="background:#14163a"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffd23f" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h10M4 12h16M4 18h12"/></svg></div><b>שיעור עם לני</b><span id="lessonSub">5 דקות, 6 תרגילים בדיוק ברמה שלך</span></button>
+    <button class="tile needai" data-act="chat"><div class="ic" style="background:var(--blue)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M3 7h12v10H3zM15 11l6-4v10l-6-4"/></svg></div><b>שיחה עם לני</b><span>שיחה קולית אמיתית, עם אוזנייה או בלי</span></button>
     <button class="tile" data-act="cards"><div class="ic" style="background:var(--sun)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#14163a" stroke-width="2.4"><rect x="3" y="6" width="14" height="14" rx="3"/><path d="M7 3h11a3 3 0 0 1 3 3v11"/></svg></div><b>כרטיסיות</b><span id="cardsSub">חזרה חכמה על מילים</span></button>
     <button class="tile" data-act="pron"><div class="ic" style="background:var(--coral)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div><b>הגייה</b><span>מאזינים, אומרים בקול ומקבלים ציון</span></button>
-    <button class="tile needai" data-act="chat"><div class="ic" style="background:var(--blue)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></div><b>שיחה עם לני</b><span>מדברים באנגלית, לני מתקנת בעדינות</span></button>
-    <button class="tile" data-act="prog"><div class="ic" style="background:var(--okbg)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><b>ההתקדמות שלי</b><span>רמה, מילים, רצף ונקודות</span></button>
+    <button class="tile" data-act="prog"><div class="ic" style="background:var(--okbg)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><b>ההתקדמות שלי</b><span>רמה, מילים, ציונים וחוות דעת</span></button>
   </div>
 </section>
 
@@ -185,7 +181,8 @@ main{padding:clamp(20px,3vw,40px) 0 60px}
 .fb b{display:block;font-size:18px;margin-bottom:4px}
 .blank{display:inline-block;min-width:80px;border-bottom:3px solid var(--blue);text-align:center}
 .lsay{display:flex;gap:12px;align-items:flex-start}
-.lsay .face{width:48px;height:48px;border-radius:50%;background:var(--sun);flex:none;display:grid;place-items:center;font-weight:800;color:#14163a}
+.lsay .face{width:52px;height:52px;border-radius:50%;flex:none;overflow:hidden}
+.lsay .face img,.lsay .face .av-ph{width:100%;height:100%;object-fit:cover;display:grid}
 .lsay p{margin:0;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px 14px}
 .next{margin-top:16px;width:100%}
 .big{font-size:clamp(30px,6vw,48px);font-weight:800;line-height:1.1}
@@ -219,26 +216,51 @@ main{padding:clamp(20px,3vw,40px) 0 60px}
 </section>
 
 <style>
-.msgs{display:flex;flex-direction:column;gap:10px;min-height:260px;max-height:60vh;overflow-y:auto;padding:4px}
+.call{background:#0b0e26;color:#fff;border-radius:26px;padding:clamp(14px,3vw,24px);display:grid;gap:14px}
+.callTop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.callTop b{font-size:18px}.callTop small{display:block;color:#a9aee0}
+.callPic{position:relative;width:min(100%,360px);aspect-ratio:4/5;margin:0 auto;border-radius:24px;overflow:hidden;box-shadow:0 0 0 3px rgba(255,255,255,.12);transition:box-shadow .3s}
+.callPic>div,.callPic img,.callPic .av-ph{width:100%;height:100%;object-fit:cover;display:block}
+.callPic img{transition:transform 3s ease-in-out}
+.callPic.speaking{box-shadow:0 0 0 4px var(--sun),0 0 46px rgba(255,210,63,.45)}
+.callPic.speaking img{transform:scale(1.035)}
+.callPic.listening{box-shadow:0 0 0 4px var(--coral),0 0 46px rgba(255,90,95,.4)}
+.cap{position:absolute;inset-inline:10px;bottom:10px;background:rgba(5,8,25,.72);border-radius:14px;padding:8px 12px;font-size:16px;direction:ltr;text-align:left;min-height:0}
+.cap:empty{display:none}
+.selfcap{color:#ffd23f}
+.status{text-align:center;color:#d6d9ff;min-height:24px}
+.ctrls{display:flex;justify-content:center;gap:14px;align-items:center;flex-wrap:wrap}
+.cbtn{border-radius:999px;padding:12px 22px;font-weight:700;min-height:52px}
+.cbtn.go{background:#1fbf75;color:#04140d}.cbtn.end{background:var(--coral);color:#fff}
+.topics{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}.topics .opt{flex:none;background:#161a48;border-color:#2a3070;color:#fff}
+.topics .opt[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#14163a}
+.msgs{display:flex;flex-direction:column;gap:10px;max-height:46vh;overflow-y:auto;padding:4px}
 .m{max-width:85%;border-radius:18px;padding:10px 14px}
 .m.me{align-self:flex-start;background:var(--blue);color:#fff;direction:ltr;text-align:left}
 .m.le{align-self:flex-end;background:var(--card);border:2px solid var(--line)}
 .m .fix{display:block;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);color:var(--mut);font-size:15px;direction:rtl;text-align:right}
 .m .reply{direction:ltr;text-align:left;display:block}
-.topics{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}.topics .opt{flex:none}
 .cin{display:flex;gap:8px;align-items:center;margin-top:12px}
 .cin input{flex:1;font-size:17px;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card);min-height:50px;direction:ltr}
-.tog{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
-.tog input{width:20px;height:20px}
+details.tr summary{cursor:pointer;font-weight:700;padding:6px 0}
 </style>
 <section class="view" id="v-chat" hidden>
   <div class="stage">
-    <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">שיחה עם לני</h2><button class="btn2" data-act="home">חזרה</button></div>
-    <div class="topics" id="topics"></div>
-    <div class="card">
-      <div class="msgs" id="msgs"></div>
-      <form class="cin" id="chatForm"><button type="button" class="mic needmic" id="chatMic" aria-label="דיבור"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input id="chatIn" placeholder="Write in English…" autocomplete="off"><button class="btn" type="submit">שליחה</button></form>
-      <label class="tog" style="margin-top:10px"><input type="checkbox" id="autoSay" checked> לני מקריאה את התשובות בקול (מתאים לאוזנייה)</label>
+    <div class="call">
+      <div class="callTop"><div><b>לני</b><small id="callSub">מורה לאנגלית · מחוברת</small></div><button class="btn2" style="border-color:#2a3070;color:#fff" data-act="home">חזרה</button></div>
+      <div class="topics" id="topics"></div>
+      <div class="callPic" id="callPic"><div data-av></div><div class="cap" id="capLeni"></div></div>
+      <div class="cap selfcap" id="capMe" style="position:static"></div>
+      <div class="status" id="callStatus">לחצו "שיחה קולית" ודברו עם לני כמו בשיחת וידאו</div>
+      <div class="ctrls">
+        <button class="cbtn go" data-act="call" id="callBtn">שיחה קולית</button>
+        <button class="mic needmic" id="chatMic" aria-label="לדבר"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <details class="tr" open><summary>תמליל השיחה ותיקונים</summary>
+      <div class="msgs" id="msgs"></div></details>
+      <form class="cin" id="chatForm"><input id="chatIn" placeholder="Or type in English…" autocomplete="off"><button class="btn" type="submit">שליחה</button></form>
     </div>
   </div>
 </section>
@@ -255,17 +277,54 @@ main{padding:clamp(20px,3vw,40px) 0 60px}
 .days div{flex:1;background:var(--blue);border-radius:6px 6px 0 0;min-height:3px}
 .wl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .wl span{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:6px 12px}
+.note2{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:12px;align-items:flex-start}
+.note2:first-of-type{border-top:0}
+.grade{font-size:22px;font-weight:800;min-width:56px;text-align:center;background:var(--okbg);color:var(--ok);border-radius:12px;padding:4px 8px}
 </style>
 <section class="view" id="v-prog" hidden>
   <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">ההתקדמות של <span id="pgName"></span></h2><button class="btn2" data-act="home">חזרה</button></div>
   <div id="pgBody"></div>
 </section>
 
+<style>
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{text-align:start;color:var(--mut);font-weight:500;padding:8px;border-bottom:2px solid var(--line)}
+.tbl td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl td.n{text-align:end;white-space:nowrap}
+.tbl tr.click{cursor:pointer}.tbl tr.click:hover td{background:var(--okbg)}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;background:var(--line)}
+.pill.on{background:var(--okbg);color:var(--ok)}.pill.off{background:var(--nobg);color:var(--coral)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:14px}
+@media(max-width:600px){.tbl{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<section class="view" id="v-admin" hidden>
+  <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0" id="admTitle">ניהול תלמידים</h2><button class="btn2" data-act="admback" id="admBack">חזרה</button></div>
+  <div id="admBody"></div>
+</section>
+
 <section class="view" id="v-set" hidden>
-  <h2>הגדרות AI</h2>
+  <h2>הגדרות</h2>
   <form class="form" id="setForm">
+    <div class="card" style="display:grid;gap:14px">
+      <b style="font-size:18px">המראה של לני</b>
+      <div class="row" style="align-items:flex-start"><div style="width:140px;aspect-ratio:4/5;border-radius:18px;overflow:hidden;flex:none" id="setPic"></div>
+        <div style="display:grid;gap:8px;flex:1">
+          <p class="note" style="margin:0">תמונה ריאליסטית של מורה, כמו בשיחת וידאו. אפשר לייצר אחת עם Gemini (דמות בדויה, לא אדם אמיתי) או להעלות תמונה משלכם.</p>
+          <button class="btn" type="button" data-act="genpic">ייצור תמונה ריאליסטית</button>
+          <label class="btn2" style="display:inline-grid;place-items:center;border-radius:14px;min-height:44px;cursor:pointer">העלאת תמונה<input type="file" id="picFile" accept="image/*" hidden></label>
+          <div id="picRes"></div>
+        </div></div>
+    </div>
     <div><label class="t" for="sKey">מפתח Gemini API</label><input type="text" id="sKey" autocomplete="off" spellcheck="false" style="direction:ltr" placeholder="AIza..."></div>
-    <div><label class="t" for="sModel">מודל</label><input type="text" id="sModel" autocomplete="off" spellcheck="false" style="direction:ltr" placeholder="gemini-flash-latest"></div>
+    <div><label class="t" for="sModel">מודל טקסט</label><input type="text" id="sModel" autocomplete="off" spellcheck="false" style="direction:ltr"></div>
+    <div><label class="t" for="sImg">מודל תמונות</label><input type="text" id="sImg" autocomplete="off" spellcheck="false" style="direction:ltr"></div>
+    <div class="card" style="display:grid;gap:10px">
+      <label class="row" style="gap:8px"><input type="checkbox" id="sVoiceOn" style="width:22px;height:22px"> <b>קול ריאליסטי (Gemini TTS)</b></label>
+      <p class="note" style="margin:0">כבוי, או אם המודל לא זמין: לני מדברת בקול של הדפדפן.</p>
+      <div class="row"><div style="flex:1;min-width:200px"><label class="t" for="sTts">מודל קול</label><input type="text" id="sTts" autocomplete="off" spellcheck="false" style="direction:ltr"></div>
+        <div style="width:160px"><label class="t" for="sVoice">קול</label><select id="sVoice"><option>Kore</option><option>Aoede</option><option>Leda</option><option>Zephyr</option><option>Callirrhoe</option><option>Autonoe</option></select></div></div>
+      <button class="btn2" type="button" data-act="testvoice">השמעת דוגמה</button>
+    </div>
     <p class="note" style="margin:0" id="setNote"></p>
     <div class="row"><button class="btn" type="submit">שמירה</button><button class="btn2" type="button" data-act="settest">בדיקת חיבור</button><button class="btn2" type="button" data-act="back">חזרה</button></div>
     <div id="setRes"></div>
@@ -275,9 +334,13 @@ main{padding:clamp(20px,3vw,40px) 0 60px}
 </div></main>
 
 <style>
-.toast{position:fixed;bottom:20px;inset-inline:16px;margin:auto;max-width:420px;background:#14163a;color:#fff;border-radius:14px;padding:12px 16px;z-index:9;text-align:center}
+.toast{position:fixed;bottom:20px;inset-inline:16px;margin:auto;max-width:440px;background:#14163a;color:#fff;border-radius:14px;padding:12px 16px;z-index:9;text-align:center}
+.sheet{position:fixed;inset:0;background:rgba(5,8,25,.55);display:grid;place-items:end center;z-index:10;padding:16px}
+.sheet>div{background:var(--card);border-radius:22px;padding:20px;max-width:460px;width:100%}
+.sheet ol{padding-inline-start:20px;margin:10px 0}
 </style>
 <div class="toast" id="toast" hidden></div>
+<div class="sheet" id="iosSheet" hidden><div><b style="font-size:19px">התקנת לני באייפון</b><ol><li>פותחים את הקישור בדפדפן Safari.</li><li>לוחצים על כפתור השיתוף (ריבוע עם חץ למעלה).</li><li>בוחרים "הוספה למסך הבית" ולוחצים "הוסף".</li></ol><button class="btn" data-act="closesheet" style="width:100%">הבנתי</button></div></div>
 
 <script>
 {
@@ -287,9 +350,11 @@ const pad=n=>String(n).padStart(2,'0');
 const fmt=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const today=()=>fmt(new Date());
 const addDays=(ds,n)=>{const[y,m,d]=ds.split('-').map(Number);return fmt(new Date(y,m-1,d+n))};
+const heDate=ds=>{if(!ds)return'—';const[y,m,d]=ds.split('-');return d+'.'+m+'.'+y.slice(2)};
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const isHe=s=>/[֐-׿]/.test(s);
+const uidGen=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const LV=['A1','A2','B1','B2','C1'];const LVN=['מתחיל','בסיסי','בינוני','מתקדם','שוטף'];
 const INT=[0,0,1,3,7,16];const GOAL=60;
 const AVC=['#ffd23f','#ff9f6b','#8fd3ff','#b9a6ff','#7ee0b0','#ff8fb1'];
@@ -447,51 +512,112 @@ const S=`אני אוהב מים|I like water|0|d
 עקביות היא הדרך להשתפר|Being consistent is the way to improve|3|d`.split('\n').map(l=>{const[he,en,lv,t]=l.split('|');return{he,en,lvl:+lv,t}});
 
 /* ---------- state ---------- */
-let profiles=[],cur=null,db=null,uid=null,store='local',smp=null,tts=null,dict=null,listening=false;
+const CFG=window.LENI_CONFIG||{};
+const ADMINS=(CFG.admins||[]).map(x=>x.toLowerCase());
+let profiles=[],cur=null,db=null,uid=null,store='local',smp=null,dict=null,listening=false;
+let authMode='local',fb=null,fbUser=null,isAdmin=false,TEACH={notes:[],tasks:[]},AVATAR='';
+let aiCfg={key:'',model:'gemini-flash-latest',img:'gemini-3.1-flash-image',tts:'gemini-3.1-flash-tts-preview',voice:'Kore',voiceOn:true};
 const LSK='leni.v1';
 function okTag(p,t){if(t==='w')return p.age!=='kid'&&(p.goals.includes('work')||p.age==='adult');return true}
 function pool(p,l){return W.filter(w=>w.lvl===Math.min(l,3)&&okTag(p,w.t))}
 function spool(p,l){return S.filter(s=>s.lvl===Math.min(l,3)&&okTag(p,s.t))}
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>e.hidden=true,3600)}
 
-function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>e.hidden=true,3200)}
+/* ---------- avatar ---------- */
+const PH='<div class="av-ph"><svg viewBox="0 0 100 100"><circle cx="50" cy="40" r="19" fill="currentColor"/><path d="M12 104c3-26 19-40 38-40s35 14 38 40z" fill="currentColor"/></svg></div>';
+const okImg=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
+function avatarHTML(){return okImg(AVATAR)?`<img src="${AVATAR}" alt="לני, המורה לאנגלית">`:PH}
+function paintAvatars(){document.querySelectorAll('[data-av]').forEach(e=>e.innerHTML=avatarHTML());const sp=$('#setPic');if(sp)sp.innerHTML=avatarHTML()}
+function toJpeg(src,w=480,h=600){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+  const r=w/h;let sw=im.width,sh=im.width/r;if(sh>im.height){sh=im.height;sw=sh*r}const sx=(im.width-sw)/2,sy=(im.height-sh)*0.25;
+  x.drawImage(im,sx,sy,sw,sh,0,0,w,h);res(c.toDataURL('image/jpeg',0.86))};im.onerror=()=>rej(new Error('img'));im.src=src})}
 
 /* ---------- storage ---------- */
 function readLocal(){try{return JSON.parse(localStorage.getItem(LSK)||'[]')}catch(e){return[]}}
 function writeLocal(){try{localStorage.setItem(LSK,JSON.stringify(profiles))}catch(e){}}
 const chains={},timers={};
-function save(p){clearTimeout(timers[p.id]);timers[p.id]=setTimeout(()=>{
-  if(store==='db'){const data=JSON.parse(JSON.stringify(p));chains[p.id]=(chains[p.id]||Promise.resolve()).then(()=>db.collection('data/users/'+uid).doc(p.id).set(data)).catch(()=>toast('השמירה לא הצליחה. ננסה שוב בפעולה הבאה.'))}
+function save(p){if(fbUser)p.owner={e:fbUser.email||'',n:fbUser.displayName||''};
+  clearTimeout(timers[p.id]);timers[p.id]=setTimeout(()=>{
+  if(store==='db'){const data=JSON.parse(JSON.stringify(p));chains[p.id]=(chains[p.id]||Promise.resolve()).then(()=>db.doc(p.id).set(data)).catch(()=>toast('השמירה לא הצליחה. ננסה שוב בפעולה הבאה.'))}
   else writeLocal()},500)}
-async function delProfile(p){profiles=profiles.filter(x=>x.id!==p.id);if(store==='db'){try{await db.collection('data/users/'+uid).doc(p.id).delete()}catch(e){toast('המחיקה לא הצליחה')}}else writeLocal()}
+async function delProfile(p){profiles=profiles.filter(x=>x.id!==p.id);if(store==='db'){try{await db.doc(p.id).delete()}catch(e){toast('המחיקה לא הצליחה')}}else writeLocal()}
 function withTimeout(pr,ms){return Promise.race([pr,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))])}
 async function loadProfiles(){
-  if(db&&uid){try{const snap=await withTimeout(db.collection('data/users/'+uid).get(),10000);profiles=snap.docs.map(s=>JSON.parse(JSON.stringify(s.data())));store='db';return}catch(e){}}
+  if(db&&uid){try{profiles=await withTimeout(db.list(),10000);store='db';return}catch(e){toast('לא הצלחתי לטעון את הפרופילים מהשרת')}}
   store='local';profiles=readLocal()}
+async function loadTeach(p){TEACH={notes:[],tasks:[]};if(!fb||!uid)return;try{const t=await fb.getTeacher(uid,p.id);if(t)TEACH={notes:t.notes||[],tasks:t.tasks||[]}}catch(e){}}
+function openTasks(p){return(TEACH.tasks||[]).filter(t=>t.active!==false&&!(p.taskDone&&p.taskDone[t.id]))}
+function teacherTxt(p){const t=openTasks(p);return t.length?'Instructions from the human teacher for this student (follow them): '+t.map(x=>x.text).join(' | ')+'.':''}
 
-/* ---------- speech ---------- */
-async function speak(text,rate=0.9,lang='en'){
-  if(tts){try{const o={rate};if(lang)o.language=lang;await tts.speak(text,o);return}catch(e){if(e&&e.code==='not_granted')tts=null;else if(e&&e.code!=='unsupported')return}}
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=rate;const v=enVoice();if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){toast('הקראה לא זמינה במכשיר הזה')}}
+/* ---------- AI (Gemini) ---------- */
+function setAI(c){aiCfg={...aiCfg,...c};smp=aiCfg.key?{json:geminiJson}:null;document.body.classList.toggle('noai',!smp)}
+const gUrl=m=>'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent';
+async function gPost(model,body){const r=await fetch(gUrl(model),{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':aiCfg.key},body:JSON.stringify(body)});
+  if(r.status===429)throw{code:'rate_limited',message:'יותר מדי בקשות, נסו שוב בעוד דקה'};
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:'error',message:m||('HTTP '+r.status)}}return r.json()}
+const parts=j=>(j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[];
+async function geminiJson(prompt){const j=await gPost(aiCfg.model,{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.8}});
+  const t=parts(j).filter(p=>!p.thought).map(p=>p.text||'').join('');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw{code:'error',message:'bad json'};return JSON.parse(t.slice(a,b+1))}
+async function geminiImage(prompt){const j=await gPost(aiCfg.img,{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}});
+  const p=parts(j).find(x=>x.inlineData&&/^image\//.test(x.inlineData.mimeType||''));if(!p)throw{code:'error',message:'המודל לא החזיר תמונה'};return 'data:'+p.inlineData.mimeType+';base64,'+p.inlineData.data}
+
+/* ---------- speech out ---------- */
+let audioCtx=null,curSrc=null,ttsBroken=false,speakId=0;const ttsCache=new Map();
+function unlockAudio(){try{if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume()}catch(e){}}
+document.addEventListener('pointerdown',unlockAudio,{capture:true});
+let voiceCache=null;
+function enVoice(){try{const vs=speechSynthesis.getVoices();if(!vs.length)return null;if(voiceCache&&vs.includes(voiceCache))return voiceCache;
+  const en=vs.filter(v=>/^en[-_]US/i.test(v.lang));voiceCache=en.find(v=>/google us|samantha|aria|jenny|female/i.test(v.name))||en[0]||vs.find(v=>/^en/i.test(v.lang))||null;return voiceCache}catch(e){return null}}
+try{speechSynthesis.onvoiceschanged=()=>{voiceCache=null}}catch(e){}
+function stopSpeak(){speakId++;try{speechSynthesis.cancel()}catch(e){}try{curSrc&&curSrc.stop()}catch(e){}curSrc=null;setSpeaking(false)}
+function setSpeaking(on){const c=$('#callPic');if(c)c.classList.toggle('speaking',on)}
+function browserSpeak(text,rate){return new Promise(res=>{try{const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=rate;const v=enVoice();if(v)u.voice=v;
+  const t=setTimeout(res,Math.max(2500,text.length*110)+3000);u.onend=u.onerror=()=>{clearTimeout(t);res()};speechSynthesis.speak(u)}catch(e){toast('הקראה לא זמינה במכשיר הזה');res()}})}
+async function geminiSpeak(text,rate){unlockAudio();if(!audioCtx)throw new Error('no audio');const key=rate+'|'+text;let buf=ttsCache.get(key);
+  if(!buf){const style=rate<0.8?'Say slowly and very clearly, like a patient English teacher: ':'Say warmly and naturally, like a friendly English teacher talking to a student: ';
+    const j=await gPost(aiCfg.tts,{contents:[{parts:[{text:style+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:aiCfg.voice||'Kore'}}}}});
+    const p=parts(j).find(x=>x.inlineData);if(!p)throw new Error('no audio');
+    const bin=atob(p.inlineData.data),n=bin.length>>1,f=new Float32Array(n);
+    for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}
+    const m=/rate=(\d+)/.exec(p.inlineData.mimeType||'');buf=audioCtx.createBuffer(1,n,m?+m[1]:24000);buf.copyToChannel(f,0);
+    if(ttsCache.size>60)ttsCache.clear();ttsCache.set(key,buf)}
+  await new Promise(res=>{const s=audioCtx.createBufferSource();s.buffer=buf;s.connect(audioCtx.destination);s.onended=res;curSrc=s;s.start()})}
+async function speak(text,rate=0.92){stopSpeak();const my=speakId;if(!text)return;setSpeaking(true);
+  try{if(aiCfg.key&&aiCfg.voiceOn&&!ttsBroken){try{await geminiSpeak(text,rate);return}catch(e){if(my!==speakId)return;ttsBroken=true;toast('הקול הריאליסטי לא זמין כרגע. עוברת לקול של הדפדפן.')}}
+    if(my===speakId)await browserSpeak(text,rate)}finally{if(my===speakId)setSpeaking(false)}}
+
+/* ---------- speech in ---------- */
+function makeDict(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+  let rec=null;const h={p(){},f(){},s(){}};
+  return{onPartial(f){h.p=f},onFinal(f){h.f=f},onState(f){h.s=f},
+    start(){return new Promise((res,rej)=>{rec=new SR();rec.lang='en-US';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+      rec.onstart=()=>{h.s({state:'listening'});res()};
+      rec.onresult=e=>{let inter='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)h.f({text:x[0].transcript});else inter+=x[0].transcript}if(inter)h.p({text:inter})};
+      rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')rej({code:'not_granted'})};
+      rec.onend=()=>h.s({state:'idle'});
+      try{rec.start()}catch(err){rej(err)}})},
+    stop(){try{rec&&rec.stop()}catch(e){}return Promise.resolve()}}}
 let dTarget=null,dText='',dPart='';
 function wireDict(){if(!dict)return;document.body.classList.remove('nomic');
   dict.onPartial(({text})=>{dPart=text;dTarget&&dTarget.partial((dText+' '+text).trim())});
   dict.onFinal(({text})=>{dText=(dText+' '+text).trim();dPart='';dTarget&&dTarget.partial(dText)});
-  dict.onState(({state})=>{listening=state==='listening';document.querySelectorAll('.mic').forEach(b=>b.classList.toggle('on',listening));
+  dict.onState(({state})=>{listening=state==='listening';document.querySelectorAll('.mic').forEach(b=>b.classList.toggle('on',listening));const c=$('#callPic');if(c)c.classList.toggle('listening',listening);
     if(state==='idle'&&dTarget){const t=dTarget;dTarget=null;t.done((dText+' '+dPart).trim())}})}
-function micClick(target){if(!dict){toast('זיהוי דיבור לא נתמך בדפדפן הזה. נסו ב-Chrome, Edge או Safari. אפשר להקליד.');return}
-  if(listening){dict.stop().catch(()=>{});return}
-  dText='';dPart='';dTarget=target;
-  dict.start().catch(e=>{dTarget=null;if(e&&e.code==='not_granted'){dict=null;document.body.classList.add('nomic');toast('אין גישה למיקרופון. אפשר להקליד.')}})}
+function listen(target,fromClick){if(!dict){if(fromClick)toast('זיהוי דיבור לא נתמך בדפדפן הזה. נסו ב-Chrome, Edge או Safari. אפשר להקליד.');return false}
+  if(listening){dict.stop();return false}
+  stopSpeak();dText='';dPart='';dTarget=target;
+  dict.start().catch(e=>{dTarget=null;if(e&&e.code==='not_granted'){dict=null;document.body.classList.add('nomic');toast('אין גישה למיקרופון. צריך לאשר מיקרופון בדפדפן, או להקליד.')}});return true}
 
 /* ---------- profile logic ---------- */
-function newProfile(name,age,goals){return{id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,age,goals,lvl:0,prog:0,run:0,xp:0,streak:0,last:'',day:{d:'',xp:0},words:{},log:[],lessons:0,made:today()}}
+function newProfile(name,age,goals){return{id:uidGen('p'),name,age,goals,lvl:0,prog:0,run:0,xp:0,streak:0,last:'',day:{d:'',xp:0},words:{},log:[],lessons:0,stats:{ans:0,ok:0},taskDone:{},made:today()}}
 function streakNow(p){const t=today();return(p.last===t||p.last===addDays(t,-1))?p.streak:0}
-function todayXP(p){return p.day.d===today()?p.day.xp:0}
+function todayXP(p){return p.day&&p.day.d===today()?p.day.xp:0}
 function addXP(n){const p=cur,t=today();
   if(p.day.d!==t){p.streak=p.last===addDays(t,-1)?p.streak+1:1;p.last=t;p.day={d:t,xp:0}}
   p.day.xp+=n;p.xp+=n;const L=p.log[p.log.length-1];if(L&&L.d===t)L.xp+=n;else p.log.push({d:t,xp:n});
-  if(p.log.length>30)p.log=p.log.slice(-30);save(p);renderHero()}
-function adapt(ok){const p=cur;p.run=ok?(p.run>0?p.run+1:1):(p.run<0?p.run-1:-1);
+  if(p.log.length>60)p.log=p.log.slice(-60);save(p);renderHero()}
+function adapt(ok){const p=cur;p.stats=p.stats||{ans:0,ok:0};p.stats.ans++;if(ok)p.stats.ok++;
+  p.run=ok?(p.run>0?p.run+1:1):(p.run<0?p.run-1:-1);
   p.prog+=ok?(p.run>=3?12:8):(p.run<=-2?-10:-4);let msg='';
   if(p.prog>=100){if(p.lvl<4){p.lvl++;p.prog=15;msg='עלית רמה! עכשיו את/ה ברמה '+LV[p.lvl]+' ('+LVN[p.lvl]+'). מגיע לך!'}else p.prog=100}
   if(p.prog<0){if(p.lvl>0&&p.run<=-2){p.lvl--;p.prog=60;msg='ירדנו רגע רמה כדי לחזק את הבסיס. ככה בונים יציב.'}else p.prog=0}
@@ -504,36 +630,41 @@ function ageTxt(a){return a==='kid'?'child (use playful, simple, kid-friendly to
 function goalTxt(g){return g.map(x=>({talk:'everyday conversation',work:'English for work (emails, meetings, customers, technical support, databases)',write:'reading, writing and grammar'})[x]).join(', ')}
 
 /* ---------- views ---------- */
-const VIEWS=['pick','new','home','lesson','cards','pron','chat','prog','set'];
-function show(v){VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$('#hero').hidden=!['pick','new','home'].includes(v);window.scrollTo(0,0)}
-function renderHero(){const p=cur;
-  if(!p){$('#heroTitle').textContent='היי, אני לני';$('#heroSay').textContent='אני המורה שלך לאנגלית. קודם כל, מי לומד איתי היום?';$('#heroStats').hidden=true;$('#who').hidden=true;return}
-  $('#who').hidden=false;$('#whoName').textContent=p.name+' · '+LV[p.lvl];
+const VIEWS=['pick','new','home','lesson','cards','pron','chat','prog','set','admin'];
+function show(v){if(v!=='chat'&&CALL.on)endCall();VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$('#hero').hidden=!['pick','new','home'].includes(v);window.scrollTo(0,0)}
+function topBar(){const inn=authMode==='in';$('#outBtn').hidden=!inn;$('#admBtn').hidden=!(inn&&isAdmin);$('#setBtn').hidden=!(isAdmin||authMode==='local');
+  $('#whoName').hidden=$('#swBtn').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall()}
+function renderHero(){const p=cur;topBar();
+  if(!p){$('#heroTitle').textContent='היי, אני לני';$('#heroSay').textContent='אני המורה שלך לאנגלית. קודם כל, מי לומד איתי היום?';$('#heroStats').hidden=true;return}
   const tx=todayXP(p),st=streakNow(p),fr=Math.min(1,tx/GOAL),C=2*Math.PI*18;
   $('#heroStats').hidden=false;
-  $('#heroStats').innerHTML=`<div class="stat"><svg class="ring" viewBox="0 0 46 46"><circle cx="23" cy="23" r="18" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="6"/><circle cx="23" cy="23" r="18" fill="none" stroke="#ffd23f" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(C*fr).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 23 23)"/></svg><div><b>${tx}/${GOAL}</b><small>נקודות היום</small></div></div>
+  $('#heroStats').innerHTML=`<div class="stat"><svg class="ring" viewBox="0 0 46 46"><circle cx="23" cy="23" r="18" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="6"/>${fr>0?`<circle cx="23" cy="23" r="18" fill="none" stroke="#ffd23f" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(C*fr).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 23 23)"/>`:''}</svg><div><b>${tx}/${GOAL}</b><small>נקודות היום</small></div></div>
   <div class="stat"><div><b>${st}</b><small>${st===1?'יום ברצף':'ימים ברצף'}</small></div></div>
   <div class="stat"><div><b class="en">${LV[p.lvl]}</b><small>${LVN[p.lvl]} · ${Math.round(p.prog)}% לרמה הבאה</small></div></div>`}
 function greet(p){const h=new Date().getHours(),n=p.name,st=streakNow(p),tx=todayXP(p);
   const hi=h<12?'בוקר טוב':h<18?'צהריים טובים':'ערב טוב';
+  if(openTasks(p).length)return `${hi}, ${n}! השארתי לך משימה מיוחדת מהמורה. מתחילים בה?`;
   if(tx>=GOAL)return `${hi}, ${n}! עמדת ביעד היומי. עוד סיבוב? אני לא אגיד לאף אחד שהתמכרת.`;
   if(st>=3)return `${hi}, ${n}! ${st} ימים ברצף. ממשיכים לשמור על השרשרת?`;
   if(!p.lessons)return p.age==='kid'?`היי ${n}! אני לני. בוא/י נתחיל בשיעור קצרצר, מבטיחה שיהיה כיף.`:`נעים מאוד, ${n}! נתחיל בשיעור קצר בקל, ואני אתאים את עצמי אלייך תוך כדי.`;
   return pick([`${hi}, ${n}! חמש דקות של אנגלית?`,`${hi}, ${n}! מוכנים להתקדם עוד קצת?`,`Welcome back, ${n}! ממשיכים מאיפה שהפסקנו.`])}
-function renderPick(){cur=null;renderHero();
+function renderPick(){cur=null;TEACH={notes:[],tasks:[]};renderHero();
   if(authMode==='out'||authMode==='loading'){$('#pickList').innerHTML=authMode==='loading'?'<div class="card">טוענת...</div>':`<div class="card" style="grid-column:1/-1;max-width:520px"><b style="font-size:20px">נכנסים עם חשבון Google</b><p class="note" style="margin:6px 0 14px">ככה ההתקדמות של כל תלמיד נשמרת ומחכה בכל מכשיר.</p><button class="btn" data-act="login">כניסה עם Google</button></div>`;$('#storeNote').textContent='';show('pick');return}
   $('#pickList').innerHTML=profiles.map((p,i)=>`<button class="pcard" data-act="open" data-id="${esc(p.id)}"><span class="av" style="background:${AVC[i%AVC.length]}">${esc(p.name.slice(0,1))}</span><span><b>${esc(p.name)}</b><small>רמה ${LV[p.lvl]} · ${streakNow(p)} ימים ברצף · ${p.xp} נק'</small></span></button>`).join('')+`<button class="pcard add" data-act="new">+ תלמיד חדש</button>`;
   $('#storeNote').textContent=store==='db'?'הפרופילים נשמרים בחשבון הגוגל שלך, ומחכים לך בכל מכשיר.':'הפרופילים נשמרים בדפדפן הזה בלבד.';
   show('pick')}
+async function openProfile(id){cur=profiles.find(p=>p.id===id);if(!cur)return;cur.stats=cur.stats||{ans:0,ok:0};cur.taskDone=cur.taskDone||{};await loadTeach(cur);renderHome()}
 function renderHome(){const p=cur;renderHero();$('#heroSay').textContent=greet(p);$('#heroTitle').textContent='היי, '+p.name;
   const d=due(p).length;$('#cardsSub').textContent=d?`${d} מילים מחכות לחזרה היום`:'אין חזרות היום. אפשר להוסיף מילים';
   $('#lessonSub').textContent=p.lessons<2?'שיעור היכרות: לני לומדת אותך':'6 תרגילים בדיוק ברמה שלך';
+  const tk=openTasks(p),tb=$('#tasksBox');tb.hidden=!tk.length;
+  tb.innerHTML=`<h3>משימות מהמורה</h3>`+tk.map(t=>`<div class="task"><span>${esc(t.text)}${t.due?` <span class="lab">· עד ${esc(heDate(t.due))}</span>`:''}</span><button class="btn" data-act="dotask" data-id="${esc(t.id)}">לתרגל עכשיו</button></div>`).join('');
   const tip=$('#homeTip');if(d>=5){tip.hidden=false;tip.textContent=`טיפ מלני: יש ${d} מילים בתור. חזרה קצרה עכשיו שווה יותר משעה בעוד שבוע.`}else tip.hidden=true;
-  show('home')}
+  show('home');showInstall()}
 
 /* ---------- lessons ---------- */
 let L=null;
-function leniSays(t){return `<div class="lsay"><span class="face">L</span><p>${esc(t)}</p></div>`}
+function leniSays(t){return `<div class="lsay"><span class="face">${avatarHTML()}</span><p>${esc(t)}</p></div>`}
 function bankLesson(p){const lv=p.lvl,P=pool(p,lv),all=W.filter(w=>okTag(p,w.t));
   const unseen=P.filter(w=>!p.words[w.en]);const fresh=shuffle(unseen.length>=2?unseen:P).slice(0,2);
   const weak=Object.entries(p.words).filter(([,w])=>w.x>=1).map(([en])=>W.find(w=>w.en===en)).filter(Boolean);
@@ -548,11 +679,12 @@ function bankLesson(p){const lv=p.lvl,P=pool(p,lv),all=W.filter(w=>okTag(p,w.t))
     items.push({type:'fill',sentence:toks.map((t,i)=>i===bi?t.replace(bw,'____'):t).join(' '),he:s2.he,options:opts,answer:bw,full:s2.en,explain:''})}
   if(s1)items.push({type:'tr',he:s1.he,en:s1.en,explain:''});
   return items}
-async function aiLesson(p){
+async function aiLesson(p,focus){
   const known=Object.keys(p.words).slice(-60).join(', ')||'none';
   const weak=Object.entries(p.words).filter(([,w])=>w.x>=1||w.b===1).map(([e])=>e).slice(0,8).join(', ');
   const prompt=`You are Leni, a warm, focused, slightly funny English teacher for Hebrew speakers.
 Create one short lesson of exactly 6 items for this student: ${ageTxt(p.age)}; CEFR level ${LV[p.lvl]}; goals: ${goalTxt(p.goals)}.
+${focus?'IMPORTANT: build the whole lesson around this task from the human teacher: '+focus+'.':teacherTxt(p)}
 Words the student already knows (do not introduce them as new): ${known}.
 ${weak?'Weak words to practice inside the questions: '+weak+'.':''}
 ${hebMix(p.lvl)} Keep every "explain" to one short sentence, written in Hebrew unless told otherwise. Age-appropriate content only.
@@ -562,20 +694,20 @@ Items in this order:
 5: {"type":"fill","sentence":"English sentence with ____ for one missing word","he":"Hebrew translation of the full sentence","options":["4 options"],"answer":"exactly one of the options","explain":"why"}
 6: {"type":"tr","he":"Hebrew sentence to translate to English","en":"natural English translation","explain":"tip in Hebrew"}
 Use the two new words again in later items. Return JSON only: {"items":[...]}`;
-  const r=await smp.json(prompt,{modelTier:'default'});
+  const r=await smp.json(prompt);
   const its=(r&&Array.isArray(r.items)?r.items:[]).filter(x=>x&&(
     (x.type==='intro'&&x.en&&x.he)||((x.type==='mcq'||x.type==='fill')&&Array.isArray(x.options)&&x.options.length>=2&&x.options.includes(x.answer)&&(x.q||x.sentence))||(x.type==='tr'&&x.he&&x.en)));
   if(its.length<4)throw new Error('bad');
   return its.map(x=>x.type==='mcq'||x.type==='fill'?{...x,options:shuffle(x.options.map(String)),answer:String(x.answer)}:x)}
-async function startLesson(){const p=cur;show('lesson');$('#lsDots').innerHTML='';$('#lsSrc').textContent='';
-  $('#lsBody').innerHTML=leniSays('רגע, מכינה לך שיעור...');
+async function startLesson(task){const p=cur;show('lesson');$('#lsDots').innerHTML='';$('#lsSrc').textContent='';
+  $('#lsBody').innerHTML=leniSays(task?'מכינה שיעור לפי המשימה מהמורה...':'רגע, מכינה לך שיעור...');
   let items=null,src='bank';
-  if(smp&&p.lessons>=2){try{items=await aiLesson(p);src='ai'}catch(e){if(e&&e.code==='not_granted'){smp=null;document.body.classList.add('noai')}}}
+  if(smp&&(p.lessons>=2||task)){try{items=await aiLesson(p,task&&task.text);src='ai'}catch(e){}}
   if(!items)items=bankLesson(p);
-  L={items,i:0,ok:0,tot:0,xp:0,src,answered:false};
-  $('#lsSrc').textContent=src==='ai'?'שיעור שלני הכינה במיוחד בשבילך':(p.lessons<2?'שיעור היכרות מבנק המילים':'שיעור מבנק המילים');
+  L={items,i:0,ok:0,tot:0,xp:0,src,answered:false,task:task||null};
+  $('#lsSrc').textContent=task?'משימה מהמורה: '+task.text:src==='ai'?'שיעור שלני הכינה במיוחד בשבילך':(p.lessons<2?'שיעור היכרות מבנק המילים':'שיעור מבנק המילים');
   renderItem()}
-function sayBtn(t,slow){return `<button class="say${slow?' slow':''}" data-say="${esc(t)}" ${slow?'data-rate="0.65"':''} aria-label="השמעה">${slow?'לאט':SPK}</button>`}
+function sayBtn(t,slow){return `<button class="say${slow?' slow':''}" data-say="${esc(t)}" ${slow?'data-rate="0.7"':''} aria-label="השמעה">${slow?'לאט':SPK}</button>`}
 function renderItem(){const it=L.items[L.i];L.answered=false;
   $('#lsDots').innerHTML=L.items.map((_,i)=>`<i class="${i<L.i?'on':i===L.i?'cur':''}"></i>`).join('');
   const b=$('#lsBody');
@@ -601,14 +733,16 @@ async function checkTr(ans){const it=L.items[L.i];if(L.answered||!ans.trim())ret
 Hebrew: ${it.he}
 Reference translation: ${it.en}
 Student answer: ${ans}
-Decide if the student's answer is correct English with the same meaning (small natural variations are fine). Return JSON only: {"correct":true|false,"better":"the best corrected version of the student's sentence","explain":"one short encouraging sentence in Hebrew explaining the main mistake, or praise if correct"}`,{modelTier:'quick'});
+Decide if the student's answer is correct English with the same meaning (small natural variations are fine). Return JSON only: {"correct":true|false,"better":"the best corrected version of the student's sentence","explain":"one short encouraging sentence in Hebrew explaining the main mistake, or praise if correct"}`);
       if(r&&typeof r.correct==='boolean'){feedback(r.correct,String(r.better||it.en),String(r.explain||''),String(r.better||it.en));return}}catch(e){}}
   feedback(false,it.en,it.explain||'',it.en)}
-function finishLesson(){const p=cur;p.lessons=(p.lessons||0)+1;save(p);
+function finishLesson(){const p=cur;p.lessons=(p.lessons||0)+1;
+  if(L.task){p.taskDone=p.taskDone||{};p.taskDone[L.task.id]=today()}
+  save(p);
   const pct=L.tot?Math.round(L.ok/L.tot*100):100;
   const line=pct>=85?'שיעור מצוין! הרמה עולה בזכותך.':pct>=60?'עבודה טובה. עוד קצת תרגול וזה יושב.':'היה מאתגר, וזה בדיוק המקום שבו לומדים. בשיעור הבא אני מורידה קצת את הקצב.';
   $('#lsDots').innerHTML=L.items.map(()=>'<i class="on"></i>').join('');
-  $('#lsBody').innerHTML=`<span class="lab">סוף השיעור</span><div class="big" style="margin:8px 0">${L.ok}/${L.tot} נכונות</div><div style="font-size:18px">+${L.xp} נקודות · רמה ${LV[p.lvl]} (${Math.round(p.prog)}% לרמה הבאה)</div><div style="margin-top:14px">${leniSays(line)}</div><div class="row" style="margin-top:16px"><button class="btn" data-act="lesson">עוד שיעור</button><button class="btn2" data-act="cards">לכרטיסיות</button><button class="btn2" data-act="home">לבית</button></div>`}
+  $('#lsBody').innerHTML=`<span class="lab">סוף השיעור</span><div class="big" style="margin:8px 0">${L.ok}/${L.tot} נכונות</div><div style="font-size:18px">+${L.xp} נקודות · רמה ${LV[p.lvl]} (${Math.round(p.prog)}% לרמה הבאה)</div>${L.task?'<div style="margin-top:8px;font-weight:700">המשימה מהמורה הושלמה.</div>':''}<div style="margin-top:14px">${leniSays(line)}</div><div class="row" style="margin-top:16px"><button class="btn" data-act="lesson">עוד שיעור</button><button class="btn2" data-act="cards">לכרטיסיות</button><button class="btn2" data-act="home">לבית</button></div>`}
 
 /* ---------- cards ---------- */
 let Q=[],qFlip=false;
@@ -626,21 +760,22 @@ function renderCard(){const b=$('#cdBody');
 let PR=null;
 function pronList(p){const lv=Math.min(p.lvl,3);const a=spool(p,lv).map(s=>s.en);const ex=Object.entries(p.words).filter(([,w])=>w.x>=1&&w.ex).map(([,w])=>w.ex);return shuffle([...ex.slice(0,3),...a])}
 function startPron(){PR={list:pronList(cur),i:0};show('pron');renderPron()}
-function renderPron(res){const s=PR.list[PR.i%PR.list.length];const b=$('#prBody');
+function renderPron(){const s=PR.list[PR.i%PR.list.length];const b=$('#prBody');
   b.innerHTML=`<span class="lab">1. מקשיבים  2. לוחצים על המיקרופון ואומרים את המשפט  3. מקבלים ציון</span>
   <div class="words" id="prW" style="margin:16px 0">${s.split(' ').map(w=>`<span>${esc(w)}</span>`).join(' ')}</div>
-  <div class="row">${sayBtn(s)}${sayBtn(s,1)}<button class="mic needmic" data-act="prmic" aria-label="להגיד בקול">${MIC}</button><span class="lab nomic-hide" id="prHint">${dict?'עכשיו תורך':''}</span></div>
+  <div class="row">${sayBtn(s)}${sayBtn(s,1)}<button class="mic needmic" data-act="prmic" aria-label="להגיד בקול">${MIC}</button><span class="lab">${dict?'עכשיו תורך':''}</span></div>
   <div class="heard" id="prHeard"></div><div id="prRes"></div>
   ${dict?'':`<p class="note">זיהוי דיבור לא נתמך בדפדפן הזה (נסו Chrome, Edge או Safari). כאן אפשר להאזין ולחזור בקול בעצמך.</p>`}
   <button class="btn2 next" data-act="prnext">משפט אחר</button>`}
 function scorePron(target,heard){const T=norm(target).split(' '),H=norm(heard).split(' ').filter(Boolean);
+  const eq=(a,b)=>a===b||lev(a,b)<=(a.length>=4?1:0);
   const dp=Array.from({length:T.length+1},()=>Array(H.length+1).fill(0));
-  for(let i=T.length-1;i>=0;i--)for(let j=H.length-1;j>=0;j--)dp[i][j]=(T[i]===H[j]||lev(T[i],H[j])<=(T[i].length>=4?1:0))?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
-  const hit=new Set();let i=0,j=0;while(i<T.length&&j<H.length){if(T[i]===H[j]||lev(T[i],H[j])<=(T[i].length>=4?1:0)){hit.add(i);i++;j++}else if(dp[i+1][j]>=dp[i][j+1])i++;else j++}
+  for(let i=T.length-1;i>=0;i--)for(let j=H.length-1;j>=0;j--)dp[i][j]=eq(T[i],H[j])?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+  const hit=new Set();let i=0,j=0;while(i<T.length&&j<H.length){if(eq(T[i],H[j])){hit.add(i);i++;j++}else if(dp[i+1][j]>=dp[i][j+1])i++;else j++}
   return{T,hit,score:Math.round(hit.size/T.length*100)}}
 function pronTip(miss){const m=miss.join(' ');
   if(/th/.test(m))return'ב-th שמים את קצה הלשון בין השיניים ונושפים. לא "ס" ולא "ד".';
-  if(/\bw|w/.test(m))return'ב-w מעגלים שפתיים כמו "וּ", בלי לגעת בשיניים.';
+  if(/w/.test(m))return'ב-w מעגלים שפתיים כמו "וּ", בלי לגעת בשיניים.';
   if(/v/.test(m))return'ב-v השיניים העליונות נוגעות בשפה התחתונה.';
   if(/r/.test(m))return'ב-r האנגלי הלשון לא נוגעת בחך ולא מתגלגלת.';
   return'נסו שוב לאט, מילה אחרי מילה, ותגידו בבירור את סוף כל מילה.'}
@@ -652,151 +787,212 @@ function pronDone(heard){const s=PR.list[PR.i%PR.list.length];if(!heard){$('#prR
   if(r.score>=80)addXP(15);
   $('#prRes').innerHTML=`<div class="fb ${r.score>=80?'ok':'no'}"><span class="score">${r.score}%</span><div>${esc(r.score>=95?'מבטא של שדרן/ית חדשות!':r.score>=80?'מצוין, הבינו אותך מצוין.':pronTip(miss))}</div></div>`}
 
-/* ---------- chat ---------- */
+/* ---------- chat / video call ---------- */
 const TOPICS=[['free','שיחה חופשית'],['meet','היכרות'],['work','בעבודה: שיחה עם לקוח'],['food','במסעדה'],['travel','בשדה התעופה'],['kids','חיות ומשחקים']];
-let CH={topic:'meet',msgs:[],busy:false};
-function startChat(){show('chat');const tops=TOPICS.filter(([k])=>cur.age==='kid'?k!=='work':k!=='kids');
+let CH={topic:'meet',msgs:[],busy:false,pid:null};const CALL={on:false,tries:0};
+function setStatus(t){$('#callStatus').textContent=t}
+function startChat(){show('chat');paintAvatars();const tops=TOPICS.filter(([k])=>cur.age==='kid'?k!=='work':k!=='kids');
   $('#topics').innerHTML=tops.map(([k,t])=>`<button class="opt" data-topic="${k}" aria-pressed="${k===CH.topic}">${t}</button>`).join('');
-  if(!CH.msgs.length||CH.pid!==cur.id){CH={topic:CH.topic,msgs:[],busy:false,pid:cur.id};const open=cur.lvl<=1?`Hi ${cur.name}! I'm Leni. How are you today? (אפשר לענות במילים פשוטות, אני כאן לעזור)`:`Hi ${cur.name}! I'm Leni. How's your day going?`;CH.msgs.push({r:'le',t:open})}
-  renderMsgs()}
-function renderMsgs(){$('#msgs').innerHTML=CH.msgs.map((m,i)=>m.r==='me'?`<div class="m me">${esc(m.t)}</div>`:`<div class="m le"><span class="reply" dir="auto">${esc(m.t)}</span>${m.fix?`<span class="fix">${esc(m.fix)}</span>`:''}${m.w?`<span class="fix">מילה חדשה: <b class="en">${esc(m.w.en)}</b> = ${esc(m.w.he)} <button class="btn2" style="min-height:34px;padding:4px 10px;font-size:14px" data-act="addw" data-i="${i}">${cur.words[m.w.en]?'נוספה לכרטיסיות':'+ לכרטיסיות'}</button></span>`:''}<div style="margin-top:6px">${sayBtn(m.t)}</div></div>`).join('')+(CH.busy?'<div class="m le">...</div>':'');
+  if(!CH.msgs.length||CH.pid!==cur.id){CH={topic:CH.topic,msgs:[],busy:false,pid:cur.id};const tk=openTasks(cur)[0];
+    const open=cur.lvl<=1?`Hi ${cur.name}! I'm Leni. How are you today?`:`Hi ${cur.name}! I'm Leni. How's your day going?`;CH.msgs.push({r:'le',t:open+(cur.lvl<=1?' (אפשר לענות במילים פשוטות)':''),say:open});if(tk)CH.msgs.push({r:'le',t:'המורה ביקש שנתרגל היום: '+tk.text+'. Let\'s go!',say:"Your teacher asked us to practice something special today. Let's go!"})}
+  $('#capLeni').textContent='';$('#capMe').textContent='';renderMsgs();renderCallUI()}
+function renderCallUI(){const b=$('#callBtn');b.textContent=CALL.on?'סיום שיחה':'שיחה קולית';b.className='cbtn '+(CALL.on?'end':'go');
+  $('#callSub').textContent=CALL.on?'בשיחה':'מורה לאנגלית · מחוברת';
+  if(!CALL.on)setStatus(dict?'לחצו "שיחה קולית" ודברו עם לני כמו בשיחת וידאו':'אפשר להקליד למטה. לשיחה קולית פתחו ב-Chrome, Edge או Safari.')}
+function renderMsgs(){$('#msgs').innerHTML=CH.msgs.map((m,i)=>m.r==='me'?`<div class="m me">${esc(m.t)}</div>`:`<div class="m le"><span class="reply" dir="auto">${esc(m.t)}</span>${m.fix?`<span class="fix">${esc(m.fix)}</span>`:''}${m.w?`<span class="fix">מילה חדשה: <b class="en">${esc(m.w.en)}</b> = ${esc(m.w.he)} <button class="btn2" style="min-height:34px;padding:4px 10px;font-size:14px" data-act="addw" data-i="${i}">${cur.words[m.w.en]?'נוספה לכרטיסיות':'+ לכרטיסיות'}</button></span>`:''}<div style="margin-top:6px">${sayBtn(m.say||m.t)}</div></div>`).join('')+(CH.busy?'<div class="m le">...</div>':'');
   const el=$('#msgs');el.scrollTop=el.scrollHeight}
-async function sendChat(text){text=text.trim();if(!text||CH.busy||!smp)return;CH.msgs.push({r:'me',t:text});CH.busy=true;$('#chatIn').value='';renderMsgs();
+async function leniTalk(text){$('#capLeni').textContent=text;setStatus('לני מדברת…');await speak(text,0.95)}
+async function startCall(){unlockAudio();CALL.on=true;CALL.tries=0;renderCallUI();const last=CH.msgs[CH.msgs.length-1];
+  if(last&&last.r==='le')await leniTalk(last.say||last.t);if(CALL.on)listenTurn()}
+function endCall(){CALL.on=false;stopSpeak();if(listening&&dict){dTarget=null;dict.stop()}$('#capMe').textContent='';renderCallUI()}
+function listenTurn(){if(!CALL.on)return;if(!dict){setStatus('אין זיהוי דיבור בדפדפן הזה. אפשר להקליד למטה.');return}
+  setStatus('לני מקשיבה… דברו באנגלית');
+  listen({partial:x=>$('#capMe').textContent=x,done:x=>{$('#capMe').textContent=x;if(!CALL.on)return;
+    if(x){CALL.tries=0;sendChat(x)}else if(++CALL.tries<3)listenTurn();else setStatus('לא שמעתי. לחצו על המיקרופון כשתהיו מוכנים.')}},false)}
+async function sendChat(text){text=text.trim();if(!text||CH.busy||!smp)return;CH.msgs.push({r:'me',t:text});CH.busy=true;$('#chatIn').value='';renderMsgs();setStatus('לני חושבת…');
   const topic=(TOPICS.find(t=>t[0]===CH.topic)||TOPICS[0])[1];
-  const hist=CH.msgs.slice(-14).map(m=>(m.r==='me'?'Student: ':'Leni: ')+m.t).join('\n');
-  const prompt=`You are Leni ("לני", from "Learn"), a virtual English teacher for Hebrew speakers. Personality: warm and encouraging, focused, with light humor.
+  const hist=CH.msgs.slice(-14).map(m=>(m.r==='me'?'Student: ':'Leni: ')+(m.say||m.t)).join('\n');
+  const prompt=`You are Leni ("לני", from "Learn"), a real-feeling English teacher for Hebrew speakers, talking with a student on a voice call. Personality: warm and encouraging, focused, with light humor. Sound like a real person, not a robot.
 Student: ${cur.name}, ${ageTxt(cur.age)}, CEFR level ${LV[cur.lvl]}, goals: ${goalTxt(cur.goals)}.
+${teacherTxt(cur)}
 Conversation topic (Hebrew label): ${topic}. If it is a role-play topic, play the other side (customer, waiter, airport clerk) while still teaching.
 ${hebMix(cur.lvl)}
-Rules: reply in 1-3 short sentences of English at the student's level (a short Hebrew hint is fine for A1-A2), and always end with a question or a small task. Age-appropriate content only.
-If the student's last message has an English mistake, put the single most important correction in "correction": a short Hebrew explanation plus the corrected sentence. If there is no mistake, "correction" is "".
+Rules: "reply" is what you SAY out loud: 1-3 short, natural spoken sentences of English at the student's level, no emojis or lists, always ending with a question or a small task. Age-appropriate content only.
+If the student's last message has an English mistake, put the single most important correction in "correction": a short Hebrew explanation plus the corrected sentence. If there is no mistake, "correction" is "". When there is a mistake, you may also gently model the correct form inside your reply, like a real teacher.
 "word": one useful new word or phrase from your reply that is at or slightly above the level, with its Hebrew meaning, or null.
 Conversation so far:
 ${hist}
 Return JSON only: {"reply":"...","correction":"...","word":{"en":"...","he":"..."} or null}`;
-  try{const r=await smp.json(prompt,{modelTier:'default',cache:false});const reply=String(r&&r.reply||'Sorry, can you say that again?');
+  try{const r=await smp.json(prompt);const reply=String(r&&r.reply||'Sorry, can you say that again?');
     const w=r&&r.word&&r.word.en&&r.word.he?{en:String(r.word.en),he:String(r.word.he)}:null;
     CH.msgs.push({r:'le',t:reply,fix:r&&r.correction?String(r.correction):'',w});CH.busy=false;renderMsgs();addXP(5);adapt(!(r&&r.correction));
-    if($('#autoSay').checked)speak(reply,0.95,null)}
-  catch(e){CH.busy=false;CH.msgs.pop();renderMsgs();$('#chatIn').value=text;if(e&&e.code==='not_granted'){smp=null;document.body.classList.add('noai');toast('השיחה עם לני כבויה כאן.');show('home')}else toast(e&&e.code==='rate_limited'?'לני צריכה דקה מנוחה. נסו שוב עוד רגע.':'משהו השתבש. נסו לשלוח שוב.')}}
+    await leniTalk(reply);if(CALL.on)listenTurn();else setStatus('')}
+  catch(e){CH.busy=false;CH.msgs.pop();renderMsgs();$('#chatIn').value=text;setStatus('');toast(e&&e.code==='rate_limited'?'לני צריכה דקה מנוחה. נסו שוב עוד רגע.':'משהו השתבש. נסו שוב.');if(CALL.on)endCall()}}
 
-/* ---------- progress ---------- */
-function renderProg(){const p=cur;$('#pgName').textContent=p.name;const ws=Object.entries(p.words);
+/* ---------- student progress ---------- */
+function notesHTML(notes){return notes.length?notes.slice().reverse().map(n=>`<div class="note2">${n.grade!==''&&n.grade!=null?`<span class="grade">${esc(n.grade)}</span>`:''}<div><div>${esc(n.text)}</div><span class="lab">${esc(heDate(n.d))}</span></div></div>`).join(''):'<p class="note" style="margin:6px 0 0">עוד אין חוות דעת.</p>'}
+function renderProg(){const p=cur;$('#pgName').textContent=p.name;$('#pgBody').innerHTML=statsHTML(p)+(fb?`<div class="card" style="margin-top:14px"><b>חוות דעת וציונים מהמורה</b>${notesHTML(TEACH.notes||[])}</div>`:'')+`<div class="row" style="margin-top:22px" id="delRow"><button class="btn2" data-act="del">מחיקת הפרופיל</button></div>`;show('prog')}
+function statsHTML(p){const ws=Object.entries(p.words||{});
   const mastered=ws.filter(([,w])=>w.b>=4).length,weak=ws.filter(([,w])=>w.x>=2).sort((a,b)=>b[1].x-a[1].x).slice(0,12);
-  const days=[];for(let i=13;i>=0;i--){const d=addDays(today(),-i);const e=p.log.find(x=>x.d===d);days.push(e?e.xp:0)}const mx=Math.max(GOAL,...days);
-  $('#pgBody').innerHTML=`<div class="card"><b>רמה ${LV[p.lvl]}: ${LVN[p.lvl]}</b><div class="lvbar">${LV.map((_,i)=>`<div><i style="width:${i<p.lvl?100:i===p.lvl?Math.max(0,Math.min(100,p.prog)):0}%"></i></div>`).join('')}</div><div class="lvn">${LV.map((l,i)=>`<span>${l} ${LVN[i]}</span>`).join('')}</div></div>
-  <div class="kpis"><div class="kpi"><b>${ws.length}</b><span>מילים בכרטיסיות</span></div><div class="kpi"><b>${mastered}</b><span>מילים שנקלטו</span></div><div class="kpi"><b>${due(p).length}</b><span>לחזרה היום</span></div><div class="kpi"><b>${streakNow(p)}</b><span>ימים ברצף</span></div><div class="kpi"><b>${p.xp}</b><span>נקודות בסך הכול</span></div><div class="kpi"><b>${p.lessons||0}</b><span>שיעורים</span></div></div>
+  const days=[];for(let i=13;i>=0;i--){const d=addDays(today(),-i);const e=(p.log||[]).find(x=>x.d===d);days.push(e?e.xp:0)}const mx=Math.max(GOAL,...days);
+  const acc=p.stats&&p.stats.ans?Math.round(p.stats.ok/p.stats.ans*100)+'%':'—';
+  return `<div class="card"><b>רמה ${LV[p.lvl]}: ${LVN[p.lvl]}</b><div class="lvbar">${LV.map((_,i)=>`<div><i style="width:${i<p.lvl?100:i===p.lvl?Math.max(0,Math.min(100,p.prog)):0}%"></i></div>`).join('')}</div><div class="lvn">${LV.map((l,i)=>`<span>${l} ${LVN[i]}</span>`).join('')}</div></div>
+  <div class="kpis"><div class="kpi"><b>${acc}</b><span>תשובות נכונות</span></div><div class="kpi"><b>${ws.length}</b><span>מילים בכרטיסיות</span></div><div class="kpi"><b>${mastered}</b><span>מילים שנקלטו</span></div><div class="kpi"><b>${streakNow(p)}</b><span>ימים ברצף</span></div><div class="kpi"><b>${p.xp}</b><span>נקודות בסך הכול</span></div><div class="kpi"><b>${p.lessons||0}</b><span>שיעורים</span></div></div>
   <div class="card"><b>נקודות ב-14 הימים האחרונים</b><div class="days">${days.map(v=>`<div style="height:${Math.round(v/mx*100)}%;${v>=GOAL?'background:var(--sun)':''}" title="${v}"></div>`).join('')}</div></div>
-  <div class="card" style="margin-top:14px"><b>מילים שכדאי לחזק</b>${weak.length?`<div class="wl">${weak.map(([en,w])=>`<span><b class="en">${esc(en)}</b> · ${esc(w.he)}</span>`).join('')}</div>`:'<p class="note" style="margin:6px 0 0">עוד אין. כל מילה שמתבלבלים בה תופיע כאן.</p>'}</div>
-  <div class="row" style="margin-top:22px" id="delRow"><button class="btn2" data-act="del">מחיקת הפרופיל</button></div>`;show('prog')}
+  <div class="card" style="margin-top:14px"><b>מילים שכדאי לחזק</b>${weak.length?`<div class="wl">${weak.map(([en,w])=>`<span><b class="en">${esc(en)}</b> · ${esc(w.he)}</span>`).join('')}</div>`:'<p class="note" style="margin:6px 0 0">עוד אין. כל מילה שמתבלבלים בה תופיע כאן.</p>'}</div>`}
+
+/* ---------- admin ---------- */
+let ADM={list:[],sel:null,t:null};
+async function openAdmin(){show('admin');$('#admTitle').textContent='ניהול תלמידים';$('#admBody').innerHTML='<div class="card">טוענת תלמידים...</div>';ADM.sel=null;
+  try{ADM.list=await fb.listAll()}catch(e){$('#admBody').innerHTML='<div class="card">לא הצלחתי לטעון את רשימת התלמידים. ייתכן שכללי האבטחה עוד לא התעדכנו. נסו שוב בעוד דקה.</div>';return}
+  renderAdminList()}
+function renderAdminList(){const L2=ADM.list.slice().sort((a,b)=>(b.p.last||'').localeCompare(a.p.last||''));
+  const act=L2.filter(x=>x.p.last&&x.p.last>=addDays(today(),-6)).length;
+  $('#admBody').innerHTML=`<div class="kpis"><div class="kpi"><b>${L2.length}</b><span>תלמידים</span></div><div class="kpi"><b>${act}</b><span>פעילים השבוע</span></div><div class="kpi"><b>${L2.reduce((s,x)=>s+(x.p.lessons||0),0)}</b><span>שיעורים בסך הכול</span></div></div>
+  ${L2.length?`<div class="card"><table class="tbl stack"><thead><tr><th>תלמיד</th><th>חשבון</th><th>רמה</th><th>דיוק</th><th>שיעורים</th><th>רצף</th><th>פעילות אחרונה</th></tr></thead><tbody>${L2.map((x,i)=>{const p=x.p,acc=p.stats&&p.stats.ans?Math.round(p.stats.ok/p.stats.ans*100)+'%':'—',st=streakNow(p);
+    return `<tr class="click" data-act="admopen" data-i="${ADM.list.indexOf(x)}" tabindex="0"><td><b>${esc(p.name)}</b></td><td>${esc((p.owner&&(p.owner.n||p.owner.e))||'—')}</td><td class="n en">${LV[p.lvl]||'A1'} · ${Math.round(p.prog||0)}%</td><td class="n">${acc}</td><td class="n">${p.lessons||0}</td><td class="n">${st}</td><td class="n">${esc(heDate(p.last))}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="card">עוד אין תלמידים. שלחו את הקישור, וכל מי שנכנס ופותח פרופיל יופיע כאן.</div>'}`}
+async function openStudent(i){const x=ADM.list[i];if(!x)return;ADM.sel=x;$('#admTitle').textContent=x.p.name;$('#admBody').innerHTML='<div class="card">טוענת...</div>';
+  let t=null;try{t=await fb.getTeacher(x.uid,x.p.id)}catch(e){}ADM.t={notes:(t&&t.notes)||[],tasks:(t&&t.tasks)||[]};renderStudent()}
+function renderStudent(){const x=ADM.sel,p=x.p,t=ADM.t,done=p.taskDone||{};
+  $('#admBody').innerHTML=`<p class="note" style="margin:0 0 12px">${esc(p.age==='kid'?'ילד/ה':p.age==='teen'?'נוער':'מבוגר/ת')} · ${esc(goalTxt(p.goals||[]).replace(/\(.*?\)/g,''))} · חשבון: ${esc((p.owner&&(p.owner.e||p.owner.n))||'—')}</p>${statsHTML(p)}
+  <div class="two">
+   <div class="card"><b style="font-size:18px">משימות ללני</b><p class="note" style="margin:4px 0 10px">כתבו ללני מה לתרגל עם התלמיד. היא תבנה על זה שיעורים ושיחות.</p>
+    <form class="form" id="taskForm" style="gap:10px"><textarea id="tText" rows="2" placeholder="למשל: לתרגל זמן עבר עם פעלים יומיומיים" required></textarea><div class="row"><label class="lab" for="tDue">עד תאריך (לא חובה)</label><input type="date" id="tDue" style="border:2px solid var(--line);border-radius:12px;padding:8px;background:var(--card)"></div><button class="btn" type="submit">הוספת משימה</button></form>
+    <div style="margin-top:12px">${t.tasks.length?t.tasks.slice().reverse().map(k=>`<div class="task"><span>${esc(k.text)} ${done[k.id]?`<span class="pill on">בוצע ${esc(heDate(done[k.id]))}</span>`:k.active===false?'<span class="pill">הוסרה</span>':'<span class="pill off">פתוחה</span>'}</span>${k.active!==false&&!done[k.id]?`<button class="btn2" data-act="tdel" data-id="${esc(k.id)}">הסרה</button>`:''}</div>`).join(''):'<p class="note" style="margin:0">אין משימות.</p>'}</div></div>
+   <div class="card"><b style="font-size:18px">חוות דעת וציון</b>
+    <form class="form" id="noteForm" style="gap:10px;margin-top:10px"><textarea id="nText" rows="3" placeholder="מה הולך טוב, ועל מה כדאי לעבוד" required></textarea><div class="row"><label class="lab" for="nGrade">ציון (0-100, לא חובה)</label><input type="number" id="nGrade" min="0" max="100" style="width:110px"></div><button class="btn" type="submit">שמירה</button></form>
+    <div style="margin-top:12px">${notesHTML(t.notes)}</div></div>
+  </div>`}
+async function saveTeacher(){try{await fb.setTeacher(ADM.sel.uid,ADM.sel.p.id,ADM.t);toast('נשמר');renderStudent()}catch(e){toast('השמירה נכשלה: '+((e&&e.code)||''))}}
+
+/* ---------- settings ---------- */
+function openSettings(){$('#sKey').value=aiCfg.key;$('#sModel').value=aiCfg.model;$('#sImg').value=aiCfg.img;$('#sTts').value=aiCfg.tts;$('#sVoice').value=aiCfg.voice;$('#sVoiceOn').checked=!!aiCfg.voiceOn;$('#setRes').innerHTML='';$('#picRes').innerHTML='';
+  $('#setNote').textContent=fb?'ההגדרות והתמונה נשמרות במסד הנתונים ומשמשות את כל המשתמשים. רק המנהל יכול לשנות אותן.':'ההגדרות נשמרות בדפדפן הזה בלבד.';paintAvatars();show('set')}
+function formCfg(){return{key:$('#sKey').value.trim(),model:$('#sModel').value.trim()||'gemini-flash-latest',img:$('#sImg').value.trim()||'gemini-3.1-flash-image',tts:$('#sTts').value.trim()||'gemini-3.1-flash-tts-preview',voice:$('#sVoice').value,voiceOn:$('#sVoiceOn').checked}}
+async function saveSettings(){const c=formCfg();
+  try{if(fb)await fb.writeCfg(c);else localStorage.setItem('leni.ai',JSON.stringify(c))}catch(e){toast(fb?'אין הרשאה לשמור. רק המנהל יכול לשנות הגדרות.':'השמירה נכשלה');return}
+  ttsBroken=false;ttsCache.clear();setAI(c);toast('נשמר')}
+async function testAI(){const old={...aiCfg};setAI(formCfg());$('#setRes').innerHTML=leniSays('בודקת...');
+  try{const r=await geminiJson('Return JSON only: {"hello":"a short warm greeting in Hebrew from Leni the English teacher"}');$('#setRes').innerHTML=leniSays('עובד! '+String(r.hello||''))}
+  catch(e){$('#setRes').innerHTML=leniSays('לא עבד: '+String((e&&e.message)||(e&&e.code)||'שגיאה'));setAI(old)}}
+async function testVoice(){const old={...aiCfg};setAI(formCfg());ttsBroken=false;ttsCache.clear();
+  try{await geminiSpeak("Hi! I'm Leni, your English teacher. Ready to practice together?",0.95);$('#setRes').innerHTML=leniSays('ככה אני נשמעת עם הקול הריאליסטי.')}
+  catch(e){$('#setRes').innerHTML=leniSays('הקול הריאליסטי לא עבד: '+String((e&&e.message)||e||'')+'. אפשר לבדוק את שם המודל, או להשאיר את קול הדפדפן.')}finally{setAI(old)}}
+async function setAvatar(dataUrl){const img=await toJpeg(dataUrl);if(!okImg(img))throw new Error('img');
+  if(fb)await fb.writeAvatar(img);else{try{localStorage.setItem('leni.avatar',img)}catch(e){}}AVATAR=img;paintAvatars()}
+async function genPic(){const old={...aiCfg};setAI(formCfg());if(!aiCfg.key){toast('צריך קודם מפתח Gemini');setAI(old);return}
+  $('#picRes').innerHTML='<span class="lab">מייצרת תמונה... זה לוקח כחצי דקה</span>';
+  const prompt='Photorealistic portrait photograph, head and shoulders, vertical 4:5 framing. A friendly fictional female English teacher in her early thirties, warm genuine smile, looking straight at the camera as if on a video call, wearing a small discreet wireless earpiece, simple casual-smart top. Soft natural window light, softly blurred bright home office background with a bookshelf. Shot on a 50mm lens, shallow depth of field, natural skin texture, realistic, high detail. Not a real or famous person. No text, no logos, no watermark.';
+  try{const d=await geminiImage(prompt);await setAvatar(d);$('#picRes').innerHTML='<span class="lab">מוכן. זו לני.</span>'}
+  catch(e){$('#picRes').innerHTML=`<span class="lab">לא הצלחתי לייצר: ${esc((e&&e.message)||'שגיאה')}. אפשר לבדוק את שם מודל התמונות, או להעלות תמונה.</span>`}finally{setAI(old)}}
+
+/* ---------- install ---------- */
+let deferredPrompt=null;
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function canInstall(){return !isStandalone()&&(!!deferredPrompt||isIOS)}
+function showInstall(){const c=canInstall();$('#instBtn').hidden=!c;const h=$('#homeInst');if(h)h.hidden=!c}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;showInstall()});
+window.addEventListener('appinstalled',()=>{deferredPrompt=null;showInstall();toast('לני הותקנה. אפשר לפתוח אותה ממסך הבית.')});
+async function doInstall(){if(deferredPrompt){deferredPrompt.prompt();try{await deferredPrompt.userChoice}catch(e){}deferredPrompt=null;showInstall()}else if(isIOS)$('#iosSheet').hidden=false}
 
 /* ---------- events ---------- */
-document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
-  if(t.dataset.say!==undefined){speak(t.dataset.say,+(t.dataset.rate||0.9));return}
+document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click');if(!t)return;
+  if(t.dataset.say!==undefined){speak(t.dataset.say,+(t.dataset.rate||0.92));return}
   if(t.dataset.ch!==undefined&&L&&!L.answered){const it=L.items[L.i];const ok=t.dataset.ch===it.answer;
     document.querySelectorAll('.choice').forEach(c=>{c.disabled=true;if(c.dataset.ch===it.answer)c.classList.add('right')});if(!ok)t.classList.add('wrong');
     if(it.word)markWord(it.word,ok);
     const say=it.type==='fill'?(it.full||it.sentence.replace('____',it.answer)):(isHe(it.answer)?it.word:it.answer);
     if(it.type==='fill'){const b=document.querySelector('.blank');if(b)b.textContent=it.answer}
     feedback(ok,it.answer,it.explain,say);return}
-  if(t.dataset.topic){CH.topic=t.dataset.topic;document.querySelectorAll('#topics .opt').forEach(b=>b.setAttribute('aria-pressed',b===t));CH.msgs=[];CH.pid=null;startChat();return}
+  if(t.dataset.topic){CH.topic=t.dataset.topic;CH.msgs=[];CH.pid=null;if(CALL.on)endCall();startChat();return}
   if(t.closest('#nAge')){document.querySelectorAll('#nAge .opt').forEach(b=>b.setAttribute('aria-pressed',b===t));return}
   if(t.closest('#nGoals')){t.setAttribute('aria-pressed',t.getAttribute('aria-pressed')!=='true');return}
-  if(t.id==='chatMic'){micClick({partial:x=>$('#chatIn').value=x,done:x=>{if(x)sendChat(x)}});return}
+  if(t.id==='chatMic'){if(CALL.on){if(!listening){CALL.tries=0;listenTurn()}else dict.stop();return}listen({partial:x=>$('#chatIn').value=x,done:x=>{if(x)sendChat(x)}},true);return}
   const a=t.dataset.act;if(!a)return;
   if(a==='pick')renderPick();
   else if(a==='new'){$('#nName').value='';show('new');$('#nName').focus()}
-  else if(a==='open'){cur=profiles.find(p=>p.id===t.dataset.id);if(cur)renderHome()}
+  else if(a==='open')openProfile(t.dataset.id);
   else if(a==='home')renderHome();
   else if(a==='lesson')startLesson();
+  else if(a==='dotask'){const k=openTasks(cur).find(x=>x.id===t.dataset.id);if(k)startLesson(k)}
   else if(a==='cards')startCards();
   else if(a==='pron')startPron();
   else if(a==='chat')startChat();
+  else if(a==='call'){CALL.on?endCall():startCall()}
   else if(a==='prog')renderProg();
-  else if(a==='intro-ok'){const it=L.items[L.i];addWord(it.en,it.he,it.ex);L.xp+=2;addXP(2);a2next()}
-  else if(a==='next')a2next();
-  else if(a==='trmic')micClick({partial:x=>$('#trIn').value=x,done:x=>{if(x){$('#trIn').value=x;checkTr(x)}}});
+  else if(a==='intro-ok'){const it=L.items[L.i];addWord(it.en,it.he,it.ex);L.xp+=2;addXP(2);nextItem()}
+  else if(a==='next')nextItem();
+  else if(a==='trmic')listen({partial:x=>$('#trIn').value=x,done:x=>{if(x){$('#trIn').value=x;checkTr(x)}}},true);
   else if(a==='flip'){qFlip=true;renderCard()}
   else if(a==='known'||a==='unknown'){const en=Q.shift();const ok=a==='known';markWord(en,ok);addXP(ok?5:2);if(!ok)Q.push(en);qFlip=false;renderCard()}
   else if(a==='addwords'){const n=addNewWords(5);if(n){Q=shuffle(due(cur).map(([en])=>en));qFlip=false;renderCard()}}
-  else if(a==='prmic')micClick({partial:x=>$('#prHeard').textContent='שומעת: '+x,done:pronDone});
+  else if(a==='prmic')listen({partial:x=>$('#prHeard').textContent='שומעת: '+x,done:pronDone},true);
   else if(a==='prnext'){PR.i++;renderPron()}
   else if(a==='addw'){const m=CH.msgs[+t.dataset.i];if(m&&m.w&&addWord(m.w.en,m.w.he,'')){toast('נוספה לכרטיסיות');renderMsgs()}}
   else if(a==='del')$('#delRow').innerHTML=`<span>למחוק את ${esc(cur.name)} וכל ההתקדמות? אי אפשר לבטל.</span><button class="btn" style="background:var(--coral)" data-act="delyes">כן, למחוק</button><button class="btn2" data-act="prog">ביטול</button>`;
-  else if(a==='delyes'){delProfile(cur).then(renderPick)}
+  else if(a==='delyes')delProfile(cur).then(renderPick);
+  else if(a==='login'&&fb)fb.login();
+  else if(a==='logout'&&fb)fb.logout();
+  else if(a==='settings')openSettings();
+  else if(a==='settest')testAI();
+  else if(a==='testvoice')testVoice();
+  else if(a==='genpic')genPic();
+  else if(a==='back'){cur?renderHome():renderPick()}
+  else if(a==='admin')openAdmin();
+  else if(a==='admback'){ADM.sel?(ADM.sel=null,$('#admTitle').textContent='ניהול תלמידים',renderAdminList()):(cur?renderHome():renderPick())}
+  else if(a==='admopen')openStudent(+t.dataset.i);
+  else if(a==='tdel'){const k=ADM.t.tasks.find(x=>x.id===t.dataset.id);if(k){k.active=false;saveTeacher()}}
+  else if(a==='install')doInstall();
+  else if(a==='closesheet')$('#iosSheet').hidden=true;
 });
-function a2next(){L.i++;if(L.i>=L.items.length)finishLesson();else renderItem()}
-document.addEventListener('submit',e=>{e.preventDefault();
-  if(e.target.id==='newForm'){const name=$('#nName').value.trim();if(!name)return;
-    const age=(document.querySelector('#nAge [aria-pressed=true]')||{}).dataset?.v||'adult';
+document.addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest&&e.target.closest('tr.click');if(r)openStudent(+r.dataset.i)}});
+function nextItem(){L.i++;if(L.i>=L.items.length)finishLesson();else renderItem()}
+document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;
+  if(id==='newForm'){const name=$('#nName').value.trim();if(!name)return;
+    const age=(document.querySelector('#nAge [aria-pressed=true]')||{dataset:{}}).dataset.v||'adult';
     let goals=[...document.querySelectorAll('#nGoals [aria-pressed=true]')].map(b=>b.dataset.v);if(!goals.length)goals=['talk'];
-    const p=newProfile(name,age,goals);profiles.push(p);cur=p;save(p);renderHome()}
-  else if(e.target.id==='trForm')checkTr($('#trIn').value);
-  else if(e.target.id==='chatForm')sendChat($('#chatIn').value)});
+    const p=newProfile(name,age,goals);profiles.push(p);cur=p;TEACH={notes:[],tasks:[]};save(p);renderHome()}
+  else if(id==='trForm')checkTr($('#trIn').value);
+  else if(id==='chatForm')sendChat($('#chatIn').value);
+  else if(id==='setForm')saveSettings();
+  else if(id==='taskForm'){const tx=$('#tText').value.trim();if(!tx)return;ADM.t.tasks.push({id:uidGen('t'),text:tx,due:$('#tDue').value||'',d:today(),active:true});saveTeacher()}
+  else if(id==='noteForm'){const tx=$('#nText').value.trim();if(!tx)return;const g=$('#nGrade').value;ADM.t.notes.push({id:uidGen('n'),text:tx,grade:g===''?'':Math.max(0,Math.min(100,+g)),d:today()});saveTeacher()}});
+$('#picFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=async()=>{try{await setAvatar(r.result);$('#picRes').innerHTML='<span class="lab">התמונה נשמרה.</span>'}catch(err){$('#picRes').innerHTML='<span class="lab">לא הצלחתי לשמור את התמונה'+(fb?' (רק המנהל יכול)':'')+'.</span>'}};r.readAsDataURL(f);e.target.value=''});
 
-/* ---------- standalone services: AI (Gemini), speech, Firebase ---------- */
-const CFG=window.LENI_CONFIG||{};
-let authMode='local',fb=null,aiCfg={key:CFG.geminiKey||'',model:CFG.geminiModel||'gemini-flash-latest'};
-let voiceCache=null;
-function enVoice(){try{const vs=speechSynthesis.getVoices();if(!vs.length)return null;if(voiceCache&&vs.includes(voiceCache))return voiceCache;
-  const en=vs.filter(v=>/^en[-_]US/i.test(v.lang));voiceCache=en.find(v=>/google|samantha|female|aria|jenny/i.test(v.name))||en[0]||vs.find(v=>/^en/i.test(v.lang))||null;return voiceCache}catch(e){return null}}
-try{speechSynthesis.onvoiceschanged=()=>{voiceCache=null}}catch(e){}
-function setAI(key,model){aiCfg={key:key||'',model:model||'gemini-flash-latest'};smp=aiCfg.key?{json:geminiJson}:null;document.body.classList.toggle('noai',!smp)}
-async function geminiJson(prompt){
-  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(aiCfg.model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':aiCfg.key},
-    body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.8}})});
-  if(r.status===429)throw{code:'rate_limited'};
-  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:'error',message:m||('HTTP '+r.status)}}
-  const j=await r.json();const t=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
-  const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw{code:'error',message:'bad json'};return JSON.parse(t.slice(a,b+1))}
-function makeDict(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
-  let rec=null;const h={p(){},f(){},s(){}};
-  return{onPartial(f){h.p=f},onFinal(f){h.f=f},onState(f){h.s=f},
-    start(){return new Promise((res,rej)=>{rec=new SR();rec.lang='en-US';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
-      rec.onstart=()=>{h.s({state:'listening'});res()};
-      rec.onresult=e=>{let inter='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)h.f({text:x[0].transcript});else inter+=x[0].transcript}if(inter)h.p({text:inter})};
-      rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')rej({code:'not_granted'})};
-      rec.onend=()=>h.s({state:'idle'});
-      try{rec.start()}catch(err){rej(err)}})},
-    stop(){try{rec&&rec.stop()}catch(e){}return Promise.resolve()}}}
+/* ---------- Firebase ---------- */
 async function initFirebase(){
-  const v='10.14.1',base='https://www.gstatic.com/firebasejs/'+v+'/';
+  const base='https://www.gstatic.com/firebasejs/10.14.1/';
   const [A,Au,F]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
   const app=A.initializeApp(CFG.firebase,'leni'),auth=Au.getAuth(app),fs=F.getFirestore(app);
-  const P=id=>F.doc(fs,'leni_users',uid,'profiles',id);
-  const adapter={collection:()=>({get:()=>F.getDocs(F.collection(fs,'leni_users',uid,'profiles')).then(s=>({docs:s.docs.map(d=>({data:()=>d.data()}))})),
-    doc:id=>({set:d=>F.setDoc(P(id),d),delete:()=>F.deleteDoc(P(id))})})};
-  fb={auth,fs,Au,F,
-    login:async()=>{const pr=new Au.GoogleAuthProvider();try{await Au.signInWithPopup(auth,pr)}catch(e){if(e&&/popup-blocked|operation-not-supported/.test(e.code||''))await Au.signInWithRedirect(auth,pr);else if(!/popup-closed|cancelled-popup/.test(e.code||''))toast('הכניסה נכשלה: '+(e.code||''))}},
+  const P=(u,id)=>F.doc(fs,'leni_users',u,'profiles',id),T=(u,id)=>F.doc(fs,'leni_users',u,'teacher',id);
+  fb={
+    login:async()=>{const pr=new Au.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});try{await Au.signInWithPopup(auth,pr)}catch(e){if(e&&/popup-blocked|operation-not-supported/.test(e.code||''))await Au.signInWithRedirect(auth,pr);else if(!/popup-closed|cancelled-popup/.test(e.code||''))toast('הכניסה נכשלה: '+(e.code||''))}},
     logout:()=>Au.signOut(auth),
-    readAI:async()=>{try{const d=await F.getDoc(F.doc(fs,'config','leni'));if(d.exists()){const c=d.data();if(c.geminiKey)setAI(c.geminiKey,c.geminiModel)}}catch(e){}},
-    writeAI:(key,model)=>F.setDoc(F.doc(fs,'config','leni'),{geminiKey:key,geminiModel:model},{merge:true})};
+    readCfg:async()=>{try{const d=await F.getDoc(F.doc(fs,'config','leni'));if(d.exists()){const c=d.data();setAI({key:c.key||c.geminiKey||'',model:c.model||c.geminiModel||aiCfg.model,img:c.img||aiCfg.img,tts:c.tts||aiCfg.tts,voice:c.voice||aiCfg.voice,voiceOn:c.voiceOn!==false})}}catch(e){}
+      try{const d=await F.getDoc(F.doc(fs,'config','leni_avatar'));if(d.exists()&&okImg(d.data().img)){AVATAR=d.data().img;paintAvatars()}}catch(e){}},
+    writeCfg:c=>F.setDoc(F.doc(fs,'config','leni'),c,{merge:true}),
+    writeAvatar:img=>F.setDoc(F.doc(fs,'config','leni_avatar'),{img}),
+    getTeacher:async(u,id)=>{const d=await F.getDoc(T(u,id));return d.exists()?d.data():null},
+    setTeacher:(u,id,data)=>F.setDoc(T(u,id),JSON.parse(JSON.stringify(data))),
+    listAll:async()=>{const s=await F.getDocs(F.collectionGroup(fs,'profiles'));return s.docs.filter(d=>d.ref.path.startsWith('leni_users/')).map(d=>({uid:d.ref.parent.parent.id,p:d.data()}))}};
+  const adapter={list:()=>F.getDocs(F.collection(fs,'leni_users',uid,'profiles')).then(s=>s.docs.map(d=>JSON.parse(JSON.stringify(d.data())))),doc:id=>({set:d=>F.setDoc(P(uid,id),d),delete:()=>F.deleteDoc(P(uid,id))})};
   Au.onAuthStateChanged(auth,async user=>{
-    if(user){uid=user.uid;db=adapter;authMode='in';$('#acct').hidden=false;$('#acctOut').textContent='יציאה ('+(user.displayName||user.email||'').split(' ')[0]+')';
-      authMode='loading';renderPick();await Promise.all([loadProfiles(),fb.readAI()]);authMode='in';renderPick()}
-    else{uid=null;db=null;profiles=[];authMode='out';$('#acct').hidden=true;renderPick()}})}
-function openSettings(){$('#sKey').value=aiCfg.key;$('#sModel').value=aiCfg.model;$('#setRes').innerHTML='';
-  $('#setNote').textContent=fb?'המפתח נשמר במסד הנתונים ומשמש את כל המשתמשים. רק המנהל יכול לשנות אותו.':'המפתח נשמר בדפדפן הזה בלבד.';show('set')}
-async function saveSettings(){const k=$('#sKey').value.trim(),m=$('#sModel').value.trim()||'gemini-flash-latest';
-  try{if(fb)await fb.writeAI(k,m);else localStorage.setItem('leni.ai',JSON.stringify({k,m}))}catch(e){toast(fb?'אין הרשאה לשמור. רק מנהל יכול לשנות את המפתח.':'השמירה נכשלה');return}
-  setAI(k,m);toast('נשמר')}
-async function testAI(){const k=$('#sKey').value.trim(),m=$('#sModel').value.trim()||'gemini-flash-latest';const old=aiCfg;setAI(k,m);
-  $('#setRes').innerHTML=leniSays('בודקת...');
-  try{const r=await geminiJson('Return JSON only: {"hello":"a short warm greeting in Hebrew from Leni the English teacher"}');$('#setRes').innerHTML=leniSays('עובד! '+String(r.hello||''))}
-  catch(e){$('#setRes').innerHTML=leniSays('לא עבד: '+String((e&&e.message)||e&&e.code||'שגיאה'));setAI(old.key,old.model)}}
-document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const a=t.dataset.act;
-  if(a==='login'&&fb)fb.login();else if(a==='logout'&&fb)fb.logout();else if(a==='settings')openSettings();else if(a==='settest')testAI();
-  else if(a==='back'){cur?renderHome():renderPick()}});
-document.addEventListener('submit',e=>{if(e.target.id==='setForm'){e.preventDefault();saveSettings()}});
+    if(user){fbUser=user;uid=user.uid;db=adapter;isAdmin=!!user.email&&ADMINS.includes(user.email.toLowerCase());$('#outBtn').textContent='יציאה ('+(user.displayName||user.email||'').split(' ')[0]+')';
+      authMode='loading';renderPick();await Promise.all([loadProfiles(),fb.readCfg()]);authMode='in';renderPick()}
+    else{fbUser=null;uid=null;db=null;isAdmin=false;profiles=[];authMode='out';renderPick()}})}
 
 /* ---------- boot ---------- */
 (async()=>{
   dict=makeDict();wireDict();
-  try{const l=JSON.parse(localStorage.getItem('leni.ai')||'null');if(l&&l.k&&!aiCfg.key)aiCfg={key:l.k,model:l.m}}catch(e){}
-  setAI(aiCfg.key,aiCfg.model);
+  try{const l=JSON.parse(localStorage.getItem('leni.ai')||'null');if(l&&l.key)aiCfg={...aiCfg,...l}}catch(e){}
+  if(CFG.geminiModel)aiCfg.model=CFG.geminiModel;
+  setAI(aiCfg);paintAvatars();
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
   if(CFG.firebase&&CFG.firebase.apiKey){authMode='loading';renderPick();
-    try{await initFirebase()}catch(e){authMode='local';toast('החיבור ל-Firebase נכשל. עובדים במצב מקומי.');await loadProfiles();renderPick()}}
-  else{authMode='local';$('#acct').hidden=false;$('#acctOut').hidden=true;await loadProfiles();renderPick()}
+    try{await initFirebase()}catch(e){authMode='local';toast('החיבור לשרת נכשל. עובדים במצב מקומי.');await loadProfiles();renderPick()}}
+  else{authMode='local';try{const a=localStorage.getItem('leni.avatar');if(okImg(a)){AVATAR=a;paintAvatars()}}catch(e){}await loadProfiles();renderPick()}
 })();
 }
 </script>

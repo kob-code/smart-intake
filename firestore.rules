@@ -40,11 +40,28 @@ service cloud.firestore {
                    && request.auth.token.email in ['kobi6855@gmail.com'];
     }
 
-    // לני (מורה לאנגלית, /leni/): כל משתמש רואה ועורך רק את הפרופילים שלו.
-    // מפתח ה-AI של לני נשמר ב-config/leni (נקרא לפי הכלל של config למעלה).
+    // לני (מורה לאנגלית, /leni/)
+    // פרופילים: כל משתמש רואה ועורך רק את שלו.
     match /leni_users/{uid}/profiles/{pid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+    // משימות וחוות דעת מהמורה: התלמיד קורא את שלו, רק המנהל כותב.
+    match /leni_users/{uid}/teacher/{pid} {
+      allow read: if request.auth != null
+                  && (request.auth.uid == uid
+                      || (request.auth.token.email_verified == true
+                          && request.auth.token.email in ['kobi6855@gmail.com']));
+      allow write: if request.auth != null
+                   && request.auth.token.email_verified == true
+                   && request.auth.token.email in ['kobi6855@gmail.com'];
+    }
+    // ממשק הניהול של לני: המנהל קורא את כל הפרופילים (שאילתת collection group)
+    match /{path=**}/profiles/{pid} {
+      allow read: if request.auth != null
+                  && request.auth.token.email_verified == true
+                  && request.auth.token.email in ['kobi6855@gmail.com'];
+    }
+    // ההגדרות של לני (config/leni, config/leni_avatar) נקראות ונכתבות לפי הכלל של config למעלה.
 
     // כל השאר סגור
     match /{document=**} {

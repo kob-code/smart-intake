@@ -8,5 +8,6 @@ window.LENI_CONFIG = {
     projectId: "smart-intake-cfe72",
     appId: "1:828101794043:web:7147e8fd6307082865385e"
   },
-  geminiModel: "gemini-flash-latest"
+  // מי רואה את ממשק הניהול ואת ההגדרות (חייב להתאים לכללי Firestore)
+  admins: ["kobi6855@gmail.com"]
 };
