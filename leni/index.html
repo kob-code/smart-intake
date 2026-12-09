@@ -594,9 +594,7 @@ async function withNiqqud(text){if(!aiCfg.niqqud||!hasHe(text)||!smp)return text
 Text: ${text}
 Return JSON only: {"text":"..."}`);const t=r&&typeof r.text==='string'&&r.text.replace(/[֑-ׇ]/g,'').replace(/\s+/g,' ').trim()===text.replace(/\s+/g,' ').trim()?r.text:text;
     if(niqCache.size>200)niqCache.clear();niqCache.set(text,t);return t}catch(e){return text}}
-function ttsStyle(text,rate){const slow=rate<0.8?' Speak slowly and very clearly.':'';
-  return hasHe(text)?'You are Leni, a warm, friendly English teacher from Israel. Read the following aloud. Hebrew parts: natural native Israeli Hebrew, exact and correct pronunciation, natural stress. English parts: clear, natural American English.'+slow+' Text: '
-    :'Say warmly and naturally, like a friendly English teacher talking to a student.'+slow+' Text: '}
+function ttsStyle(text,rate){return rate<0.8?'Say slowly and clearly: ':'Say warmly: '}
 let ttsCoolUntil=0;
 const TTS_CHAIN=['gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts','gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts'];
 let ttsCool={};try{ttsCool=JSON.parse(localStorage.getItem('leni.ttsCool')||'{}')||{}}catch(e){}
@@ -617,11 +615,13 @@ function pcmToBuffer(a){const bin=atob(a.b64),n=bin.length>>1,f=new Float32Array
   for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}
   const buf=audioCtx.createBuffer(1,n,a.rate);buf.copyToChannel(f,0);return buf}
 function playBuf(buf){return new Promise(res=>{const s=audioCtx.createBufferSource();s.buffer=buf;s.connect(audioCtx.destination);s.onended=res;curSrc=s;s.start()})}
-async function geminiSpeak(text,rate){unlockAudio();if(!audioCtx)throw new Error('no audio');const key=aiCfg.voice+'|'+rate+'|'+text;let buf=ttsCache.get(key);
+async function geminiSpeak(text,rate,my){unlockAudio();if(!audioCtx)throw new Error('no audio');const key=aiCfg.voice+'|'+rate+'|'+text;let buf=ttsCache.get(key);
   if(!buf){buf=pcmToBuffer(await geminiAudio(text,rate));if(ttsCache.size>80)ttsCache.clear();ttsCache.set(key,buf)}
+  if(my!==undefined&&my!==speakId)return;
   await playBuf(buf)}
-async function speak(text,rate=0.92){stopSpeak();const my=speakId;if(!text)return;setSpeaking(true);
-  try{if(aiCfg.key&&aiCfg.voiceOn&&!ttsBroken&&Date.now()>ttsCoolUntil){try{await geminiSpeak(text,rate);return}catch(e){if(my!==speakId)return;
+let lastSpoken={t:'',at:0};
+async function speak(text,rate=0.92){if(!text)return;const now=Date.now();if(text===lastSpoken.t&&now-lastSpoken.at<1500)return;lastSpoken={t:text,at:now};stopSpeak();const my=speakId;setSpeaking(true);
+  try{if(aiCfg.key&&aiCfg.voiceOn&&!ttsBroken&&Date.now()>ttsCoolUntil){try{await geminiSpeak(text,rate,my);return}catch(e){if(my!==speakId)return;
       if(e&&e.code==='rate_limited'){ttsCoolUntil=Date.now()+60000;if(!speak.warned||Date.now()-speak.warned>600000){speak.warned=Date.now();toast('המכסה החינמית של הקול הריאליסטי נוצלה לרגע. לני ממשיכה בקול של המכשיר.')}}else if(e&&(e.code==='busy'||e.code==='timeout')){ttsCoolUntil=Date.now()+20000}else{ttsBroken=true;toast('הקול הריאליסטי לא זמין כרגע. עוברת לקול של הדפדפן.')}}}
     if(my===speakId)await browserSpeak(text,rate,my)}finally{if(my===speakId)setSpeaking(false)}}
 
