@@ -17,10 +17,6 @@ jobs:
           node-version: 20
       - run: npx -y firebase-tools@latest deploy --only hosting:smart-intake-cfe72,firestore:rules --project smart-intake-cfe72 --non-interactive
       # לני: אתר נפרד (leni-anglit.web.app) כדי שתהיה אפליקציה עצמאית להתקנה. כישלון כאן לא עוצר את אפיון בקליק.
-      - uses: google-github-actions/setup-gcloud@v2
-      - name: Authorize Leni domain for Google sign-in
-        continue-on-error: true
-        run: TOKEN=$(gcloud auth print-access-token) python3 .github/scripts/authorize_domains.py
       - name: Deploy Leni site
         continue-on-error: true
         run: |

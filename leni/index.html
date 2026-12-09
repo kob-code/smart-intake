@@ -1034,7 +1034,7 @@ async function initFirebase(){
   const app=A.initializeApp(CFG.firebase,'leni'),auth=Au.getAuth(app),fs=F.getFirestore(app);
   const P=(u,id)=>F.doc(fs,'leni_users',u,'profiles',id),T=(u,id)=>F.doc(fs,'leni_users',u,'teacher',id);
   fb={
-    login:async()=>{const pr=new Au.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});try{await Au.signInWithPopup(auth,pr)}catch(e){if(e&&/popup-blocked|operation-not-supported/.test(e.code||''))await Au.signInWithRedirect(auth,pr);else if(!/popup-closed|cancelled-popup/.test(e.code||''))toast('הכניסה נכשלה: '+(e.code||''))}},
+    login:async()=>{const pr=new Au.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});try{await Au.signInWithPopup(auth,pr)}catch(e){if(e&&/popup-blocked|operation-not-supported/.test(e.code||''))await Au.signInWithRedirect(auth,pr);else if(/unauthorized-domain/.test(e.code||''))toast('הכתובת הזו עוד לא מאושרת לכניסה עם Google. צריך להוסיף אותה ב-Firebase (Authentication > Settings > Authorized domains).');else if(!/popup-closed|cancelled-popup/.test(e.code||''))toast('הכניסה נכשלה: '+(e.code||''))}},
     logout:()=>Au.signOut(auth),
     readCfg:async()=>{try{const d=await F.getDoc(F.doc(fs,'config','leni'));if(d.exists()){const c=d.data();setAI({key:c.key||c.geminiKey||'',model:c.model||c.geminiModel||aiCfg.model,img:c.img||aiCfg.img,tts:c.tts||aiCfg.tts,voice:c.voice||aiCfg.voice,voiceOn:c.voiceOn!==false,niqqud:c.niqqud!==false})}}catch(e){}
       try{const d=await F.getDoc(F.doc(fs,'config','leni_avatar'));if(d.exists()&&okImg(d.data().img)){AVATAR=d.data().img;paintAvatars()}}catch(e){}},
