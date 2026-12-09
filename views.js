@@ -1,5 +1,5 @@
 // ניווט תחתון, היסטוריית אפיונים, הגדרות והתראות.
-import { getContacts, saveMyContacts, listSpecs, onSpecs, STATUS, isUnsent, cancelSpecDoc, restoreSpecDoc } from "./specs.js";
+import { getContacts, saveContacts, getPref, setPref, listSpecs, onSpecs, STATUS, isUnsent, cancelSpecDoc, restoreSpecDoc } from "./specs.js";
 import { erpById, erpLabel, makeBadge, productById } from "./catalog.js";
 import { openSpec, currentStep, newSpec } from "./flow.js";
 import { log } from "./events.js";
@@ -81,9 +81,7 @@ export function showView(v) {
   $("view-contacts").classList.toggle("hidden", v !== "contacts");
   if (v === "settings") { renderSettings(); log("view_settings", {}); }
   if (v === "contacts") {
-    buildContactsUI($("my-contacts"), { key: "mine", fresh: () => getContacts("mine"), save: saveMyContacts, title: "אנשי הקשר שלי" });
-    const n = getContacts("shared").length;
-    $("shared-note").textContent = n ? `בנוסף, ${n} אנשי קשר משותפים שהמנהל הגדיר זמינים לך במסך הסיום.` : "";
+    buildContactsUI($("my-contacts"), { key: "all", fresh: () => getContacts(), save: saveContacts, title: "אנשי קשר", saveLabel: "שמירה לכולם" });
     log("view_contacts", {});
   }
   document.querySelectorAll(".nv").forEach((b) => b.classList.toggle("on", b.dataset.nav === v));
@@ -157,6 +155,8 @@ function renderHistory() {
 }
 
 function renderSettings() {
+  const qm = getPref("qmode");
+  document.querySelectorAll("#set-qmode button").forEach((b) => { const on = b.dataset.v === qm; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
   const st = getSettings();
   $("set-name").textContent = agentName();
   if (document.activeElement !== $("set-agent")) $("set-agent").value = getSettings().agentName || "";
@@ -213,6 +213,7 @@ export function initViews(u) {
       if (b.dataset.nav === "new") { newSpec(); log("home_new", {}); }   // בית: תמיד הקמת לקוח חדש, גם אם יש אפיון ממתין
       showView(b.dataset.nav);
     }));
+    document.querySelectorAll("#set-qmode button").forEach((b) => b.addEventListener("click", () => { setPref("qmode", b.dataset.v); log("qmode_set", { mode: b.dataset.v }); renderSettings(); }));
     $("set-close").addEventListener("click", closeSettings);
     $("set-backdrop").addEventListener("click", closeSettings);
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("view-settings").classList.contains("hidden")) closeSettings(); });

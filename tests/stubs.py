@@ -20,10 +20,14 @@ export function orderBy(){return {};}
 export function limit(){return {};}
 const specs=(window.__specs=window.__specs||{});
 export function doc(db,n,id){return {n,id};}
-export async function setDoc(r,d){ if(r.n==='config'){window.__tpl=d;return;} if(r.n==='userContacts'){window.__my=d;return;} if(window.__denySpecWrites) throw {code:'permission-denied'}; specs[r.id]=JSON.parse(JSON.stringify(d)); (window.__specSubs||[]).forEach(f=>f()); }
+const cts=(window.__contacts=window.__contacts||{});const csubs=[];const cnot=()=>csubs.forEach(f=>f());
+export async function getDoc(r){ return {exists:()=>false,data:()=>({})}; }
+export async function deleteDoc(r){ if(r.n==='contacts'){delete cts[r.id];cnot();} }
+export async function setDoc(r,d){ if(r.n==='config'){window.__tpl=d;return;} if(r.n==='userContacts'){window.__my=d;return;} if(r.n==='userPrefs'){window.__prefs=d;return;} if(r.n==='contacts'){cts[r.id]=d;cnot();return;} if(window.__denySpecWrites) throw {code:'permission-denied'}; specs[r.id]=JSON.parse(JSON.stringify(d)); (window.__specSubs||[]).forEach(f=>f()); }
 export function onSnapshot(q,o,ok,err){
   if(typeof o==='function'){ok=o;err=ok&&arguments[2];err=arguments[2];}
-  if(q&&q.n==='config'){ return ()=>{}; }
+  if(q&&(q.n==='config'||q.n==='userPrefs'||q.n==='userContacts')){ return ()=>{}; }
+  if(q&&q.n==='contacts'){ const f=()=>ok({forEach:(cb)=>Object.entries(cts).forEach(([id,d])=>cb({id,data:()=>d}))}); csubs.push(f); f(); return ()=>{}; }
   if(q&&q.n==='specs'){ const f=()=>{ let l=Object.entries(specs).map(([id,d])=>({id,data:()=>d})); const w=(q.w||[])[0]; if(w) l=l.filter(x=>x.data()[w.f]===w.v); ok({docs:l}); }; (window.__specSubs=window.__specSubs||[]).push(f); f(); return ()=>{}; }
   if(window.__denyRead){setTimeout(()=>err({code:'permission-denied'}),0);return ()=>{};}
   const f=()=>ok({docs:[...store].reverse().map(e=>({id:e.id,data:()=>e.data}))}); subs.push(f); f(); return ()=>{const i=subs.indexOf(f); if(i>=0) subs.splice(i,1);}; }"""

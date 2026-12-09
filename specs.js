@@ -1,7 +1,7 @@
 // אפיונים: שמירה מקומית (תמיד עובדת) + סנכרון ל-Firestore (למנהל ולמכשירים אחרים).
 // כשל בכתיבה לענן לא עוצר כלום: האפיון נשמר במכשיר ומסתנכרן בשמירה הבאה.
 import {
-  getFirestore, doc, setDoc, collection, query, where, onSnapshot,
+  getFirestore, doc, setDoc, getDoc, deleteDoc, collection, query, where, onSnapshot,
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { productById, subLabel, erpById, erpBase, erpLabel, hasSub, TYPE_LABEL, PRODUCTS, supports } from "./catalog.js";
 import { screenFor, getAnswer, formatAnswer, connOwner, selectedIds, SH_QUESTION, needsSH, arr } from "./questions.js";
@@ -46,54 +46,104 @@ export async function saveTemplate(t) {
   setTpl(clean);
 }
 export const fillTpl = (str, v) => String(str ?? "").replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
-/* ---------- אנשי קשר לשליחת מיילים (המנהל מנהל, כולם רואים) ---------- */
-// role: all = מקבל כל מייל, api = מנהל ה-API, impl = מנהל המיישמים, none = לבחירה ידנית
-export const CONTACT_ROLES = { all: "מקבל הכל", api: "מנהל ה-API", impl: "מנהל המיישמים", none: "לבחירה ידנית" };
-const CKEY = "si_contacts";
+/* ---------- אנשי קשר: רשימה אחת משותפת. כל משתמש מוסיף, וכולם רואים ---------- */
+// כל איש קשר הוא מסמך באוסף contacts (מזהה = המייל), כך ששני סוכנים לא דורסים זה את זה
+// role: api = מנהל ה-API, impl = מנהל המיישמים, coord = מתאמת, all = מקבל הכל, none = ללא תפקיד
+export const CONTACT_ROLES = { api: "מנהל ה-API", impl: "מנהל המיישמים", coord: "מתאמת", all: "מקבל הכל", none: "ללא תפקיד" };
+const CKEY = "si_contacts2";
 let contacts = (() => { try { return JSON.parse(localStorage.getItem(CKEY) || "[]"); } catch { return []; } })();
-let myContacts = [];
 const cListeners = new Set();
-// which: "shared" | "mine" | ללא = שניהם יחד (אישי גובר)
-export const getContacts = (which) => which === "shared" ? contacts : which === "mine" ? myContacts
-  : [...new Map([...contacts, ...myContacts].map((c) => [c.email.toLowerCase(), c])).values()];
-const myKey = () => `si_my_contacts_${user?.uid || "anon"}`;
-function setMyContacts(list) {
-  myContacts = Array.isArray(list) ? list : [];
-  try { localStorage.setItem(myKey(), JSON.stringify(myContacts)); } catch { /* ignore */ }
-  cListeners.forEach((f) => { try { f(getContacts()); } catch { /* ignore */ } });
-}
-export async function saveMyContacts(list) {
-  setMyContacts(list);
-  if (db && user) await setDoc(doc(db, "userContacts", user.uid), { list, uid: user.uid, updatedMs: Date.now() });
-}
+const cid = (email) => String(email).trim().toLowerCase().replace(/[/\s]/g, "_");
+export const getContacts = () => contacts;
 export const onContacts = (fn) => { cListeners.add(fn); return () => cListeners.delete(fn); };
 function setContacts(list) {
-  contacts = Array.isArray(list) ? list : [];
+  contacts = (Array.isArray(list) ? list : []).sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email, "he"));
   try { localStorage.setItem(CKEY, JSON.stringify(contacts)); } catch { /* ignore */ }
-  cListeners.forEach((f) => { try { f(getContacts()); } catch { /* ignore */ } });
+  cListeners.forEach((f) => { try { f(contacts); } catch { /* ignore */ } });
 }
+// שמירה: רק מה שהשתנה נכתב, ומה שהוסר נמחק
 export async function saveContacts(list) {
   if (!db) throw new Error("no-db");
-  await setDoc(doc(db, "config", "contacts"), { list, updatedMs: Date.now(), updatedBy: user?.email || "" });
+  const before = new Map(contacts.map((c) => [cid(c.email), c]));
+  const after = new Map(list.map((c) => [cid(c.email), c]));
+  const ops = [];
+  for (const [k, c] of after) {
+    const o = before.get(k);
+    if (!o || o.name !== c.name || o.role !== c.role || o.email !== c.email)
+      ops.push(setDoc(doc(db, "contacts", k), { name: c.name || "", email: c.email, role: c.role || "none", byEmail: user?.email || "", updatedMs: Date.now() }));
+  }
+  for (const k of before.keys()) if (!after.has(k)) ops.push(deleteDoc(doc(db, "contacts", k)));
+  await Promise.all(ops);
   setContacts(list);
 }
-// נמענים שנבחרו ידנית במסך הסיום (לאפיון הנוכחי)
-let extraTo = [];
-export const setExtraRecipients = (emails) => { extraTo = [...emails]; };
-export const getExtraRecipients = () => extraTo;
+// מעבר חד-פעמי: רשימות קודמות (משותפת של המנהל, אישית של הסוכן) נכנסות לרשימה הכללית
+async function migrateContacts(u) {
+  const flag = `si_contacts_migrated_${u.uid}`;
+  if (localStorage.getItem(flag)) return;
+  try {
+    const old = [];
+    for (const r of [doc(db, "config", "contacts"), doc(db, "userContacts", u.uid)]) {
+      try { const sn = await getDoc(r); if (typeof sn.exists === "function" && sn.exists()) old.push(...(sn.data().list || [])); } catch { /* ignore */ }
+    }
+    try { old.push(...JSON.parse(localStorage.getItem(`si_my_contacts_${u.uid}`) || "[]")); } catch { /* ignore */ }
+    const have = new Set(contacts.map((c) => cid(c.email)));
+    const add = old.filter((c) => c?.email && !have.has(cid(c.email)));
+    if (add.length) await saveContacts([...contacts, ...add]);
+    localStorage.setItem(flag, "1");
+  } catch { /* ננסה בכניסה הבאה */ }
+}
+
+/* ---------- העדפות לכל משתמש (נשמרות בחשבון, עוברות בין מכשירים) ---------- */
+const PREF_DEF = { qmode: "popup" };     // popup = שאלה אחת בחלון קופץ, list = כל השאלות ברשימה
+let prefs = { ...PREF_DEF };
+const pKey = () => `si_prefs_${user?.uid || "anon"}`;
+export const getPref = (k) => prefs[k] ?? PREF_DEF[k];
+export async function setPref(k, v) {
+  prefs = { ...prefs, [k]: v };
+  try { localStorage.setItem(pKey(), JSON.stringify(prefs)); } catch { /* ignore */ }
+  if (db && user) { try { await setDoc(doc(db, "userPrefs", user.uid), { ...prefs, uid: user.uid, updatedMs: Date.now() }); } catch { /* מקומי מספיק */ } }
+}
+
 const splitMails = (s) => String(s || "").split(/[,;\s]+/).map((x) => x.trim()).filter((x) => x.includes("@"));
 const uniq = (a) => [...new Map(a.map((x) => [x.toLowerCase(), x])).values()];
-function recipients(t, scope, list = getContacts(), extra = extraTo) {
-  const by = (...roles) => list.filter((c) => roles.includes(c.role)).map((c) => c.email);
-  const general = [...splitMails(t.to), ...by("all")];
-  let r;
-  if (scope === "api") r = [...splitMails(t.toApi), ...by("api")];
-  else if (scope === "impl") r = [...splitMails(t.toImpl), ...by("impl")];
-  else r = [...general, ...by("api", "impl")];
-  if (scope !== "all" && !r.length) r = general;
-  return uniq([...r, ...extra]).join(",");
+// ברירת מחדל לנמען של כל תפקיד: איש הקשר הראשון עם התפקיד, אחרת השדה בתבנית
+export function defaultRecipient(role, t = getTemplate()) {
+  const c = contacts.find((x) => x.role === role);
+  if (c) return c.email;
+  if (role === "api") return splitMails(t.toApi)[0] || "";
+  if (role === "impl") return splitMails(t.toImpl)[0] || "";
+  return "";
 }
-let db = null, user = null, stopMine = null, stopTpl = null, stopContacts = null, stopMy = null;
+function recipients(t, scope, spec) {
+  const pick = spec.recips || {};
+  const r = (role) => (pick[role] !== undefined ? pick[role] : defaultRecipient(role, t));
+  const general = [...splitMails(t.to), ...contacts.filter((c) => c.role === "all").map((c) => c.email)];
+  let out;
+  if (scope === "api") out = [r("api")];
+  else if (scope === "impl") out = [r("impl")];
+  else if (scope === "coord") out = [r("coord")];
+  else out = [...general, r("api"), r("impl"), ...(spec.coord?.send === "yes" ? [r("coord")] : [])];
+  out = out.filter(Boolean);
+  if (scope !== "all" && !out.length) out = general;
+  return uniq(out).join(",");
+}
+
+// שורות התיאום (למתאמת)
+export function coordLines(spec) {
+  const c = spec.coord || {};
+  if (c.send !== "yes") return [];
+  return [
+    `חומרה: ${c.hw === "yes" ? `נדרשת${c.hwText ? `: ${c.hwText}` : ""}` : c.hw === "no" ? "לא נדרשת" : "לא צוין"}`,
+    `הצעת מחיר: ${c.quote === "yes" ? `יש, מספר ${c.quoteNo || ""}`.trim() : c.quote === "no" ? "אין" : "לא צוין"}`,
+  ];
+}
+export function coordReady(spec) {
+  const c = spec.coord || {};
+  if (c.send !== "yes") return false;
+  return !!c.hw && !!c.quote && (c.quote !== "yes" || !!String(c.quoteNo || "").trim());
+}
+
+let db = null, user = null, stopMine = null, stopTpl = null, stopContacts = null, stopPrefs = null;
 let cloud = [];           // מה שחזר מהענן (של המשתמש)
 const listeners = new Set();
 
@@ -104,11 +154,11 @@ function writeLocal(list) { try { localStorage.setItem(lsKey(), JSON.stringify(l
 export function initSpecs(app, u) {
   user = u;
   try { db = getFirestore(app); } catch { db = null; }
-  stopMine?.(); stopTpl?.(); stopContacts?.(); stopMy?.();
-  try { myContacts = JSON.parse(localStorage.getItem(myKey()) || "[]"); } catch { myContacts = []; }
+  stopMine?.(); stopTpl?.(); stopContacts?.(); stopPrefs?.();
+  try { prefs = { ...PREF_DEF, ...JSON.parse(localStorage.getItem(pKey()) || "{}") }; } catch { prefs = { ...PREF_DEF }; }
   if (db) {
-    try { stopMy = onSnapshot(doc(db, "userContacts", u.uid), (snap) => { if (typeof snap.exists === "function" && snap.exists()) setMyContacts(snap.data().list || []); }, () => {}); } catch { /* ignore */ }
-    try { stopContacts = onSnapshot(doc(db, "config", "contacts"), (snap) => { if (typeof snap.exists === "function" && snap.exists()) setContacts(snap.data().list || []); }, () => {}); } catch { /* ignore */ }
+    try { stopPrefs = onSnapshot(doc(db, "userPrefs", u.uid), (snap) => { if (typeof snap.exists === "function" && snap.exists()) { const { uid, updatedMs, ...p } = snap.data(); prefs = { ...PREF_DEF, ...p }; try { localStorage.setItem(pKey(), JSON.stringify(prefs)); } catch { /* ignore */ } } }, () => {}); } catch { /* ignore */ }
+    try { stopContacts = onSnapshot(collection(db, "contacts"), (snap) => { const l = []; snap.forEach((d) => { const x = d.data(); if (x?.email) l.push({ name: x.name || "", email: x.email, role: x.role || "none" }); }); setContacts(l); migrateContacts(u); }, () => {}); } catch { /* ignore */ }
     try { stopTpl = onSnapshot(doc(db, "config", "sendTemplate"), (snap) => { if (typeof snap.exists === "function" && snap.exists()) setTpl(snap.data()); }, () => {}); } catch { /* ignore */ }
     try {
       stopMine = onSnapshot(query(collection(db, COL), where("uid", "==", u.uid)),
@@ -118,7 +168,7 @@ export function initSpecs(app, u) {
   }
   emit();
 }
-export function endSpecs() { stopMine?.(); stopMine = null; stopTpl?.(); stopTpl = null; stopContacts?.(); stopContacts = null; stopMy?.(); stopMy = null; myContacts = []; cloud = []; user = null; db = null; emit(); }
+export function endSpecs() { stopMine?.(); stopMine = null; stopTpl?.(); stopTpl = null; stopContacts?.(); stopContacts = null; stopPrefs?.(); stopPrefs = null; cloud = []; user = null; db = null; emit(); }
 
 export function listSpecs() {
   const map = new Map();
@@ -183,8 +233,7 @@ export function productLines(ctx, pid) {
   return { rows, auto, connNote };
 }
 
-export function buildSummary(spec, tOverride, cOverride) {
-  const cList = cOverride || getContacts(), ext = cOverride ? [] : extraTo;
+export function buildSummary(spec, tOverride) {
   const ctx = ctxOf(spec);
   const erp = erpById(ctx.erp);
   const ids = selectedIds(ctx);
@@ -236,14 +285,21 @@ export function buildSummary(spec, tOverride, cOverride) {
     erp: ctx.erpLabel || "", agent: spec.agent || spec.email || "", date: new Date().toLocaleDateString("he-IL"),
     type: TYPE_LABEL[ctx.type] || "",
   };
-  const SCOPES = { all: { label: "", lines: m, to: recipients(t, "all", cList, ext) }, api: { label: "פתיחת API", lines: G.api, to: recipients(t, "api", cList, ext) }, impl: { label: "סביבות עבודה", lines: G.impl, to: recipients(t, "impl", cList, ext) } };
+  const CL = coordLines(spec);
+  const SCOPES = {
+    all: { label: "", lines: [...m, ...(CL.length ? ["", "לתיאום:", ...CL] : [])], to: recipients(t, "all", spec) },
+    api: { label: "פתיחת API", lines: G.api, to: recipients(t, "api", spec) },
+    impl: { label: "סביבות עבודה", lines: G.impl, to: recipients(t, "impl", spec) },
+    coord: { label: "תיאום התקנה", lines: CL, to: recipients(t, "coord", spec) },
+  };
   const mails = {};
   for (const [k, sc] of Object.entries(SCOPES)) {
     const vv = { ...v, scope: sc.label };
     const parts = [fillTpl(t.greeting, vv), fillTpl(t.intro, vv)].filter((x) => x.trim());
     const blocks = [parts.join("\n")];
-    if (t.showActions || k !== "all") blocks.push([sc.lines.length ? fillTpl(t.actionsTitle, vv) : fillTpl(t.noActions, vv), ...sc.lines].join("\n"));
-    if (t.showFull && k === "all") blocks.push([fillTpl(t.fullTitle, vv), "", full].join("\n"));
+    if (k === "coord") blocks.push(["פרטים לתיאום ההתקנה:", ...sc.lines].join("\n"));
+    else if (t.showActions || k !== "all") blocks.push([sc.lines.length ? fillTpl(t.actionsTitle, vv) : fillTpl(t.noActions, vv), ...sc.lines].join("\n"));
+    if (t.showFull && (k === "all" || k === "coord")) blocks.push([fillTpl(t.fullTitle, vv), "", full].join("\n"));
     if (t.closing?.trim()) blocks.push(fillTpl(t.closing, vv));
     mails[k] = {
       to: (sc.to || "").trim(),

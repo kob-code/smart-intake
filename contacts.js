@@ -7,6 +7,7 @@ function guessRole(txt) {
   const t = String(txt || "").toLowerCase();
   if (/api|פיתוח|מפתח/.test(t)) return "api";
   if (/impl|מיישמ|יישום|הטמעה/.test(t)) return "impl";
+  if (/coord|מתאמ|תיאום/.test(t)) return "coord";
   if (/all|הכל|כולם|כללי/.test(t)) return "all";
   return "none";
 }
@@ -83,7 +84,7 @@ export function buildContactsUI(box, opts) {
 
   const c2 = el("div", "card wide");
   c2.append(el("h3", "", `${title} (${cDraft.length})`));
-  c2.append(el("p", "hint2", "מקבל הכל: מקבל כל מייל. מנהל ה-API או המיישמים: מתווסף אוטומטית למייל שלו ולמייל של הכל יחד. לבחירה ידנית: הסוכן מסמן אותו במסך הסיום."));
+  c2.append(el("p", "hint2", "התפקיד קובע מי ייבחר מראש בשליחת המייל: מנהל ה-API, מנהל המיישמים או המתאמת. מקבל הכל מתווסף למייל של הכל יחד. במסך הסיום אפשר לבחור כל איש קשר מהרשימה."));
   const table = el("div", "c-list");
   cDraft.forEach((c, idx) => {
     const r = el("div", "c-item");

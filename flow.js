@@ -6,7 +6,7 @@ import { log, setCustomerGetter } from "./events.js";
 import { PRODUCTS, ERPS, productById, erpById, erpBase, erpLabel, subList, makeBadge, makeProductMark, TYPE_LABEL, supports, subLabel } from "./catalog.js";
 import { isComplete, selectedIds, screenFor, screenComplete, pruneAnswers, SH_QUESTION, needsSH, getAnswer, setAnswer } from "./questions.js";
 import { renderQuestions } from "./qui.js";
-import { getContacts, onContacts, getExtraRecipients, setExtraRecipients, CONTACT_ROLES, cancelSpecDoc, restoreSpecDoc, saveSpec, getSpec, newSpecId, buildSummary, productLines, mailtoFor, ctxOf, STATUS } from "./specs.js";
+import { getContacts, onContacts, CONTACT_ROLES, defaultRecipient, coordReady, getPref, cancelSpecDoc, restoreSpecDoc, saveSpec, getSpec, newSpecId, buildSummary, productLines, mailtoFor, ctxOf, STATUS } from "./specs.js";
 
 const STORE = "si_flow";
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -14,7 +14,7 @@ const TICK = '<span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-1
 
 const state = {
   type: null, name: "", code: "", erp: null, erpDb: null, erpName: "", step: 1, products: new Set(), subs: {},
-  answers: {}, qi: 0, wq: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0,
+  answers: {}, coord: {}, recips: {}, qi: 0, wq: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0,
 };
 let busy = false;
 let transitionTimer = null;
@@ -31,7 +31,7 @@ function save() {
     sessionStorage.setItem(STORE, JSON.stringify({
       type: state.type, name: state.name, code: state.code, erp: state.erp, erpDb: state.erpDb, erpName: state.erpName,
       step: state.step === 3 ? 4 : state.step, products: [...state.products], subs: state.subs,
-      answers: state.answers, qi: state.qi, wq: state.wq, specId: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs,
+      answers: state.answers, coord: state.coord, recips: state.recips, qi: state.qi, wq: state.wq, specId: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs,
     }));
   } catch { /* ignore */ }
   persistSpec();
@@ -58,6 +58,8 @@ function applySnapshot(s) {
     if (state.products.has(k) && ok.length) state.subs[k] = p.multiSub ? ok : ok[0];
   }
   state.answers = s.answers && typeof s.answers === "object" ? s.answers : {};
+  state.coord = s.coord && typeof s.coord === "object" ? s.coord : {};
+  state.recips = s.recips && typeof s.recips === "object" ? s.recips : {};
   state.qi = s.qi ?? 0;
   state.wq = s.wq ?? 0;
   state.specId = s.specId ?? null;
@@ -73,7 +75,7 @@ function specSnapshot() {
   return {
     id: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs || null,
     customer: { type: state.type, name: state.name, code: state.code, erp: state.erp, erpDb: state.erpDb, erpName: state.erpName },
-    products: [...state.products], subs: state.subs, answers: state.answers,
+    products: [...state.products], subs: state.subs, answers: state.answers, coord: state.coord, recips: state.recips,
   };
 }
 function persistSpec(now = false) {
@@ -319,10 +321,39 @@ function validate() {
 const ids5 = () => selectedIds(ctx());
 // מוצרים שיש בהם מה לשאול או לרשום (כולם, כי לכל אחד יש לפחות שורה אוטומטית או שאלה)
 
+// תצוגת רשימה: כל השאלות של המוצר בעמוד אחד (הגדרה אישית)
+function renderQList() {
+  const ids = ids5();
+  if (!ids.length) { go(4, "back"); return; }
+  state.qi = Math.min(Math.max(0, state.qi), ids.length - 1);
+  const pid = ids[state.qi];
+  const p = productById(pid);
+  $("pcount").textContent = `מוצר ${state.qi + 1} מתוך ${ids.length}`;
+  $("ptitle").textContent = p.name;
+  $("pmark").replaceChildren(makeProductMark(pid, 52));
+  $("ptitle").dir = p.rtl ? "rtl" : "ltr";
+  $("ptitle").style.textAlign = "right";
+  const sub = state.subs[pid];
+  $("psub").textContent = (sub ? `${subName(pid, sub)} · ` : "") + `${erpLabel(state)} · ${TYPE_LABEL[state.type] ?? ""}`;
+  const paint = () => {
+    $("q-next").disabled = !screenComplete(pid, ctx());
+    $("q-next").textContent = state.qi === ids.length - 1 ? "לסיכום" : "המוצר הבא";
+    save();
+  };
+  renderQuestions($("qbox"), pid, p.name, ctx(), { onChange: paint });
+  paint();
+}
+
 // שאלה אחת בכל חלון: עונים, וממשיכים לחלון הבא. בסוף המוצר עוברים למוצר הבא
 let advT = 0;
 function renderQ(dir = 0) {
   clearTimeout(advT);
+  const popup = getPref("qmode") !== "list";
+  $("qwin").classList.toggle("hidden", !popup);
+  $("qwin-bd").classList.toggle("hidden", !popup);
+  $("qbox").classList.toggle("hidden", popup);
+  $("q-next").classList.toggle("hidden", popup);
+  if (!popup) { state.wq = 0; renderQList(); return; }
   const ids = ids5();
   if (!ids.length) { go(4, "back"); return; }
   state.qi = Math.min(Math.max(0, state.qi), ids.length - 1);
@@ -348,7 +379,12 @@ function renderQ(dir = 0) {
   win.replaceChildren();
   const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
   const top = mk("div", "qw-top");
-  top.append(mk("span", "qw-count", `שאלה ${state.wq + 1} מתוך ${qs.length}`));
+  const hd = mk("div", "qw-hd");
+  const pm = mk("span", "qw-pm"); pm.append(makeProductMark(pid, 30));
+  const tt = mk("div", "qw-tt");
+  tt.append(mk("b", "", p.name), mk("span", "qw-count", `${ids.length > 1 ? `מוצר ${state.qi + 1}/${ids.length} · ` : ""}שאלה ${state.wq + 1} מתוך ${qs.length}`));
+  hd.append(pm, tt);
+  top.append(hd);
   const dots = mk("div", "qw-dots");
   qs.forEach((x, i) => { const d = mk("i", i < state.wq ? "done" : i === state.wq ? "cur" : ""); d.dataset.q = x.id; d.title = x.label; dots.append(d); });
   top.append(dots);
@@ -364,9 +400,15 @@ function renderQ(dir = 0) {
   win.append(box);
   const foot = mk("div", "qw-foot");
   const prev = mk("button", "btn2 qw-prev", "הקודם"); prev.type = "button";
+  const x = mk("button", "icon-btn qw-x"); x.type = "button"; x.setAttribute("aria-label", "חזרה לבחירת המוצרים");
+  x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  x.addEventListener("click", () => go(4, "back"));
+  top.append(x);
+  const chg = mk("button", "link-btn qw-chg", "+ הוספה או שינוי של מוצרים"); chg.type = "button";
+  chg.addEventListener("click", () => $("q-products").click());
   const nextB = mk("button", "cta qw-next", last ? (lastProduct ? "לסיכום" : "למוצר הבא") : "הבא"); nextB.type = "button";
   foot.append(prev, nextB);
-  win.append(foot);
+  win.append(foot, chg);
 
   const ok = () => !qq || isComplete(qq, getAnswer(ctx(), pid, qq));
   const paintBtn = () => { nextB.disabled = !ok(); save(); };
@@ -476,31 +518,79 @@ function finish() {
   go(7, "fwd");
 }
 
-// אנשי קשר במסך הסיום: מי שמסומן מתווסף לכל מייל שנפתח מהאפיון הזה
-function paintContactPicker() {
-  const box = $("d-contacts");
+const mkEl = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+
+// נמענים: לכל תפקיד בוחרים איש קשר מהרשימה הכללית
+function paintRecipients() {
+  const box = $("d-recips");
+  box.replaceChildren(mkEl("div", "dc-t", "למי לשלוח"));
   const list = getContacts();
-  box.replaceChildren();
-  box.classList.toggle("hidden", !list.length);
-  if (!list.length) return;
-  const auto = new Set(list.filter((c) => c.role !== "none").map((c) => c.email.toLowerCase()));
-  const chosen = new Set(getExtraRecipients().map((x) => x.toLowerCase()));
-  box.append(Object.assign(document.createElement("div"), { className: "dc-t", textContent: "אנשי קשר: סמן כדי להוסיף לנמענים" }));
-  const row = document.createElement("div"); row.className = "dc-row";
-  for (const c of list) {
-    const on = chosen.has(c.email.toLowerCase());
-    const b = Object.assign(document.createElement("button"), { type: "button", className: "dc" + (on ? " on" : "") + (auto.has(c.email.toLowerCase()) ? " auto" : "") });
-    b.title = c.email + (c.role !== "none" ? ` · נשלח אוטומטית: ${CONTACT_ROLES[c.role]}` : "");
-    b.append(Object.assign(document.createElement("b"), { textContent: c.name || c.email }), Object.assign(document.createElement("small"), { textContent: c.role !== "none" ? CONTACT_ROLES[c.role] : c.email }));
-    b.addEventListener("click", () => {
-      const cur = getExtraRecipients().filter((x) => x.toLowerCase() !== c.email.toLowerCase());
-      setExtraRecipients(on ? cur : [...cur, c.email]);
-      log("contact_toggled", { on: !on });
-      renderDone();
-    });
-    row.append(b);
+  const roles = [["api", "מנהל ה-API"], ["impl", "מנהל המיישמים"], ["coord", "מתאמת"]];
+  for (const [role, label] of roles) {
+    const row = mkEl("label", "rc-row");
+    row.append(mkEl("span", "rc-l", label));
+    const sel = document.createElement("select");
+    sel.dataset.role = role;
+    const cur = state.recips[role] !== undefined ? state.recips[role] : defaultRecipient(role);
+    sel.append(new Option(list.length ? "בחירה מאנשי הקשר" : "אין אנשי קשר. מוסיפים בתפריט אנשי קשר", ""));
+    const sorted = [...list].sort((x, y) => (y.role === role) - (x.role === role));
+    for (const c of sorted) sel.append(new Option(`${c.name || c.email}${c.role === role ? "" : c.role !== "none" ? ` (${CONTACT_ROLES[c.role]})` : ""} · ${c.email}`, c.email));
+    if (cur && ![...sel.options].some((o) => o.value === cur)) sel.append(new Option(cur, cur));
+    sel.value = cur || "";
+    sel.addEventListener("change", () => { state.recips = { ...state.recips, [role]: sel.value }; log("recipient_set", { role }); persistSpec(true); renderDone(); });
+    row.append(sel);
+    box.append(row);
   }
-  box.append(row);
+}
+
+// תיאום: לשלוח למתאמת? יש חומרה? יש הצעת מחיר?
+function paintCoord() {
+  const box = $("d-coord");
+  const c = state.coord;
+  box.replaceChildren(mkEl("div", "dc-t", "תיאום התקנה"));
+  const setC = (patch) => { state.coord = { ...state.coord, ...patch }; log("coord_set", { keys: Object.keys(patch) }); persistSpec(true); renderDone(); };
+  const yn = (key, label) => {
+    const q = mkEl("div", "co-q");
+    q.append(mkEl("div", "co-t", label));
+    const seg = mkEl("div", "co-seg");
+    for (const [v, t] of [["yes", "כן"], ["no", "לא"]]) {
+      const b = mkEl("button", "ch" + (c[key] === v ? " on" : ""), t); b.type = "button";
+      b.addEventListener("click", () => setC({ [key]: c[key] === v ? undefined : v }));
+      seg.append(b);
+    }
+    q.append(seg);
+    box.append(q);
+    return q;
+  };
+  const txt = (q, key, ph, label) => {
+    const inp = Object.assign(document.createElement("input"), { type: "text", className: "txt co-in", value: c[key] || "", placeholder: ph });
+    inp.setAttribute("aria-label", label);
+    inp.addEventListener("change", () => setC({ [key]: inp.value.trim() }));
+    inp.addEventListener("input", () => { state.coord = { ...state.coord, [key]: inp.value.trim() }; paintMailButtons(); });
+    q.append(inp);
+  };
+  yn("send", "לשלוח לתיאום?");
+  if (c.send === "yes") {
+    const h = yn("hw", "האם יש חומרה שצריך?");
+    if (c.hw === "yes") txt(h, "hwText", "איזו חומרה? (לא חובה)", "איזו חומרה");
+    const qn = yn("quote", "האם יש הצעת מחיר?");
+    if (c.quote === "yes") txt(qn, "quoteNo", "מספר הצעת המחיר", "מספר הצעת מחיר");
+  }
+}
+
+let doneSum = null;
+function paintMailButtons() {
+  const spec = specSnapshot();
+  const hasApi = doneSum.groups.api.length > 0, hasImpl = doneSum.groups.impl.length > 0;
+  const ba = $("d-mail-api"), bi = $("d-mail-impl"), bc = $("d-mail-coord");
+  ba.disabled = !hasApi; bi.disabled = !hasImpl;
+  ba.textContent = hasApi ? "שלח למנהל ה-API" : "אין פעולות למנהל ה-API";
+  bi.textContent = hasImpl ? "שלח למנהל המיישמים" : "אין פעולות למנהל המיישמים";
+  const send = state.coord.send;
+  bc.classList.toggle("hidden", send === "no");
+  bc.disabled = !coordReady(spec);
+  bc.textContent = !send ? "שלח למתאמת (ענה על שאלות התיאום)" : coordReady(spec) ? "שלח למתאמת" : "שלח למתאמת (חסרים פרטי תיאום)";
+  $("d-mail").textContent = "שלח הכל יחד";
 }
 
 function renderDone() {
@@ -511,14 +601,10 @@ function renderDone() {
   $("done-status").classList.toggle("sent", sent);
   $("d-sent").classList.toggle("hidden", sent);
   const sm = buildSummary(spec);
-  const hasApi = sm.groups.api.length > 0, hasImpl = sm.groups.impl.length > 0;
-  $("d-mail").textContent = "שלח הכל יחד";
-  const ba = $("d-mail-api"), bi = $("d-mail-impl");
-  ba.classList.remove("hidden"); bi.classList.remove("hidden");
-  ba.disabled = !hasApi; bi.disabled = !hasImpl;
-  ba.textContent = hasApi ? "שלח רק למנהל ה-API" : "אין פעולות למנהל ה-API";
-  bi.textContent = hasImpl ? "שלח רק למנהל המיישמים" : "אין פעולות למנהל המיישמים";
-  paintContactPicker();
+  doneSum = sm;
+  paintCoord();
+  paintRecipients();
+  paintMailButtons();
   const tabs = $("d-ptabs"), pv = $("d-prev");
   const paintPrev = (scope) => {
     const mm = sm.mails[scope];
@@ -531,7 +617,7 @@ function renderDone() {
   };
   tabs.replaceChildren();
   tabs.classList.remove("hidden");
-  const defs = [["all", "הכל יחד"], ["api", "מנהל ה-API"], ["impl", "מנהל המיישמים"]];
+  const defs = [["all", "הכל יחד"], ["api", "מנהל ה-API"], ["impl", "מנהל המיישמים"], ...(state.coord.send === "yes" ? [["coord", "מתאמת"]] : [])];
   for (const [k, label] of defs) {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: label, className: k === "all" ? "on" : "" });
     b.addEventListener("click", () => { tabs.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); paintPrev(k); });
@@ -698,6 +784,7 @@ function bind() {
   $("d-mail").addEventListener("click", openMail("all"));
   $("d-mail-api").addEventListener("click", openMail("api"));
   $("d-mail-impl").addEventListener("click", openMail("impl"));
+  $("d-mail-coord").addEventListener("click", openMail("coord"));
   $("d-copy").addEventListener("click", async () => {
     const ok = await copyText(buildSummary(specSnapshot()).text);
     log("spec_copied", {});
@@ -731,8 +818,7 @@ function next2() {
 }
 
 function resetState() {
-  setExtraRecipients([]);
-  Object.assign(state, { fromEdit: false, type: null, name: "", code: "", erp: null, erpDb: null, erpName: "", step: 1, products: new Set(), subs: {}, answers: {}, qi: 0, wq: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0, lastErp: null });
+  Object.assign(state, { fromEdit: false, type: null, name: "", code: "", erp: null, erpDb: null, erpName: "", step: 1, products: new Set(), subs: {}, answers: {}, coord: {}, recips: {}, qi: 0, wq: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0, lastErp: null });
 }
 
 /* ---------- ממשק ציבורי ---------- */
@@ -841,7 +927,7 @@ export function openSpec(id) {
   resetState();
   applySnapshot({
     type: s.customer.type, name: s.customer.name, code: s.customer.code, erp: s.customer.erp, erpDb: s.customer.erpDb, erpName: s.customer.erpName,
-    products: s.products, subs: s.subs, answers: s.answers, specId: s.id, status: s.status,
+    products: s.products, subs: s.subs, answers: s.answers, coord: s.coord, recips: s.recips, specId: s.id, status: s.status,
     createdMs: s.createdMs, sentMs: s.sentMs,
     step: s.status === "draft" ? 4 : 7,
   });

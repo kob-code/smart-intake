@@ -897,6 +897,29 @@
   .qw-foot .cta { position: static !important; margin: 0 !important; max-width: none !important; width: 100%; }
   .qw-foot .cta:disabled { opacity: .45; }
   .step[data-step="5"] #q-products { align-self: center; }
+  /* חלון קופץ לשאלות */
+  .qwin-bd { position: fixed; inset: 0; z-index: 70; background: rgba(14,26,60,.38); backdrop-filter: blur(3px); }
+  .qwin:not(.hidden) { position: fixed; z-index: 71; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(620px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow: auto; margin: 0; }
+  .qw-x { flex: none; width: 36px; height: 36px; }
+  .qw-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  .qw-chg { justify-self: center; }
+  .qw-hd { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .qw-tt { display: grid; line-height: 1.25; }
+  .qw-tt b { font-size: 1.05rem; }
+  .qw-pm { display: flex; }
+  /* מסך הסיום: תיאום ונמענים */
+  .d-card { background: #fff; border-radius: 16px; padding: 14px 16px; margin: 10px 0; box-shadow: 0 0 0 1px rgba(30,70,140,.08); display: grid; gap: 10px; }
+  .co-q { display: grid; gap: 8px; }
+  .co-t { font-weight: 700; }
+  .co-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .co-seg .ch { min-height: 44px; justify-content: center; }
+  .co-in { width: 100%; box-sizing: border-box; }
+  .rc-row { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: center; }
+  .rc-row select { border: 1.5px solid var(--hair); border-radius: 10px; padding: 9px 10px; font: inherit; background: #fff; min-width: 0; }
+  @media (max-width: 520px) { .rc-row { grid-template-columns: 1fr; gap: 4px; } }
+  .seg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .seg2 button { border: 1.5px solid var(--hair); background: #fff; border-radius: 12px; padding: 10px; font: inherit; cursor: pointer; }
+  .seg2 button.on { border-color: var(--primary); background: var(--primary-bg); color: var(--primary-d); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -1031,7 +1054,8 @@
       <div class="phead"><span id="pmark"></span>
         <div><div class="pcount" id="pcount"></div><h2 tabindex="-1" id="ptitle"></h2></div></div>
       <p class="lead" id="psub"></p>
-      <div id="qwin" class="qwin" role="group" aria-live="polite"></div>
+      <div class="qwin-bd hidden" id="qwin-bd"></div>
+      <div id="qwin" class="qwin" role="dialog" aria-modal="true" aria-label="שאלות המוצר" aria-live="polite"></div>
       <div id="qbox" class="qbox hidden"></div>
       <button id="q-products" class="link-btn" type="button">+ הוספה או שינוי של מוצרים</button>
       <button id="q-next" class="cta hidden" type="button" disabled>הבא</button>
@@ -1055,10 +1079,12 @@
       <span class="status-pill" id="done-status"></span>
       <div class="done-actions">
         <details class="mail-prev" id="d-prevbox"><summary>תצוגה מקדימה של המייל</summary><div class="mp-tabs hidden" id="d-ptabs"></div><div id="d-prev"></div></details>
-        <div class="d-contacts hidden" id="d-contacts"></div>
+        <div class="d-card" id="d-coord"></div>
+        <div class="d-card" id="d-recips"></div>
         <div class="mail-btns" id="d-mails">
           <button id="d-mail-api" class="cta alt" type="button">שלח רק למנהל ה-API</button>
           <button id="d-mail-impl" class="cta alt" type="button">שלח רק למנהל המיישמים</button>
+          <button id="d-mail-coord" class="cta alt" type="button">שלח למתאמת</button>
           <button id="d-mail" class="cta" type="button">פתיחת מייל למנהל</button>
         </div>
         <button id="d-copy" class="btn2" type="button">העתקת האפיון</button>
@@ -1083,7 +1109,7 @@
 
   <section class="panel hidden" id="view-contacts" aria-label="אנשי קשר">
     <h2 class="ptitle">אנשי קשר</h2>
-    <p class="hint2" id="shared-note"></p>
+    <p class="hint2" id="shared-note">רשימה אחת לכל הסוכנים: מי שמוסיף איש קשר, הוא מופיע אצל כולם.</p>
     <div id="my-contacts"></div>
   </section>
 
@@ -1097,6 +1123,13 @@
     <div class="card set-list">
       <label class="set-row stack"><span><b>השם שלי</b><small>כך אפנה אליך במסך הפתיחה. ברירת המחדל היא שם חשבון Google.</small></span>
         <input type="text" id="set-agent" class="txt-in" maxlength="30" autocomplete="off" placeholder="שם פרטי"></label>
+    </div>
+    <div class="card set-list">
+      <div class="set-row stack"><span><b>תצוגת השאלות</b><small>הגדרה אישית שלך, נשמרת בחשבון</small></span>
+        <div class="seg2" id="set-qmode" role="radiogroup" aria-label="תצוגת השאלות">
+          <button type="button" role="radio" data-v="popup">חלון קופץ, שאלה אחת בכל פעם</button>
+          <button type="button" role="radio" data-v="list">כל השאלות ברשימה</button>
+        </div></div>
     </div>
     <div class="card set-list">
       <label class="set-row"><span><b>תזכורות באפליקציה</b><small>הודעה על אפיון שהושלם ולא נשלח</small></span>
@@ -1152,7 +1185,6 @@
     <button class="atab" data-tab="feed" type="button" role="tab">יומן חי</button>
     <button class="atab" data-tab="specs" type="button" role="tab">אפיונים</button>
     <button class="atab" data-tab="templates" type="button" role="tab">תבניות שליחה</button>
-    <button class="atab" data-tab="contacts" type="button" role="tab">אנשי קשר</button>
   </div>
   <div class="afilters">
     <button class="achip on" data-f="all" type="button">הכול</button>

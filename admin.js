@@ -1,7 +1,6 @@
 // ממשק המנהל: יומן האירועים של כל הסוכנים, בזמן אמת. מוצג רק למנהל.
 import { isAdmin, watchEvents } from "./events.js";
-import { buildContactsUI } from "./contacts.js";
-import { getContacts, saveContacts, watchAllSpecs, STATUS, DEFAULT_TEMPLATE, TEMPLATE_PRESETS, getTemplate, saveTemplate, buildSummary } from "./specs.js";
+import { watchAllSpecs, STATUS, DEFAULT_TEMPLATE, TEMPLATE_PRESETS, getTemplate, saveTemplate, buildSummary } from "./specs.js";
 
 const $ = (id) => document.getElementById(id);
 const STEP_NAMES = { 1: "סוג לקוח", 2: "פרטי לקוח", 3: "מעבר", 4: "בחירת מוצרים", 5: "שאלות המוצרים", 6: "סיכום", 7: "סיום" };
@@ -56,6 +55,9 @@ export function describe(ev) {
     case "spec_completed": return `סיים אפיון: ${iso((d.products || []).join(", "))}`;
     case "contact_toggled": return d.on ? "הוסיף נמען מאנשי הקשר" : "הסיר נמען מאנשי הקשר";
     case "settings_open": return "פתח הגדרות";
+    case "recipient_set": return "בחר נמען";
+    case "coord_set": return "ענה על שאלות התיאום";
+    case "qmode_set": return d.mode === "list" ? "שינה תצוגת שאלות לרשימה" : "שינה תצוגת שאלות לחלון קופץ";
     case "home_new": return "לחץ על בית: אפיון חדש";
     case "mail_opened": return d.scope === "api" ? "פתח מייל למנהל ה-API" : d.scope === "impl" ? "פתח מייל למנהל המיישמים" : "פתח מייל למנהל";
     case "spec_copied": return "העתיק את האפיון";
@@ -143,14 +145,6 @@ function eventRow(ev, withAgent) {
   return row;
 }
 
-/* ---------- אנשי קשר משותפים (המנהל) ---------- */
-function buildContacts() {
-  buildContactsUI($("admin-list"), {
-    key: "shared", fresh: () => getContacts("shared"), save: saveContacts, saveLabel: "שמירה לכל הסוכנים",
-    title: "אנשי קשר משותפים לכל הסוכנים",
-  });
-}
-
 /* ---------- תבניות שליחה ---------- */
 let tplBuilt = false;
 const SAMPLE = {
@@ -169,7 +163,7 @@ function buildTemplates() {
   const inputs = {};
   const refresh = () => {
     for (const [k, i] of Object.entries(inputs)) t[k] = i.type === "checkbox" ? i.checked : i.value;
-    const s = buildSummary(SAMPLE, { ...DEFAULT_TEMPLATE, ...t }, getContacts());
+    const s = buildSummary(SAMPLE, { ...DEFAULT_TEMPLATE, ...t });
     pre.textContent = `${s.mailTo ? `אל: ${s.mailTo}\n` : ""}נושא: ${s.mailSubject}\n\n${s.mailBody}`;
   };
 
@@ -222,7 +216,6 @@ function buildTemplates() {
 function render() {
   const listEl = $("admin-list");
   $("admin-view").classList.toggle("tpl-mode", tab === "templates" || tab === "contacts");
-  if (tab === "contacts") { tplBuilt = false; buildContacts(); return; }
   if (tab === "templates") { if (!tplBuilt) buildTemplates(); return; }
   tplBuilt = false;
   if (lastError) {
