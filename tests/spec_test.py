@@ -26,7 +26,7 @@ async def num(pg, q, n):
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch()
-        ctx=await b.new_context(viewport={"width":390,"height":800},device_scale_factor=2,locale="he-IL")
+        ctx=await b.new_context(service_workers="block", viewport={"width":390,"height":800},device_scale_factor=2,locale="he-IL")
         pg=await ctx.new_page(); errors=[]
         pg.on("pageerror",lambda e:errors.append(str(e)))
         pg.on("console",lambda m:errors.append(m.text) if m.type=="error" else None)
@@ -144,8 +144,8 @@ async def main():
         # לא נשלח: באנר ותזכורת
         await pg.click('.nv[data-nav="history"]'); await pg.click('[data-hf="completed"]'); await pg.wait_for_timeout(200)
         ok("history filter unsent shows 1", await pg.locator(".hist").count()==1)
-        await pg.click('.nv[data-nav="new"]'); await pg.wait_for_timeout(200)
-        ok("current step 7 no banner (step>4)", await pg.locator("#banner.hidden").count()==1)
+        await pg.click(".hist"); await pg.wait_for_timeout(500)
+        ok("opened spec shows step 7 without banner", await pg.locator("#banner.hidden").count()==1)
         await pg.click("#d-new"); await pg.wait_for_timeout(500)
         ok("banner on home about unsent", await pg.locator("#banner:not(.hidden)").count()==1 and "לא נשלח" in await pg.inner_text("#banner"))
         await pg.screenshot(path=f"{SP}/n9_banner.png")
@@ -168,7 +168,7 @@ async def main():
         ok("no JS errors", not [e for e in errors if "Failed to load resource" not in e]); print(errors)
         # רספונסיבי
         for w,hh,n in [(320,568,"s320"),(1280,800,"d1280")]:
-            c2=await b.new_context(viewport={"width":w,"height":hh},locale="he-IL"); p2=await c2.new_page()
+            c2=await b.new_context(service_workers="block", viewport={"width":w,"height":hh},locale="he-IL"); p2=await c2.new_page()
             await p2.route("https://www.gstatic.com/**",stub); await p2.goto("http://127.0.0.1:8769/index.html"); await p2.wait_for_timeout(300)
             await p2.click("#signin"); await p2.wait_for_timeout(500)
             await start(p2,"new","priority")
