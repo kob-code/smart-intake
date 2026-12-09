@@ -18,7 +18,7 @@ export const DEFAULT_TEMPLATE = {
   greeting: "שלום,",
   intro: "להלן אפיון התקנה ללקוח {customer_code}.",
   actionsTitle: "נדרש ממך:",
-  noActions: "לא נדרשות פעולות מיוחדות ממך.",
+  noActions: "לא נדרשות פעולות מיוחדות.",
   fullTitle: "האפיון המלא:",
   closing: "בברכה,\n{agent}",
   showActions: true,
@@ -114,18 +114,36 @@ export function defaultRecipient(role, t = getTemplate()) {
   if (role === "impl") return splitMails(t.toImpl)[0] || "";
   return "";
 }
-function recipients(t, scope, spec) {
+// מי רלוונטי לאפיון: רק מי שיש לו מה לעשות מופיע בנמענים
+function recipients(t, scope, spec, rel) {
   const pick = spec.recips || {};
   const r = (role) => (pick[role] !== undefined ? pick[role] : defaultRecipient(role, t));
   const general = [...splitMails(t.to), ...contacts.filter((c) => c.role === "all").map((c) => c.email)];
   let out;
-  if (scope === "api") out = [r("api")];
-  else if (scope === "impl") out = [r("impl")];
-  else if (scope === "coord") out = [r("coord")];
-  else out = [...general, r("api"), r("impl"), ...(spec.coord?.send === "yes" ? [r("coord")] : [])];
+  if (scope === "all") out = [...general, ...["api", "impl", "coord"].filter((k) => rel[k]).map(r)];
+  else out = rel[scope] ? [r(scope)] : [];
   out = out.filter(Boolean);
-  if (scope !== "all" && !out.length) out = general;
+  if (scope !== "all" && rel[scope] && !out.length) out = general;
   return uniq(out).join(",");
+}
+export function recipientFor(role, spec, t = getTemplate()) {
+  const pick = spec.recips || {};
+  return pick[role] !== undefined ? pick[role] : defaultRecipient(role, t);
+}
+const contactName = (email) => {
+  const c = contacts.find((x) => x.email.toLowerCase() === String(email || "").toLowerCase());
+  return c?.name?.trim() || "";
+};
+
+// חיוב (נרשם למנהל ה-API)
+export function billingLines(spec) {
+  const b = spec.billing || {};
+  if (b.on !== "yes") return [];
+  const n = (x) => String(x ?? "").trim();
+  return [
+    ...(n(b.monthly) ? [`- חיוב חודשי: ${n(b.monthly)} ₪`] : []),
+    ...(n(b.once) ? [`- חיוב חד פעמי: ${n(b.once)} ₪`] : []),
+  ];
 }
 
 // שורות התיאום (למתאמת)
@@ -133,8 +151,8 @@ export function coordLines(spec) {
   const c = spec.coord || {};
   if (c.send !== "yes") return [];
   return [
-    `חומרה: ${c.hw === "yes" ? `נדרשת${c.hwText ? `: ${c.hwText}` : ""}` : c.hw === "no" ? "לא נדרשת" : "לא צוין"}`,
-    `הצעת מחיר: ${c.quote === "yes" ? `יש, מספר ${c.quoteNo || ""}`.trim() : c.quote === "no" ? "אין" : "לא צוין"}`,
+    `- חומרה: ${c.hw === "yes" ? `נדרשת${c.hwText ? `: ${c.hwText}` : ""}` : c.hw === "no" ? "לא נדרשת" : "לא צוין"}`,
+    `- הצעת מחיר: ${c.quote === "yes" ? `יש, מספר ${c.quoteNo || ""}`.trim() : c.quote === "no" ? "אין" : "לא צוין"}`,
   ];
 }
 export function coordReady(spec) {
@@ -286,19 +304,36 @@ export function buildSummary(spec, tOverride) {
     type: TYPE_LABEL[ctx.type] || "",
   };
   const CL = coordLines(spec);
+  G.api.push(...billingLines(spec));
+  const rel = { api: G.api.length > 0, impl: G.impl.length > 0, coord: spec.coord?.send === "yes" };
+  const ROLE = { api: "מנהל ה-API", impl: "מנהל המיישמים", coord: "תיאום" };
+  const LINES = { api: G.api, impl: G.impl, coord: CL };
+  const who = (k) => contactName(recipientFor(k, spec, t));
+  const secHead = (k) => (who(k) ? `${who(k)} (${ROLE[k]}):` : `${ROLE[k]}:`);
+  const hello = (name) => {
+    const g = t.greeting || "";
+    if (g.includes("{name}")) return g.replace(/\{name\}/g, name || "").replace(/\s+,/, ",");
+    return name && /^שלום\s*,?$/.test(g.trim()) ? `שלום ${name},` : g;
+  };
   const SCOPES = {
-    all: { label: "", lines: [...m, ...(CL.length ? ["", "לתיאום:", ...CL] : [])], to: recipients(t, "all", spec) },
-    api: { label: "פתיחת API", lines: G.api, to: recipients(t, "api", spec) },
-    impl: { label: "סביבות עבודה", lines: G.impl, to: recipients(t, "impl", spec) },
-    coord: { label: "תיאום התקנה", lines: CL, to: recipients(t, "coord", spec) },
+    all: { label: "", to: recipients(t, "all", spec, rel) },
+    api: { label: "פתיחת API", to: recipients(t, "api", spec, rel) },
+    impl: { label: "סביבות עבודה", to: recipients(t, "impl", spec, rel) },
+    coord: { label: "תיאום התקנה", to: recipients(t, "coord", spec, rel) },
   };
   const mails = {};
   for (const [k, sc] of Object.entries(SCOPES)) {
     const vv = { ...v, scope: sc.label };
-    const parts = [fillTpl(t.greeting, vv), fillTpl(t.intro, vv)].filter((x) => x.trim());
+    const parts = [fillTpl(hello(k === "all" ? "" : who(k)), vv), fillTpl(t.intro, vv)].filter((x) => x.trim());
     const blocks = [parts.join("\n")];
-    if (k === "coord") blocks.push(["פרטים לתיאום ההתקנה:", ...sc.lines].join("\n"));
-    else if (t.showActions || k !== "all") blocks.push([sc.lines.length ? fillTpl(t.actionsTitle, vv) : fillTpl(t.noActions, vv), ...sc.lines].join("\n"));
+    if (k === "all") {
+      if (t.showActions) {
+        const secs = ["api", "impl", "coord"].filter((r) => rel[r] && LINES[r].length).map((r) => [secHead(r), ...LINES[r]].join("\n"));
+        blocks.push(secs.length ? secs.join("\n\n") : fillTpl(t.noActions, vv));
+      }
+    } else {
+      blocks.push(LINES[k].length ? LINES[k].join("\n") : fillTpl(t.noActions, vv));
+    }
     if (t.showFull && (k === "all" || k === "coord")) blocks.push([fillTpl(t.fullTitle, vv), "", full].join("\n"));
     if (t.closing?.trim()) blocks.push(fillTpl(t.closing, vv));
     mails[k] = {
@@ -308,7 +343,7 @@ export function buildSummary(spec, tOverride) {
     };
   }
   return {
-    text: full, mails, groups: G,
+    text: full, mails, groups: G, rel,
     mailSubject: mails.all.subject, mailTo: mails.all.to, mailBody: mails.all.body, managerLines: m,
   };
 }

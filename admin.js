@@ -55,6 +55,7 @@ export function describe(ev) {
     case "spec_completed": return `סיים אפיון: ${iso((d.products || []).join(", "))}`;
     case "contact_toggled": return d.on ? "הוסיף נמען מאנשי הקשר" : "הסיר נמען מאנשי הקשר";
     case "settings_open": return "פתח הגדרות";
+    case "billing_set": return "עדכן חיוב";
     case "recipient_set": return "בחר נמען";
     case "coord_set": return "ענה על שאלות התיאום";
     case "qmode_set": return d.mode === "list" ? "שינה תצוגת שאלות לרשימה" : "שינה תצוגת שאלות לחלון קופץ";
@@ -186,8 +187,8 @@ function buildTemplates() {
   const c2 = el("div", "card");
   c2.append(el("h3", "", "הטקסט"));
   const fld = (key, label, multi) => { const l = el("label", "f", label); const i = document.createElement(multi ? "textarea" : "input"); if (!multi) i.type = "text"; i.value = t[key] ?? ""; inputs[key] = i; i.addEventListener("input", refresh); l.append(i); return l; };
-  c2.append(fld("to", "נמען ל\"שלח הכל יחד\" (אפשר כמה, מופרדים בפסיק)"), fld("toApi", "נמען ל\"רק מנהל ה-API\" (אם ריק, כמו שלמעלה)"), fld("toImpl", "נמען ל\"רק מנהל המיישמים\" (אם ריק, כמו שלמעלה)"), fld("subject", "נושא המייל"), fld("greeting", "פתיחה"), fld("intro", "משפט פתיחה", true),
-    fld("actionsTitle", "כותרת רשימת הפעולות"), fld("noActions", "טקסט כשאין פעולות"), fld("fullTitle", "כותרת האפיון המלא"), fld("closing", "סיום וחתימה", true));
+  c2.append(fld("to", "נמען ל\"שלח הכל יחד\" (אפשר כמה, מופרדים בפסיק)"), fld("toApi", "נמען ל\"רק מנהל ה-API\" (אם ריק, כמו שלמעלה)"), fld("toImpl", "נמען ל\"רק מנהל המיישמים\" (אם ריק, כמו שלמעלה)"), fld("subject", "נושא המייל"), fld("greeting", "פתיחה (שלום, יקבל את שם הנמען, או {name})"), fld("intro", "משפט פתיחה", true),
+    fld("noActions", "טקסט כשאין פעולות"), fld("fullTitle", "כותרת האפיון המלא"), fld("closing", "סיום וחתימה", true));
   c2.append(el("p", "hint2", "אפשר להשתמש בשדות: {customer} שם לקוח, {code} קוד לקוח, {customer_code} שם וקוד, {erp} מערכת, {type} סוג לקוח, {agent} שם הסוכן, {date} תאריך."));
 
   const c3 = el("div", "card wide");

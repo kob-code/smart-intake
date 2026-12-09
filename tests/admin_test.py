@@ -34,7 +34,7 @@ async def main():
         b = await p.chromium.launch()
 
         # ---- סוכן רגיל: רואה כלום, והאירועים נרשמים בשקט ----
-        ctx = await b.new_context(viewport={"width":390,"height":800}, device_scale_factor=2, locale="he-IL")
+        ctx = await b.new_context(service_workers="block", viewport={"width":390,"height":800}, device_scale_factor=2, locale="he-IL")
         pg = await ctx.new_page(); errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.route("https://www.gstatic.com/**", stub)
@@ -61,14 +61,14 @@ async def main():
         ok("agent: forcing the button does nothing", not await pg.is_visible("#admin-view"))
 
         # ---- כשל בכתיבה לא עוצר את הסוכן ----
-        c2 = await b.new_context(viewport={"width":390,"height":800}); p2 = await c2.new_page()
+        c2 = await b.new_context(service_workers="block", viewport={"width":390,"height":800}); p2 = await c2.new_page()
         await p2.add_init_script("window.__denyWrites=true")
         await p2.route("https://www.gstatic.com/**", stub); await p2.goto(URL); await p2.wait_for_timeout(300)
         await agent_flow(p2)
         ok("write failures never block the agent", await p2.evaluate(active) == "4")
 
         # ---- מנהל ----
-        c3 = await b.new_context(viewport={"width":390,"height":844}, device_scale_factor=2, locale="he-IL")
+        c3 = await b.new_context(service_workers="block", viewport={"width":390,"height":844}, device_scale_factor=2, locale="he-IL")
         a = await c3.new_page(); aerr = []
         a.on("pageerror", lambda e: aerr.append(str(e)))
         await a.add_init_script("window.__email='kobi6855@gmail.com'")
@@ -111,7 +111,7 @@ async def main():
         ov = await a.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")
         ok("no horizontal overflow (app)", not ov)
         # הרשאות: Firestore חוסם קריאה
-        c4 = await b.new_context(viewport={"width":390,"height":800}); d = await c4.new_page()
+        c4 = await b.new_context(service_workers="block", viewport={"width":390,"height":800}); d = await c4.new_page()
         await d.add_init_script("window.__email='kobi6855@gmail.com'; window.__denyRead=true")
         await d.route("https://www.gstatic.com/**", stub); await d.goto(URL); await d.wait_for_timeout(300)
         await d.click("#signin"); await d.wait_for_timeout(500)
@@ -123,7 +123,7 @@ async def main():
         ok("templates tab shows preview", "אפיון התקנה" in await a.inner_text("#admin-list .preview"))
         await a.click('.preset:has-text("תמציתי")'); await a.wait_for_timeout(200)
         pv = await a.inner_text("#admin-list .preview")
-        ok("short preset hides full spec", "האפיון המלא" not in pv and "נדרש ממך" in pv)
+        ok("short preset hides full spec", "האפיון המלא" not in pv and ("מנהל ה-API" in pv or "מנהל המיישמים" in pv))
         await a.fill('#admin-list input[type=text] >> nth=0', "boss@example.com"); await a.wait_for_timeout(200)
         ok("recipient shown in preview", "boss@example.com" in await a.inner_text("#admin-list .preview"))
         await a.click('#admin-list .cta'); await a.wait_for_timeout(400)
@@ -135,7 +135,7 @@ async def main():
         await a.click("#signout"); await a.wait_for_timeout(300)
         ok("sign out hides admin button and view", not await a.is_visible("#admin-open") and not await a.is_visible("#admin-view"))
         # מסך צר
-        c5 = await b.new_context(viewport={"width":320,"height":568}); n = await c5.new_page()
+        c5 = await b.new_context(service_workers="block", viewport={"width":320,"height":568}); n = await c5.new_page()
         await n.add_init_script("window.__email='kobi6855@gmail.com'")
         await n.route("https://www.gstatic.com/**", stub); await n.goto(URL); await n.wait_for_timeout(300)
         await agent_flow(n); await n.click("#admin-open"); await n.click(".sess-head"); await n.wait_for_timeout(400)

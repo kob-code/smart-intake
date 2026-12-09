@@ -899,7 +899,8 @@
   .step[data-step="5"] #q-products { align-self: center; }
   /* חלון קופץ לשאלות */
   .qwin-bd { position: fixed; inset: 0; z-index: 70; background: rgba(14,26,60,.38); backdrop-filter: blur(3px); }
-  .qwin:not(.hidden) { position: fixed; z-index: 71; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(620px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow: auto; margin: 0; }
+  .qwin:not(.hidden) { position: fixed; z-index: 71; top: clamp(16px, 12vh, 120px); left: 50%; transform: translateX(-50%); width: min(620px, calc(100vw - 24px)); max-height: calc(100vh - clamp(16px, 12vh, 120px) - 16px); overflow: auto; margin: 0; overscroll-behavior: contain; }
+  .qw-q { min-height: 150px; }
   .qw-x { flex: none; width: 36px; height: 36px; }
   .qw-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
   .qw-chg { justify-self: center; }
@@ -914,6 +915,12 @@
   .co-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .co-seg .ch { min-height: 44px; justify-content: center; }
   .co-in { width: 100%; box-sizing: border-box; }
+  .bill-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .bill-f { display: grid; gap: 6px; font-weight: 700; font-size: .92rem; }
+  .bill-in { position: relative; display: block; }
+  .bill-in .txt { width: 100%; box-sizing: border-box; padding-inline-end: 34px; direction: ltr; text-align: right; }
+  .bill-in .cur { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 700; }
+  @media (max-width: 480px) { .bill-row { grid-template-columns: 1fr; } }
   .rc-row { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: center; }
   .rc-row select { border: 1.5px solid var(--hair); border-radius: 10px; padding: 9px 10px; font: inherit; background: #fff; min-width: 0; }
   @media (max-width: 520px) { .rc-row { grid-template-columns: 1fr; gap: 4px; } }
@@ -1105,6 +1112,7 @@
       <span class="status-pill" id="done-status"></span>
       <div class="done-actions">
         <details class="mail-prev" id="d-prevbox"><summary>תצוגה מקדימה של המייל</summary><div class="mp-tabs hidden" id="d-ptabs"></div><div id="d-prev"></div></details>
+        <div class="d-card" id="d-bill"></div>
         <div class="d-card" id="d-coord"></div>
         <div class="d-card" id="d-recips"></div>
         <div class="mail-btns" id="d-mails">

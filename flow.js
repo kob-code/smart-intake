@@ -14,7 +14,7 @@ const TICK = '<span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-1
 
 const state = {
   type: null, name: "", code: "", erp: null, erpDb: null, erpName: "", step: 1, products: new Set(), subs: {},
-  answers: {}, coord: {}, recips: {}, qi: 0, wq: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0,
+  answers: {}, coord: {}, billing: {}, recips: {}, qi: 0, wq: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0,
 };
 let busy = false;
 let transitionTimer = null;
@@ -31,7 +31,7 @@ function save() {
     sessionStorage.setItem(STORE, JSON.stringify({
       type: state.type, name: state.name, code: state.code, erp: state.erp, erpDb: state.erpDb, erpName: state.erpName,
       step: state.step === 3 ? 4 : state.step, products: [...state.products], subs: state.subs,
-      answers: state.answers, coord: state.coord, recips: state.recips, qi: state.qi, wq: state.wq, specId: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs,
+      answers: state.answers, coord: state.coord, billing: state.billing, recips: state.recips, qi: state.qi, wq: state.wq, specId: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs,
     }));
   } catch { /* ignore */ }
   persistSpec();
@@ -59,6 +59,7 @@ function applySnapshot(s) {
   }
   state.answers = s.answers && typeof s.answers === "object" ? s.answers : {};
   state.coord = s.coord && typeof s.coord === "object" ? s.coord : {};
+  state.billing = s.billing && typeof s.billing === "object" ? s.billing : {};
   state.recips = s.recips && typeof s.recips === "object" ? s.recips : {};
   state.qi = s.qi ?? 0;
   state.wq = s.wq ?? 0;
@@ -75,7 +76,7 @@ function specSnapshot() {
   return {
     id: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs || null,
     customer: { type: state.type, name: state.name, code: state.code, erp: state.erp, erpDb: state.erpDb, erpName: state.erpName },
-    products: [...state.products], subs: state.subs, answers: state.answers, coord: state.coord, recips: state.recips,
+    products: [...state.products], subs: state.subs, answers: state.answers, coord: state.coord, billing: state.billing, recips: state.recips,
   };
 }
 function persistSpec(now = false) {
@@ -346,11 +347,35 @@ function renderQList() {
 
 // שאלה אחת בכל חלון: עונים, וממשיכים לחלון הבא. בסוף המוצר עוברים למוצר הבא
 let advT = 0;
+// החלון יושב ישירות ב-body, כדי שאנימציות של השלבים לא יזיזו אותו
+function popEls() {
+  const w = $("qwin"), bd = $("qwin-bd");
+  if (w.parentElement !== document.body) document.body.append(bd, w);
+  return { w, bd };
+}
+function showPopup() {
+  const { w, bd } = popEls();
+  if (!w.classList.contains("hidden")) return false;
+  w.classList.remove("hidden"); bd.classList.remove("hidden");
+  if (!reduceMotion()) {
+    bd.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+    w.animate([{ opacity: 0, scale: ".96" }, { opacity: 1, scale: "1" }], { duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+  return true;
+}
+function hidePopup() {
+  clearTimeout(advT);
+  const { w, bd } = popEls();
+  if (w.classList.contains("hidden")) return;
+  const done = () => { w.classList.add("hidden"); bd.classList.add("hidden"); };
+  if (reduceMotion()) { done(); return; }
+  bd.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "ease-in" });
+  w.animate([{ opacity: 1, scale: "1" }, { opacity: 0, scale: ".97" }], { duration: 140, easing: "ease-in" }).onfinish = done;
+}
 function renderQ(dir = 0) {
   clearTimeout(advT);
   const popup = getPref("qmode") !== "list";
-  $("qwin").classList.toggle("hidden", !popup);
-  $("qwin-bd").classList.toggle("hidden", !popup);
+  if (!popup) hidePopup();
   $("qbox").classList.toggle("hidden", popup);
   $("q-next").classList.toggle("hidden", popup);
   if (!popup) { state.wq = 0; renderQList(); return; }
@@ -375,6 +400,7 @@ function renderQ(dir = 0) {
   const last = state.wq >= qs.length - 1;
   const lastProduct = state.qi === ids.length - 1;
 
+  const opened = showPopup();
   const win = $("qwin");
   win.replaceChildren();
   const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
@@ -420,7 +446,7 @@ function renderQ(dir = 0) {
       const v = getAnswer(ctx(), pid, qq);
       // בחירה אחת (כן/לא, אפשרות יחידה, "לא יודע"): ממשיכים לבד
       if ((qq.type === "yesno" || qq.type === "single" || v === "dk") && v !== undefined) {
-        clearTimeout(advT); advT = setTimeout(advance, 320);
+        clearTimeout(advT); advT = setTimeout(advance, 180);
       }
     },
   });
@@ -428,9 +454,9 @@ function renderQ(dir = 0) {
   prev.addEventListener("click", qPrev);
   nextB.addEventListener("click", advance);
   $("q-next").disabled = !ok();
-  if (dir) {
-    const rm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!rm) win.animate([{ opacity: 0, transform: `translateX(${dir > 0 ? -40 : 40}px) scale(.98)` }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
+  // מעבר בין שאלות: רק התוכן זז, החלון נשאר במקום
+  if (dir && !opened && !reduceMotion()) {
+    box.animate([{ opacity: 0, transform: `translateX(${dir > 0 ? -24 : 24}px)` }, { opacity: 1, transform: "none" }], { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" });
   }
   setTimeout(() => box.querySelector("input, textarea")?.focus({ preventScroll: true }), 30);
 }
@@ -440,6 +466,9 @@ function qNext() {
   const qs = screenFor(ids5()[state.qi], ctx()).questions;
   if (state.wq < qs.length - 1) { state.wq++; save(); renderQ(1); return; }
   state.wq = 0;
+  const ids = ids5();
+  // מוצר הבא בתוך אותו חלון, בלי להחליף מסך
+  if (state.qi < ids.length - 1) { log("product_done", { name: productById(ids[state.qi]).name }); state.qi++; save(); renderQ(1); return; }
   $("q-next").disabled = false;
   nextQ();
 }
@@ -447,7 +476,7 @@ function qPrev() {
   if (busy) return;
   log("back", { from: 5 }, { hesitation: true });
   if (state.wq > 0) { state.wq--; save(); renderQ(-1); return; }
-  if (state.qi > 0) { state.qi--; state.wq = -1; save(); go(5, "back", { force: true }); }
+  if (state.qi > 0) { state.qi--; state.wq = -1; save(); renderQ(-1); }
   else go(4, "back");
 }
 
@@ -525,7 +554,10 @@ function paintRecipients() {
   const box = $("d-recips");
   box.replaceChildren(mkEl("div", "dc-t", "למי לשלוח"));
   const list = getContacts();
-  const roles = [["api", "מנהל ה-API"], ["impl", "מנהל המיישמים"], ["coord", "מתאמת"]];
+  const rel = doneSum?.rel || {};
+  // רק מי שיש לו מה לעשות באפיון הזה
+  const roles = [["api", "מנהל ה-API"], ["impl", "מנהל המיישמים"], ["coord", "מתאמת"]].filter(([r]) => rel[r]);
+  box.classList.toggle("hidden", !roles.length);
   for (const [role, label] of roles) {
     const row = mkEl("label", "rc-row");
     row.append(mkEl("span", "rc-l", label));
@@ -540,6 +572,40 @@ function paintRecipients() {
     sel.addEventListener("change", () => { state.recips = { ...state.recips, [role]: sel.value }; log("recipient_set", { role }); persistSpec(true); renderDone(); });
     row.append(sel);
     box.append(row);
+  }
+}
+
+// חיוב: נרשם במייל של מנהל ה-API
+function paintBilling() {
+  const box = $("d-bill");
+  const b = state.billing;
+  box.replaceChildren(mkEl("div", "dc-t", "חיוב"));
+  const setB = (patch) => { state.billing = { ...state.billing, ...patch }; log("billing_set", { keys: Object.keys(patch) }); persistSpec(true); renderDone(); };
+  const q = mkEl("div", "co-q");
+  q.append(mkEl("div", "co-t", "לרשום במייל כמה לחייב?"));
+  const seg = mkEl("div", "co-seg");
+  for (const [v, t] of [["yes", "כן"], ["no", "לא"]]) {
+    const btn = mkEl("button", "ch" + (b.on === v ? " on" : ""), t); btn.type = "button";
+    btn.addEventListener("click", () => setB({ on: b.on === v ? undefined : v }));
+    seg.append(btn);
+  }
+  q.append(seg);
+  box.append(q);
+  if (b.on === "yes") {
+    const row = mkEl("div", "bill-row");
+    for (const [key, label] of [["monthly", "חיוב חודשי"], ["once", "חיוב חד פעמי"]]) {
+      const f = mkEl("label", "bill-f");
+      f.append(mkEl("span", "", label));
+      const w = mkEl("span", "bill-in");
+      const inp = Object.assign(document.createElement("input"), { type: "text", inputMode: "decimal", className: "txt", value: b[key] || "", placeholder: "0" });
+      inp.setAttribute("aria-label", label);
+      inp.addEventListener("input", () => { state.billing = { ...state.billing, [key]: inp.value.replace(/[^\d.,]/g, "") }; if (inp.value !== state.billing[key]) inp.value = state.billing[key]; });
+      inp.addEventListener("change", () => setB({ [key]: state.billing[key] }));
+      w.append(inp, mkEl("span", "cur", "₪"));
+      f.append(w);
+      row.append(f);
+    }
+    box.append(row, mkEl("p", "hint2", "נכנס למייל של מנהל ה-API"));
   }
 }
 
@@ -602,6 +668,7 @@ function renderDone() {
   $("d-sent").classList.toggle("hidden", sent);
   const sm = buildSummary(spec);
   doneSum = sm;
+  paintBilling();
   paintCoord();
   paintRecipients();
   paintMailButtons();
@@ -617,7 +684,7 @@ function renderDone() {
   };
   tabs.replaceChildren();
   tabs.classList.remove("hidden");
-  const defs = [["all", "הכל יחד"], ["api", "מנהל ה-API"], ["impl", "מנהל המיישמים"], ...(state.coord.send === "yes" ? [["coord", "מתאמת"]] : [])];
+  const defs = [["all", "הכל יחד"], ["api", "מנהל ה-API"], ["impl", "מנהל המיישמים"], ["coord", "מתאמת"]].filter(([k]) => k === "all" || sm.rel[k]);
   for (const [k, label] of defs) {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: label, className: k === "all" ? "on" : "" });
     b.addEventListener("click", () => { tabs.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); paintPrev(k); });
@@ -647,6 +714,7 @@ async function animate(el, frames, opts) {
 async function go(n, dir = "fwd", { instant = false, force = false } = {}) {
   if (busy) return;
   busy = true;
+  if (n !== 5) hidePopup();
   clearTimeout(transitionTimer);
   const cur = document.querySelector(".step.active");
   const next = stepEl(n);
@@ -658,7 +726,7 @@ async function go(n, dir = "fwd", { instant = false, force = false } = {}) {
     await animate(cur, [
       { opacity: 1, transform: "none" },
       { opacity: 0, transform: `translateX(${sign * dx}px)` },
-    ], { duration: rm ? 120 : 200, easing: "ease-in" });
+    ], { duration: rm ? 100 : 140, easing: "ease-in" });
   }
   cur?.classList.remove("active");
   next.classList.add("active");
@@ -678,7 +746,7 @@ async function go(n, dir = "fwd", { instant = false, force = false } = {}) {
     await animate(next, [
       { opacity: 0, transform: `translateX(${-sign * dx}px)` },
       { opacity: 1, transform: "none" },
-    ], { duration: rm ? 150 : 420, easing: "cubic-bezier(.2,.8,.2,1)" });
+    ], { duration: rm ? 120 : 260, easing: "cubic-bezier(.2,.8,.2,1)" });
   }
   busy = false;
   next.querySelector("h2")?.focus({ preventScroll: true });
@@ -818,7 +886,7 @@ function next2() {
 }
 
 function resetState() {
-  Object.assign(state, { fromEdit: false, type: null, name: "", code: "", erp: null, erpDb: null, erpName: "", step: 1, products: new Set(), subs: {}, answers: {}, coord: {}, recips: {}, qi: 0, wq: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0, lastErp: null });
+  Object.assign(state, { fromEdit: false, type: null, name: "", code: "", erp: null, erpDb: null, erpName: "", step: 1, products: new Set(), subs: {}, answers: {}, coord: {}, billing: {}, recips: {}, qi: 0, wq: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0, lastErp: null });
 }
 
 /* ---------- ממשק ציבורי ---------- */
@@ -927,7 +995,7 @@ export function openSpec(id) {
   resetState();
   applySnapshot({
     type: s.customer.type, name: s.customer.name, code: s.customer.code, erp: s.customer.erp, erpDb: s.customer.erpDb, erpName: s.customer.erpName,
-    products: s.products, subs: s.subs, answers: s.answers, coord: s.coord, recips: s.recips, specId: s.id, status: s.status,
+    products: s.products, subs: s.subs, answers: s.answers, coord: s.coord, billing: s.billing, recips: s.recips, specId: s.id, status: s.status,
     createdMs: s.createdMs, sentMs: s.sentMs,
     step: s.status === "draft" ? 4 : 7,
   });
