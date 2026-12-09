@@ -6,9 +6,19 @@ export const DOCS = [
   { id: "tax_invoice", label: "חשבונית מס" },
   { id: "tax_receipt", label: "מס קבלה" },
   { id: "summary_invoice", label: "חשבונית מרכזת" },
+  { id: "credit_invoice", label: "חשבונית זיכוי" },
+  { id: "proforma", label: "חשבונית עסקה (פרופורמה)" },
+  { id: "receipt", label: "קבלה" },
   { id: "orders", label: "הזמנות" },
+  { id: "purchase_order", label: "הזמנת רכש" },
   { id: "delivery_note", label: "תעודת משלוח" },
+  { id: "return_note", label: "תעודת החזרה" },
+  { id: "goods_receipt", label: "תעודת קבלה למחסן" },
   { id: "quote", label: "הצעת מחיר" },
+  { id: "work_order", label: "הוראת עבודה" },
+  { id: "supplier_invoice", label: "חשבונית ספק" },
+  { id: "payment_voucher", label: "תעודת תשלום לספק" },
+  { id: "customer_statement", label: "כרטסת / דף חשבון" },
 ];
 const YN = [{ id: "yes", label: "כן" }, { id: "no", label: "לא" }];
 const TRIGGERS = [

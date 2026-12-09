@@ -1,6 +1,6 @@
 // Service worker מינימלי: מאפשר התקנה, ושומר את מעטפת האפליקציה לפתיחה מהירה.
 // בקשות ל-Firebase ול-Google לא נשמרות במטמון, כדי שהכניסה תמיד תהיה עדכנית.
-const CACHE = "smart-intake-v25";
+const CACHE = "smart-intake-v26";
 const SHELL = ["./", "index.html", "app.js", "flow.js", "events.js", "admin.js", "catalog.js", "questions.js", "qui.js", "specs.js", "views.js", "firebase-config.js", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
@@ -22,15 +22,18 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
-  if (req.method !== "GET" || url.origin !== self.location.origin) return;
-  // רשת קודם, ואם אין חיבור אז המטמון
-  event.respondWith(
-    fetch(req, { cache: "no-cache" })
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy));
-        return res;
-      })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match("./")))
-  );
+  if (req.method !== "GET") return;
+  // ספריות Firebase בגרסה קבועה: מהמטמון מיד, בלי לחכות לרשת
+  if (url.hostname === "www.gstatic.com" && url.pathname.includes("/firebasejs/")) {
+    event.respondWith(caches.open(CACHE).then((c) => c.match(req).then((hit) =>
+      hit || fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; }))));
+    return;
+  }
+  if (url.origin !== self.location.origin) return;
+  // קבצי האפליקציה: מהמטמון מיד, ומתעדכנים ברקע (הגרסה החדשה נטענת בכניסה הבאה)
+  event.respondWith(caches.open(CACHE).then((c) => c.match(req, { ignoreSearch: true }).then((hit) => {
+    const net = fetch(req, { cache: "no-cache" }).then((res) => { if (res.ok) c.put(req, res.clone()); return res; });
+    if (hit) { net.catch(() => {}); return hit; }
+    return net.catch(() => c.match("./"));
+  })));
 });

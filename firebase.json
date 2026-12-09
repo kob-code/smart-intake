@@ -7,7 +7,9 @@
       "firestore.rules",
       "**/.*",
       "**/node_modules/**",
-      "README.md"
+      "README.md",
+      "CLAUDE.md",
+      "tests/**"
     ],
     "headers": [
       {
@@ -35,6 +37,10 @@
             "value": "no-cache"
           }
         ]
+      },
+      {
+        "source": "icons/**",
+        "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000" }]
       },
       {
         "source": "**/*.@(js|html)",
