@@ -516,7 +516,8 @@ const CFG=window.LENI_CONFIG||{};
 const ADMINS=(CFG.admins||[]).map(x=>x.toLowerCase());
 let profiles=[],cur=null,db=null,uid=null,store='local',smp=null,dict=null,listening=false;
 let authMode='local',fb=null,fbUser=null,isAdmin=false,TEACH={notes:[],tasks:[]},AVATAR='';
-let aiCfg={key:'',model:'gemini-flash-latest',img:'gemini-3.1-flash-image',tts:'gemini-3.1-flash-tts-preview',voice:'Kore',voiceOn:true};
+let aiCfg={key:'',model:'gemini-3.5-flash-lite',img:'gemini-3.1-flash-image',tts:'gemini-3.8-flash-tts',voice:'Kore',voiceOn:true};
+const TEXT_FALLBACK=['gemini-3.5-flash-lite','gemini-flash-lite-latest','gemini-2.5-flash-lite','gemini-flash-latest'];
 const LSK='leni.v1';
 function okTag(p,t){if(t==='w')return p.age!=='kid'&&(p.goals.includes('work')||p.age==='adult');return true}
 function pool(p,l){return W.filter(w=>w.lvl===Math.min(l,3)&&okTag(p,w.t))}
@@ -552,11 +553,15 @@ function teacherTxt(p){const t=openTasks(p);return t.length?'Instructions from t
 /* ---------- AI (Gemini) ---------- */
 function setAI(c){aiCfg={...aiCfg,...c};smp=aiCfg.key?{json:geminiJson}:null;document.body.classList.toggle('noai',!smp)}
 const gUrl=m=>'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent';
-async function gPost(model,body){const r=await fetch(gUrl(model),{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':aiCfg.key},body:JSON.stringify(body)});
+async function gPost(model,body,ms=45000){const ac=new AbortController();const to=setTimeout(()=>ac.abort(),ms);let r;try{r=await fetch(gUrl(model),{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':aiCfg.key},body:JSON.stringify(body),signal:ac.signal})}catch(e){throw{code:'timeout',message:'אין תשובה מהשרת'}}finally{clearTimeout(to)}
+  if(r.status===503||r.status===500)throw{code:'busy',message:'המודל עמוס כרגע'};
   if(r.status===429)throw{code:'rate_limited',message:'יותר מדי בקשות, נסו שוב בעוד דקה'};
   if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:'error',message:m||('HTTP '+r.status)}}return r.json()}
 const parts=j=>(j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[];
-async function geminiJson(prompt){const j=await gPost(aiCfg.model,{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.8}});
+async function geminiJson(prompt){const body={contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.8}};
+  const models=[aiCfg.model,...TEXT_FALLBACK.filter(m=>m!==aiCfg.model)];let j=null,err=null;
+  for(const m of models){try{j=await gPost(m,body,30000);break}catch(e){err=e;if(!(e&&(e.code==='busy'||e.code==='timeout'||e.code==='rate_limited')))throw e}}
+  if(!j)throw err;
   const t=parts(j).filter(p=>!p.thought).map(p=>p.text||'').join('');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw{code:'error',message:'bad json'};return JSON.parse(t.slice(a,b+1))}
 async function geminiImage(prompt){const j=await gPost(aiCfg.img,{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}});
   const p=parts(j).find(x=>x.inlineData&&/^image\//.test(x.inlineData.mimeType||''));if(!p)throw{code:'error',message:'המודל לא החזיר תמונה'};return 'data:'+p.inlineData.mimeType+';base64,'+p.inlineData.data}
@@ -868,7 +873,7 @@ async function saveTeacher(){try{await fb.setTeacher(ADM.sel.uid,ADM.sel.p.id,AD
 /* ---------- settings ---------- */
 function openSettings(){$('#sKey').value=aiCfg.key;$('#sModel').value=aiCfg.model;$('#sImg').value=aiCfg.img;$('#sTts').value=aiCfg.tts;$('#sVoice').value=aiCfg.voice;$('#sVoiceOn').checked=!!aiCfg.voiceOn;$('#setRes').innerHTML='';$('#picRes').innerHTML='';
   $('#setNote').textContent=fb?'ההגדרות והתמונה נשמרות במסד הנתונים ומשמשות את כל המשתמשים. רק המנהל יכול לשנות אותן.':'ההגדרות נשמרות בדפדפן הזה בלבד.';paintAvatars();show('set')}
-function formCfg(){return{key:$('#sKey').value.trim(),model:$('#sModel').value.trim()||'gemini-flash-latest',img:$('#sImg').value.trim()||'gemini-3.1-flash-image',tts:$('#sTts').value.trim()||'gemini-3.1-flash-tts-preview',voice:$('#sVoice').value,voiceOn:$('#sVoiceOn').checked}}
+function formCfg(){return{key:$('#sKey').value.trim(),model:$('#sModel').value.trim()||'gemini-3.5-flash-lite',img:$('#sImg').value.trim()||'gemini-3.1-flash-image',tts:$('#sTts').value.trim()||'gemini-3.8-flash-tts',voice:$('#sVoice').value,voiceOn:$('#sVoiceOn').checked}}
 async function saveSettings(){const c=formCfg();
   try{if(fb)await fb.writeCfg(c);else localStorage.setItem('leni.ai',JSON.stringify(c))}catch(e){toast(fb?'אין הרשאה לשמור. רק המנהל יכול לשנות הגדרות.':'השמירה נכשלה');return}
   ttsBroken=false;ttsCache.clear();setAI(c);toast('נשמר')}
@@ -884,7 +889,7 @@ async function genPic(){const old={...aiCfg};setAI(formCfg());if(!aiCfg.key){toa
   $('#picRes').innerHTML='<span class="lab">מייצרת תמונה... זה לוקח כחצי דקה</span>';
   const prompt='Photorealistic portrait photograph, head and shoulders, vertical 4:5 framing. A friendly fictional female English teacher in her early thirties, warm genuine smile, looking straight at the camera as if on a video call, wearing a small discreet wireless earpiece, simple casual-smart top. Soft natural window light, softly blurred bright home office background with a bookshelf. Shot on a 50mm lens, shallow depth of field, natural skin texture, realistic, high detail. Not a real or famous person. No text, no logos, no watermark.';
   try{const d=await geminiImage(prompt);await setAvatar(d);$('#picRes').innerHTML='<span class="lab">מוכן. זו לני.</span>'}
-  catch(e){$('#picRes').innerHTML=`<span class="lab">לא הצלחתי לייצר: ${esc((e&&e.message)||'שגיאה')}. אפשר לבדוק את שם מודל התמונות, או להעלות תמונה.</span>`}finally{setAI(old)}}
+  catch(e){const q=e&&(e.code==='rate_limited'||/quota|exceeded/i.test(e.message||''));$('#picRes').innerHTML=q?'<span class="lab">יצירת תמונות לא כלולה במכסה החינמית של Gemini. אפשר להעלות תמונה משלכם (למשל כזו שיצרתם באפליקציית Gemini), או להפעיל חיוב ב-AI Studio ולנסות שוב.</span>':`<span class="lab">לא הצלחתי לייצר: ${esc((e&&e.message)||'שגיאה')}. אפשר לבדוק את שם מודל התמונות, או להעלות תמונה.</span>`}finally{setAI(old)}}
 
 /* ---------- install ---------- */
 let deferredPrompt=null;
