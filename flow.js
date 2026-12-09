@@ -416,16 +416,32 @@ function renderDone() {
   $("done-status").textContent = sent ? "נשלח" : "עדיין לא נשלח";
   $("done-status").classList.toggle("sent", sent);
   $("d-sent").classList.toggle("hidden", sent);
-  $("d-mail").textContent = sent ? "פתיחת המייל שוב" : "פתיחת מייל למנהל";
   const sm = buildSummary(spec);
-  const pv = $("d-prev");
-  pv.replaceChildren();
-  const hd = document.createElement("div"); hd.className = "mp-h";
-  hd.append(Object.assign(document.createElement("div"), { innerHTML: "" }));
-  const line = (k, val) => { const d = document.createElement("div"); d.append(Object.assign(document.createElement("b"), { textContent: k + " " }), document.createTextNode(val)); return d; };
-  if (sm.mailTo) hd.append(line("אל:", sm.mailTo));
-  hd.append(line("נושא:", sm.mailSubject));
-  pv.append(hd, Object.assign(document.createElement("pre"), { textContent: sm.mailBody }));
+  const both = sm.groups.api.length > 0 && sm.groups.impl.length > 0;
+  $("d-mail").textContent = both ? "שלח הכל יחד" : (sent ? "פתיחת המייל שוב" : "פתיחת מייל למנהל");
+  $("d-mail-api").classList.toggle("hidden", !both);
+  $("d-mail-impl").classList.toggle("hidden", !both);
+  const tabs = $("d-ptabs"), pv = $("d-prev");
+  const paintPrev = (scope) => {
+    const mm = sm.mails[scope];
+    pv.replaceChildren();
+    const hd = document.createElement("div"); hd.className = "mp-h";
+    const line = (k, val) => { const d = document.createElement("div"); d.append(Object.assign(document.createElement("b"), { textContent: k + " " }), document.createTextNode(val)); return d; };
+    if (mm.to) hd.append(line("אל:", mm.to));
+    hd.append(line("נושא:", mm.subject));
+    pv.append(hd, Object.assign(document.createElement("pre"), { textContent: mm.body }));
+  };
+  tabs.replaceChildren();
+  tabs.classList.toggle("hidden", !both);
+  if (both) {
+    const defs = [["all", "הכל יחד"], ["api", "מנהל ה-API"], ["impl", "מנהל המיישמים"]];
+    for (const [k, label] of defs) {
+      const b = Object.assign(document.createElement("button"), { type: "button", textContent: label, className: k === "all" ? "on" : "" });
+      b.addEventListener("click", () => { tabs.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); paintPrev(k); });
+      tabs.append(b);
+    }
+  }
+  paintPrev("all");
   return spec;
 }
 
@@ -577,11 +593,14 @@ function bind() {
   $("sum-products").addEventListener("click", editProducts("summary"));
   $("q-products").addEventListener("click", editProducts("questions"));
 
-  $("d-mail").addEventListener("click", () => {
-    log("mail_opened", {});
+  const openMail = (scope) => () => {
+    log("mail_opened", { scope });
     persistSpec(true);
-    window.location.href = mailtoFor(specSnapshot());
-  });
+    window.location.href = mailtoFor(specSnapshot(), scope);
+  };
+  $("d-mail").addEventListener("click", openMail("all"));
+  $("d-mail-api").addEventListener("click", openMail("api"));
+  $("d-mail-impl").addEventListener("click", openMail("impl"));
   $("d-copy").addEventListener("click", async () => {
     const ok = await copyText(buildSummary(specSnapshot()).text);
     log("spec_copied", {});

@@ -825,6 +825,26 @@
   .tpl .save-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .tpl .save-msg { font-weight: 600; color: var(--muted); }
   @media (min-width: 900px) { .tpl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } .tpl .wide { grid-column: 1 / -1; } }
+  .mail-btns { display: grid; gap: 10px; }
+  .mail-btns .cta { max-width: none !important; position: static !important; margin-top: 0 !important; width: 100%; }
+  .mail-btns .cta.alt { background: #fff; color: var(--primary-d); box-shadow: 0 0 0 1.5px var(--primary) inset; }
+  .mp-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .mp-tabs button { border: 1.5px solid var(--hair); background: #fff; border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+  .mp-tabs button.on { background: var(--primary-bg); border-color: var(--primary); color: var(--primary-d); }
+  /* מסך מלא: הכול נפרס על כל רוחב האזור */
+  @media (min-width: 900px) {
+    #app-view > .topbar, #app-view > .stage, #app-view > .panel, #admin-view > * { max-width: none; padding-inline: clamp(28px, 3.2vw, 64px); }
+    #app-view > .banner { width: calc(100% - 2 * clamp(28px, 3.2vw, 64px)); }
+    .qbox { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+    .sum-box { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+    .hist-list { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+    .step[data-step="2"] .fields { max-width: 760px; }
+    .choices { max-width: none; }
+    .mail-btns { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .done-actions { max-width: 920px; }
+    .tpl { max-width: 1400px; }
+  }
 </style>
 </head>
 <body>
@@ -981,8 +1001,12 @@
       <p class="lead" id="done-lead"></p>
       <span class="status-pill" id="done-status"></span>
       <div class="done-actions">
-        <details class="mail-prev" id="d-prevbox"><summary>תצוגה מקדימה של המייל</summary><div id="d-prev"></div></details>
-        <button id="d-mail" class="cta" type="button">פתיחת מייל למנהל</button>
+        <details class="mail-prev" id="d-prevbox"><summary>תצוגה מקדימה של המייל</summary><div class="mp-tabs hidden" id="d-ptabs"></div><div id="d-prev"></div></details>
+        <div class="mail-btns" id="d-mails">
+          <button id="d-mail-api" class="cta alt" type="button">שלח רק למנהל ה-API</button>
+          <button id="d-mail-impl" class="cta alt" type="button">שלח רק למנהל המיישמים</button>
+          <button id="d-mail" class="cta" type="button">פתיחת מייל למנהל</button>
+        </div>
         <button id="d-copy" class="btn2" type="button">העתקת האפיון</button>
         <button id="d-sent" class="btn2 ok" type="button">סימנתי כנשלח</button>
         <button id="d-new" class="btn2" type="button">אפיון חדש</button>

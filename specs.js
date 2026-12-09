@@ -12,6 +12,8 @@ const COL = "specs";
 export const DEFAULT_TEMPLATE = {
   preset: "full",
   to: "",
+  toApi: "",
+  toImpl: "",
   subject: "אפיון התקנה: {customer_code}",
   greeting: "שלום,",
   intro: "להלן אפיון התקנה ללקוח {customer_code}.",
@@ -159,22 +161,23 @@ export function buildSummary(spec, tOverride) {
 
   // מייל למנהל: רק מה שנדרש ממנו, ובסוף האפיון המלא
   const A = (pid) => ctx.answers[pid] || {};
-  const m = [];
+  const G = { api: [], impl: [] };
   const sel = (pid) => ids.includes(pid);
   const shared = ctx.answers.__shared || {};
-  if (erp?.id === "priority" && shared.conn === "api_ours") m.push("- לפתוח ללקוח API (ה-API שלנו).");
-  if (sel("smadarmobile")) m.push(`- לפתוח סביבת עבודה Smadar Mobile${ctx.subs.smadarmobile ? ` (${subLabel("smadarmobile", ctx.subs.smadarmobile)})` : ""}: נהגים ${A("smadarmobile").drivers ?? "?"}, סדרנים ${A("smadarmobile").dispatchers ?? "?"}.`);
+  if (erp?.id === "priority" && shared.conn === "api_ours") G.api.push("- לפתוח ללקוח API (ה-API שלנו).");
+  if (sel("smadarmobile")) G.impl.push(`- לפתוח סביבת עבודה Smadar Mobile${ctx.subs.smadarmobile ? ` (${subLabel("smadarmobile", ctx.subs.smadarmobile)})` : ""}: נהגים ${A("smadarmobile").drivers ?? "?"}, סדרנים ${A("smadarmobile").dispatchers ?? "?"}.`);
   if (sel("doccycle")) {
     const a = A("doccycle");
     const ch = formatAnswer({ type: "multi", options: [{ id: "sms", label: "SMS" }, { id: "whatsapp", label: "WhatsApp" }] }, a.channels);
-    m.push(`- לפתוח סביבת עבודה DocCycle (${subLabel("doccycle", ctx.subs.doccycle) || ""})${hasSub(ctx.subs.doccycle, "cycle") ? `, משתמשים: ${a.users ?? "?"}` : ""}${ch ? `, ערוצים: ${ch}` : ""}.`);
+    G.impl.push(`- לפתוח סביבת עבודה DocCycle (${subLabel("doccycle", ctx.subs.doccycle) || ""})${hasSub(ctx.subs.doccycle, "cycle") ? `, משתמשים: ${a.users ?? "?"}` : ""}${ch ? `, ערוצים: ${ch}` : ""}.`);
   }
   if (sel("docserver")) {
     const ch = formatAnswer({ type: "multi", options: [{ id: "sms", label: "SMS" }, { id: "whatsapp", label: "WhatsApp" }, { id: "mail", label: "מייל" }] }, A("docserver").channels);
-    m.push(`- לפתוח סביבת עבודה DocServer${ch ? `, ערוצים: ${ch}` : ""}.`);
+    G.impl.push(`- לפתוח סביבת עבודה DocServer${ch ? `, ערוצים: ${ch}` : ""}.`);
   }
-  if (sel("docrelay")) m.push(`- DocRelay: חיבור API מול Priority, מדפסות: ${A("docrelay").printers ?? "?"}.`);
-  if (needsSH(ctx) && sh === "tosend") m.push("- יש לשלוח ללקוח את קבצי ה-SH.");
+  if (sel("docrelay")) G.api.push(`- DocRelay: חיבור API מול Priority, מדפסות: ${A("docrelay").printers ?? "?"}.`);
+  if (needsSH(ctx) && sh === "tosend") G.impl.push("- יש לשלוח ללקוח את קבצי ה-SH.");
+  const m = [...G.api, ...G.impl];
   const t = tOverride || tpl;
   const v = {
     customer: spec.customer.name, code: spec.customer.code || "",
@@ -182,17 +185,29 @@ export function buildSummary(spec, tOverride) {
     erp: ctx.erpLabel || "", agent: spec.agent || spec.email || "", date: new Date().toLocaleDateString("he-IL"),
     type: TYPE_LABEL[ctx.type] || "",
   };
-  const parts = [fillTpl(t.greeting, v), fillTpl(t.intro, v)].filter((x) => x.trim());
-  const blocks = [parts.join("\n")];
-  if (t.showActions) blocks.push([m.length ? fillTpl(t.actionsTitle, v) : fillTpl(t.noActions, v), ...m].join("\n"));
-  if (t.showFull) blocks.push([fillTpl(t.fullTitle, v), "", full].join("\n"));
-  if (t.closing?.trim()) blocks.push(fillTpl(t.closing, v));
-  const mailBody = blocks.filter((x) => x.trim()).join("\n\n");
-  return { text: full, mailSubject: fillTpl(t.subject, v), mailTo: (t.to || "").trim(), mailBody, managerLines: m };
+  const SCOPES = { all: { label: "", lines: m, to: t.to }, api: { label: "פתיחת API", lines: G.api, to: t.toApi || t.to }, impl: { label: "סביבות עבודה", lines: G.impl, to: t.toImpl || t.to } };
+  const mails = {};
+  for (const [k, sc] of Object.entries(SCOPES)) {
+    const vv = { ...v, scope: sc.label };
+    const parts = [fillTpl(t.greeting, vv), fillTpl(t.intro, vv)].filter((x) => x.trim());
+    const blocks = [parts.join("\n")];
+    if (t.showActions || k !== "all") blocks.push([sc.lines.length ? fillTpl(t.actionsTitle, vv) : fillTpl(t.noActions, vv), ...sc.lines].join("\n"));
+    if (t.showFull && k === "all") blocks.push([fillTpl(t.fullTitle, vv), "", full].join("\n"));
+    if (t.closing?.trim()) blocks.push(fillTpl(t.closing, vv));
+    mails[k] = {
+      to: (sc.to || "").trim(),
+      subject: fillTpl(t.subject, vv) + (sc.label ? ` - ${sc.label}` : ""),
+      body: blocks.filter((x) => x.trim()).join("\n\n"),
+    };
+  }
+  return {
+    text: full, mails, groups: G,
+    mailSubject: mails.all.subject, mailTo: mails.all.to, mailBody: mails.all.body, managerLines: m,
+  };
 }
 
-export function mailtoFor(spec) {
-  const s = buildSummary(spec);
-  return `mailto:${encodeURIComponent(s.mailTo).replace(/%40/g, "@").replace(/%2C/g, ",")}?subject=${encodeURIComponent(s.mailSubject)}&body=${encodeURIComponent(s.mailBody)}`;
+export function mailtoFor(spec, scope = "all") {
+  const m = buildSummary(spec).mails[scope] || buildSummary(spec).mails.all;
+  return `mailto:${encodeURIComponent(m.to).replace(/%40/g, "@").replace(/%2C/g, ",")}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;
 }
 export { PRODUCTS, supports, arr, SH_QUESTION, connOwner, bidi };

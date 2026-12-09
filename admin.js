@@ -53,7 +53,7 @@ export function describe(ev) {
     case "answer_text": return `${iso(d.product)}: כתב הערה ב"${iso(d.q)}"`;
     case "summary_edit": return `חזר מהסיכום לערוך את ${iso(d.name)}`;
     case "spec_completed": return `סיים אפיון: ${iso((d.products || []).join(", "))}`;
-    case "mail_opened": return "פתח מייל למנהל";
+    case "mail_opened": return d.scope === "api" ? "פתח מייל למנהל ה-API" : d.scope === "impl" ? "פתח מייל למנהל המיישמים" : "פתח מייל למנהל";
     case "spec_copied": return "העתיק את האפיון";
     case "spec_marked_sent": return "סימן שהאפיון נשלח";
     case "spec_opened": return "פתח אפיון מההיסטוריה";
@@ -180,7 +180,7 @@ function buildTemplates() {
   const c2 = el("div", "card");
   c2.append(el("h3", "", "הטקסט"));
   const fld = (key, label, multi) => { const l = el("label", "f", label); const i = document.createElement(multi ? "textarea" : "input"); if (!multi) i.type = "text"; i.value = t[key] ?? ""; inputs[key] = i; i.addEventListener("input", refresh); l.append(i); return l; };
-  c2.append(fld("to", "נמען ברירת מחדל (מייל המנהל, אפשר כמה מופרדים בפסיק)"), fld("subject", "נושא המייל"), fld("greeting", "פתיחה"), fld("intro", "משפט פתיחה", true),
+  c2.append(fld("to", "נמען ל\"שלח הכל יחד\" (אפשר כמה, מופרדים בפסיק)"), fld("toApi", "נמען ל\"רק מנהל ה-API\" (אם ריק, כמו שלמעלה)"), fld("toImpl", "נמען ל\"רק מנהל המיישמים\" (אם ריק, כמו שלמעלה)"), fld("subject", "נושא המייל"), fld("greeting", "פתיחה"), fld("intro", "משפט פתיחה", true),
     fld("actionsTitle", "כותרת רשימת הפעולות"), fld("noActions", "טקסט כשאין פעולות"), fld("fullTitle", "כותרת האפיון המלא"), fld("closing", "סיום וחתימה", true));
   c2.append(el("p", "hint2", "אפשר להשתמש בשדות: {customer} שם לקוח, {code} קוד לקוח, {customer_code} שם וקוד, {erp} מערכת, {type} סוג לקוח, {agent} שם הסוכן, {date} תאריך."));
 
