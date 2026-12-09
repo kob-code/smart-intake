@@ -632,7 +632,7 @@ function goalTxt(g){return g.map(x=>({talk:'everyday conversation',work:'English
 /* ---------- views ---------- */
 const VIEWS=['pick','new','home','lesson','cards','pron','chat','prog','set','admin'];
 function show(v){if(v!=='chat'&&CALL.on)endCall();VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$('#hero').hidden=!['pick','new','home'].includes(v);window.scrollTo(0,0)}
-function topBar(){const inn=authMode==='in';$('#outBtn').hidden=!inn;$('#admBtn').hidden=!(inn&&isAdmin);$('#setBtn').hidden=!(isAdmin||authMode==='local');
+function topBar(){const inn=authMode==='in';$('#outBtn').hidden=!inn;$('#admBtn').hidden=!(inn&&isAdmin);$('#setBtn').hidden=!(isAdmin||authMode==='local'||authMode==='out');
   $('#whoName').hidden=$('#swBtn').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall()}
 function renderHero(){const p=cur;topBar();
   if(!p){$('#heroTitle').textContent='היי, אני לני';$('#heroSay').textContent='אני המורה שלך לאנגלית. קודם כל, מי לומד איתי היום?';$('#heroStats').hidden=true;return}
@@ -934,7 +934,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   else if(a==='delyes')delProfile(cur).then(renderPick);
   else if(a==='login'&&fb)fb.login();
   else if(a==='logout'&&fb)fb.logout();
-  else if(a==='settings')openSettings();
+  else if(a==='settings'){if(authMode==='out'){toast('קודם נכנסים עם Google (עם חשבון המנהל), ואז ההגדרות נפתחות.');if(fb)fb.login()}else openSettings()}
   else if(a==='settest')testAI();
   else if(a==='testvoice')testVoice();
   else if(a==='genpic')genPic();
