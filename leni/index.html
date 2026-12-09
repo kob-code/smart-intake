@@ -323,7 +323,9 @@ details.tr summary{cursor:pointer;font-weight:700;padding:6px 0}
       <p class="note" style="margin:0">כבוי, או אם המודל לא זמין: לני מדברת בקול של הדפדפן.</p>
       <div class="row"><div style="flex:1;min-width:200px"><label class="t" for="sTts">מודל קול</label><input type="text" id="sTts" autocomplete="off" spellcheck="false" style="direction:ltr"></div>
         <div style="width:160px"><label class="t" for="sVoice">קול</label><select id="sVoice"><option>Kore</option><option>Aoede</option><option>Leda</option><option>Zephyr</option><option>Callirrhoe</option><option>Autonoe</option></select></div></div>
-      <button class="btn2" type="button" data-act="testvoice">השמעת דוגמה</button>
+      <label class="row" style="gap:8px"><input type="checkbox" id="sNiq" style="width:22px;height:22px"> ניקוד אוטומטי לפני הקראה (עברית מדויקת יותר, מוסיף כשנייה)</label>
+      <div class="row"><button class="btn2" type="button" data-act="testvoice">השמעת דוגמה</button><button class="btn" type="button" data-act="hetest">בדיקת עברית</button></div>
+      <div id="heRes"></div>
     </div>
     <p class="note" style="margin:0" id="setNote"></p>
     <div class="row"><button class="btn" type="submit">שמירה</button><button class="btn2" type="button" data-act="settest">בדיקת חיבור</button><button class="btn2" type="button" data-act="back">חזרה</button></div>
@@ -516,7 +518,7 @@ const CFG=window.LENI_CONFIG||{};
 const ADMINS=(CFG.admins||[]).map(x=>x.toLowerCase());
 let profiles=[],cur=null,db=null,uid=null,store='local',smp=null,dict=null,listening=false;
 let authMode='local',fb=null,fbUser=null,isAdmin=false,TEACH={notes:[],tasks:[]},AVATAR='';
-let aiCfg={key:'',model:'gemini-3.5-flash-lite',img:'gemini-3.1-flash-image',tts:'gemini-3.8-flash-tts',voice:'Kore',voiceOn:true};
+let aiCfg={key:'',model:'gemini-3.5-flash-lite',img:'gemini-3.1-flash-image',tts:'gemini-3.8-flash-tts',voice:'Kore',voiceOn:true,niqqud:true};
 const TEXT_FALLBACK=['gemini-3.5-flash-lite','gemini-flash-lite-latest','gemini-2.5-flash-lite','gemini-flash-latest'];
 const LSK='leni.v1';
 function okTag(p,t){if(t==='w')return p.age!=='kid'&&(p.goals.includes('work')||p.age==='adult');return true}
@@ -576,20 +578,60 @@ function enVoice(){try{const vs=speechSynthesis.getVoices();if(!vs.length)return
 try{speechSynthesis.onvoiceschanged=()=>{voiceCache=null}}catch(e){}
 function stopSpeak(){speakId++;try{speechSynthesis.cancel()}catch(e){}try{curSrc&&curSrc.stop()}catch(e){}curSrc=null;setSpeaking(false)}
 function setSpeaking(on){const c=$('#callPic');if(c)c.classList.toggle('speaking',on)}
-function browserSpeak(text,rate){return new Promise(res=>{try{const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=rate;const v=enVoice();if(v)u.voice=v;
-  const t=setTimeout(res,Math.max(2500,text.length*110)+3000);u.onend=u.onerror=()=>{clearTimeout(t);res()};speechSynthesis.speak(u)}catch(e){toast('הקראה לא זמינה במכשיר הזה');res()}})}
-async function geminiSpeak(text,rate){unlockAudio();if(!audioCtx)throw new Error('no audio');const key=rate+'|'+text;let buf=ttsCache.get(key);
-  if(!buf){const style=rate<0.8?'Say slowly and very clearly, like a patient English teacher: ':'Say warmly and naturally, like a friendly English teacher talking to a student: ';
-    const j=await gPost(aiCfg.tts,{contents:[{parts:[{text:style+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:aiCfg.voice||'Kore'}}}}});
-    const p=parts(j).find(x=>x.inlineData);if(!p)throw new Error('no audio');
-    const bin=atob(p.inlineData.data),n=bin.length>>1,f=new Float32Array(n);
-    for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}
-    const m=/rate=(\d+)/.exec(p.inlineData.mimeType||'');buf=audioCtx.createBuffer(1,n,m?+m[1]:24000);buf.copyToChannel(f,0);
-    if(ttsCache.size>60)ttsCache.clear();ttsCache.set(key,buf)}
-  await new Promise(res=>{const s=audioCtx.createBufferSource();s.buffer=buf;s.connect(audioCtx.destination);s.onended=res;curSrc=s;s.start()})}
+let heVoiceCache=null;
+function heVoice(){try{const vs=speechSynthesis.getVoices();if(heVoiceCache&&vs.includes(heVoiceCache))return heVoiceCache;
+  const he=vs.filter(v=>/^(he|iw)([-_]|$)/i.test(v.lang));heVoiceCache=he.find(v=>/natural|online|google/i.test(v.name))||he[0]||null;return heVoiceCache}catch(e){return null}}
+const hasHe=t=>/[֐-׿]/.test(t);
+function segments(text){const out=[];for(const w of String(text).split(/\s+/).filter(Boolean)){const he=/[֐-׿]/.test(w),en=/[A-Za-z]/.test(w);
+  const lang=he?'he':en?'en':(out.length?out[out.length-1].lang:'he');if(out.length&&out[out.length-1].lang===lang)out[out.length-1].text+=' '+w;else out.push({lang,text:w})}return out}
+function sayOne(text,lang,rate,my){return new Promise(res=>{if(my!==speakId)return res();try{const u=new SpeechSynthesisUtterance(text);u.lang=lang==='he'?'he-IL':'en-US';u.rate=rate;const v=lang==='he'?heVoice():enVoice();if(v)u.voice=v;
+  const t=setTimeout(res,Math.max(2500,text.length*120)+3000);u.onend=u.onerror=()=>{clearTimeout(t);res()};speechSynthesis.speak(u)}catch(e){res()}})}
+async function browserSpeak(text,rate,my){if(!('speechSynthesis' in window)){toast('הקראה לא זמינה במכשיר הזה');return}
+  for(const sg of segments(text)){if(my!==speakId)return;await sayOne(sg.text,sg.lang,sg.lang==='he'?Math.min(1,rate+0.05):rate,my)}}
+const niqCache=new Map();
+async function withNiqqud(text){if(!aiCfg.niqqud||!hasHe(text)||!smp)return text;if(niqCache.has(text))return niqCache.get(text);
+  try{const r=await smp.json(`Add full, correct Hebrew niqqud (vowel points) to every Hebrew word in the text below, so a text-to-speech engine pronounces it exactly as a native Israeli speaker would in this context. Do not change, add or remove any words or punctuation. Leave English words exactly as they are.
+Text: ${text}
+Return JSON only: {"text":"..."}`);const t=r&&typeof r.text==='string'&&r.text.replace(/[֑-ׇ]/g,'').replace(/\s+/g,' ').trim()===text.replace(/\s+/g,' ').trim()?r.text:text;
+    if(niqCache.size>200)niqCache.clear();niqCache.set(text,t);return t}catch(e){return text}}
+function ttsStyle(text,rate){const slow=rate<0.8?' Speak slowly and very clearly.':'';
+  return hasHe(text)?'You are Leni, a warm, friendly English teacher from Israel. Read the following aloud. Hebrew parts: natural native Israeli Hebrew, exact and correct pronunciation, natural stress. English parts: clear, natural American English.'+slow+' Text: '
+    :'Say warmly and naturally, like a friendly English teacher talking to a student.'+slow+' Text: '}
+let ttsCoolUntil=0;
+async function geminiAudio(text,rate,voice){const spoken=await withNiqqud(text);
+  const j=await gPost(aiCfg.tts,{contents:[{parts:[{text:ttsStyle(text,rate)+spoken}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice||aiCfg.voice||'Kore'}}}}},30000);
+  const p=parts(j).find(x=>x.inlineData);if(!p)throw new Error('no audio');const m=/rate=(\d+)/.exec(p.inlineData.mimeType||'');return{b64:p.inlineData.data,rate:m?+m[1]:24000}}
+function pcmToBuffer(a){const bin=atob(a.b64),n=bin.length>>1,f=new Float32Array(n);
+  for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}
+  const buf=audioCtx.createBuffer(1,n,a.rate);buf.copyToChannel(f,0);return buf}
+function playBuf(buf){return new Promise(res=>{const s=audioCtx.createBufferSource();s.buffer=buf;s.connect(audioCtx.destination);s.onended=res;curSrc=s;s.start()})}
+async function geminiSpeak(text,rate){unlockAudio();if(!audioCtx)throw new Error('no audio');const key=aiCfg.voice+'|'+rate+'|'+text;let buf=ttsCache.get(key);
+  if(!buf){buf=pcmToBuffer(await geminiAudio(text,rate));if(ttsCache.size>80)ttsCache.clear();ttsCache.set(key,buf)}
+  await playBuf(buf)}
 async function speak(text,rate=0.92){stopSpeak();const my=speakId;if(!text)return;setSpeaking(true);
-  try{if(aiCfg.key&&aiCfg.voiceOn&&!ttsBroken){try{await geminiSpeak(text,rate);return}catch(e){if(my!==speakId)return;ttsBroken=true;toast('הקול הריאליסטי לא זמין כרגע. עוברת לקול של הדפדפן.')}}
-    if(my===speakId)await browserSpeak(text,rate)}finally{if(my===speakId)setSpeaking(false)}}
+  try{if(aiCfg.key&&aiCfg.voiceOn&&!ttsBroken&&Date.now()>ttsCoolUntil){try{await geminiSpeak(text,rate);return}catch(e){if(my!==speakId)return;
+      if(e&&e.code==='rate_limited'){ttsCoolUntil=Date.now()+60000;toast('הגענו למכסת הקול הריאליסטי לדקה הזו. לני ממשיכה בקול של הדפדפן.')}else if(e&&(e.code==='busy'||e.code==='timeout')){ttsCoolUntil=Date.now()+20000}else{ttsBroken=true;toast('הקול הריאליסטי לא זמין כרגע. עוברת לקול של הדפדפן.')}}}
+    if(my===speakId)await browserSpeak(text,rate,my)}finally{if(my===speakId)setSpeaking(false)}}
+
+/* ---------- Hebrew voice test ---------- */
+const HE_TESTS=['כל הכבוד! עכשיו נלמד מילה חדשה: breakfast, שפירושה ארוחת בוקר.','שימו לב: אומרים I went ולא I goed, כי went הוא זמן עבר של go.','ספרי לי מה עשית אתמול בערב, ואני אעזור לך לנסח את זה באנגלית.'];
+function wavB64(a){const pcm=Uint8Array.from(atob(a.b64),c=>c.charCodeAt(0));const h=new DataView(new ArrayBuffer(44));const w=(o,t)=>{for(let i=0;i<t.length;i++)h.setUint8(o+i,t.charCodeAt(i))};
+  w(0,'RIFF');h.setUint32(4,36+pcm.length,true);w(8,'WAVE');w(12,'fmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,a.rate,true);h.setUint32(28,a.rate*2,true);h.setUint16(32,2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,pcm.length,true);
+  const all=new Uint8Array(44+pcm.length);all.set(new Uint8Array(h.buffer),0);all.set(pcm,44);let s='';for(let i=0;i<all.length;i+=32768)s+=String.fromCharCode.apply(null,all.subarray(i,i+32768));return btoa(s)}
+const heNorm=t=>String(t).replace(/[֑-ׇ]/g,'').replace(/[^א-תa-zA-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+let HT=null;
+async function heTest(){if(HT&&HT.running)return;const old={...aiCfg};setAI(formCfg());if(!aiCfg.key){toast('צריך קודם מפתח Gemini');setAI(old);return}
+  HT={running:true,rows:[]};unlockAudio();const box=$('#heRes');
+  const draw=()=>{const done=HT.rows.filter(r=>r.score!=null);const avg=done.length?Math.round(done.reduce((s,r)=>s+r.score,0)/done.length):null;
+    box.innerHTML=`<div class="card" style="display:grid;gap:10px"><b>בדיקת עברית · קול ${esc(aiCfg.voice)}${aiCfg.niqqud?' · עם ניקוד אוטומטי':''}${avg!=null?` · ממוצע <span class="grade">${avg}%</span>`:''}</b>${HT.rows.map((r,i)=>`<div class="note2"><span class="grade" style="${r.score!=null&&r.score<90?'background:var(--nobg);color:var(--coral)':''}">${r.score==null?'…':r.score+'%'}</span><div style="flex:1"><div>${esc(r.text)}</div>${r.heard?`<div class="lab">נשמע: ${esc(r.heard)}</div>`:''}${r.err?`<div class="lab">${esc(r.err)}</div>`:''}</div>${r.buf?`<button class="say" data-act="heplay" data-i="${i}" aria-label="השמעה">${SPK}</button>`:''}</div>`).join('')}
+    <p class="note" style="margin:0">איך זה עובד: Gemini מקריא כל משפט, מודל אחר מתמלל את ההקלטה בלי לראות את הטקסט, ומשווים מילה במילה. 95% ומעלה = כמעט מושלם.</p></div>`};
+  for(const t of HE_TESTS){const row={text:t,score:null};HT.rows.push(row);draw();
+    try{const a=await geminiAudio(t,0.92);row.buf=audioCtx?pcmToBuffer(a):null;
+      const j=await gPost(aiCfg.model,{contents:[{role:'user',parts:[{inlineData:{mimeType:'audio/wav',data:wavB64(a)}},{text:'Transcribe this audio exactly, word for word, in the original languages (Hebrew in Hebrew letters without niqqud, English in English letters). Output only the transcript.'}]}]},40000);
+      row.heard=parts(j).map(x=>x.text||'').join('').trim();const x=heNorm(t),y=heNorm(row.heard);row.score=Math.round((1-lev(x,y)/Math.max(x.length,y.length,1))*100)}
+    catch(e){row.err=e&&e.code==='rate_limited'?'מכסת הקול לדקה נגמרה. מחכים דקה ומנסים שוב.':'שגיאה: '+((e&&e.message)||'');row.score=0;draw();if(e&&e.code==='rate_limited')break}
+    draw()}
+  HT.running=false;setAI(old)}
 
 /* ---------- speech in ---------- */
 function makeDict(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
@@ -630,7 +672,7 @@ function adapt(ok){const p=cur;p.stats=p.stats||{ans:0,ok:0};p.stats.ans++;if(ok
 function addWord(en,he,ex){const p=cur;if(!en||p.words[en])return false;p.words[en]={he:he||'',ex:ex||'',b:1,d:today(),x:0};save(p);return true}
 function markWord(en,ok){const w=cur.words[en];if(!w)return;if(ok){w.b=Math.min(5,w.b+1);w.d=addDays(today(),INT[w.b])}else{w.b=1;w.d=today();w.x=(w.x||0)+1}save(cur)}
 function due(p){const t=today();return Object.entries(p.words).filter(([,w])=>w.d<=t)}
-function hebMix(l){return l<=1?'Explanations in simple Hebrew.':l===2?'Explanations half Hebrew, half simple English.':'Explanations mostly in English; Hebrew only for hard points.'}
+function hebMix(l){return l<=0?'Language mix: the student is a beginner. Speak MOSTLY HEBREW: explain, encourage and give instructions in natural Hebrew, and give only short English words or phrases to learn and repeat, each followed by its Hebrew meaning.':l===1?'Language mix: about half Hebrew, half simple English. Instructions and explanations in Hebrew, practice sentences in English with Hebrew meaning when new.':l===2?'Language mix: mostly simple English, with short Hebrew help for new words, corrections and anything the student may not understand.':'Language mix: English, with Hebrew only if the student is stuck or asks.'}
 function ageTxt(a){return a==='kid'?'child (use playful, simple, kid-friendly topics: animals, school, games)':a==='teen'?'teenager (topics: school, shows, travel, social life)':'adult (topics: daily life, travel, work)'}
 function goalTxt(g){return g.map(x=>({talk:'everyday conversation',work:'English for work (emails, meetings, customers, technical support, databases)',write:'reading, writing and grammar'})[x]).join(', ')}
 
@@ -704,7 +746,9 @@ Use the two new words again in later items. Return JSON only: {"items":[...]}`;
     (x.type==='intro'&&x.en&&x.he)||((x.type==='mcq'||x.type==='fill')&&Array.isArray(x.options)&&x.options.length>=2&&x.options.includes(x.answer)&&(x.q||x.sentence))||(x.type==='tr'&&x.he&&x.en)));
   if(its.length<4)throw new Error('bad');
   return its.map(x=>x.type==='mcq'||x.type==='fill'?{...x,options:shuffle(x.options.map(String)),answer:String(x.answer)}:x)}
-async function startLesson(task){const p=cur;show('lesson');$('#lsDots').innerHTML='';$('#lsSrc').textContent='';
+let lessonBusy=false;
+async function startLesson(task){if(lessonBusy)return;lessonBusy=true;try{await startLesson2(task)}finally{lessonBusy=false}}
+async function startLesson2(task){const p=cur;show('lesson');$('#lsDots').innerHTML='';$('#lsSrc').textContent='';
   $('#lsBody').innerHTML=leniSays(task?'מכינה שיעור לפי המשימה מהמורה...':'רגע, מכינה לך שיעור...');
   let items=null,src='bank';
   if(smp&&(p.lessons>=2||task)){try{items=await aiLesson(p,task&&task.text);src='ai'}catch(e){}}
@@ -716,7 +760,7 @@ function sayBtn(t,slow){return `<button class="say${slow?' slow':''}" data-say="
 function renderItem(){const it=L.items[L.i];L.answered=false;
   $('#lsDots').innerHTML=L.items.map((_,i)=>`<i class="${i<L.i?'on':i===L.i?'cur':''}"></i>`).join('');
   const b=$('#lsBody');
-  if(it.type==='intro'){b.innerHTML=`<span class="lab">מילה חדשה</span><div class="row" style="margin:8px 0"><span class="big en">${esc(it.en)}</span>${sayBtn(it.en)}${sayBtn(it.en,1)}</div><div class="q" style="font-size:24px">${esc(it.he)}</div>${it.ex?`<div class="row" style="margin-top:10px"><span class="en" style="font-size:18px">${esc(it.ex)}</span>${sayBtn(it.ex)}</div>`:''}<button class="btn next" data-act="intro-ok">הבנתי, הלאה</button>`;speak(it.en)}
+  if(it.type==='intro'){b.innerHTML=`<span class="lab">מילה חדשה</span><div class="row" style="margin:8px 0"><span class="big en">${esc(it.en)}</span>${sayBtn(it.en)}${sayBtn(it.en,1)}</div><div class="q" style="font-size:24px">${esc(it.he)}</div>${it.ex?`<div class="row" style="margin-top:10px"><span class="en" style="font-size:18px">${esc(it.ex)}</span>${sayBtn(it.ex)}</div>`:''}<button class="btn next" data-act="intro-ok">הבנתי, הלאה</button>`;speak(it.en+'. '+it.he)}
   else if(it.type==='mcq'){b.innerHTML=`<span class="lab">${esc(it.ask||'בחר/י את התשובה הנכונה')}</span><div class="row"><div class="q" dir="auto">${esc(it.q)}</div>${!isHe(it.q)?sayBtn(it.q):''}</div><div class="choices">${it.options.map(o=>`<button class="choice" dir="auto" data-ch="${esc(o)}">${esc(o)}</button>`).join('')}</div><div id="fb"></div>`}
   else if(it.type==='fill'){b.innerHTML=`<span class="lab">השלימו את המשפט</span><div class="q en">${esc(it.sentence).replace('____','<span class="blank">&nbsp;</span>')}</div>${it.he?`<div class="lab" style="font-size:16px">${esc(it.he)}</div>`:''}<div class="choices">${it.options.map(o=>`<button class="choice en" data-ch="${esc(o)}">${esc(o)}</button>`).join('')}</div><div id="fb"></div>`}
   else if(it.type==='tr'){b.innerHTML=`<span class="lab">תרגמו לאנגלית (אפשר להקליד או להגיד בקול)</span><div class="q">${esc(it.he)}</div><form class="tin" id="trForm"><button type="button" class="mic needmic" data-act="trmic" aria-label="דיבור">${MIC}</button><input id="trIn" placeholder="Type in English…" autocomplete="off" autocapitalize="off"><button class="btn" type="submit">בדיקה</button></form><div id="fb"></div>`;setTimeout(()=>$('#trIn')&&$('#trIn').focus(),50)}}
@@ -799,7 +843,7 @@ function setStatus(t){$('#callStatus').textContent=t}
 function startChat(){show('chat');paintAvatars();const tops=TOPICS.filter(([k])=>cur.age==='kid'?k!=='work':k!=='kids');
   $('#topics').innerHTML=tops.map(([k,t])=>`<button class="opt" data-topic="${k}" aria-pressed="${k===CH.topic}">${t}</button>`).join('');
   if(!CH.msgs.length||CH.pid!==cur.id){CH={topic:CH.topic,msgs:[],busy:false,pid:cur.id};const tk=openTasks(cur)[0];
-    const open=cur.lvl<=1?`Hi ${cur.name}! I'm Leni. How are you today?`:`Hi ${cur.name}! I'm Leni. How's your day going?`;CH.msgs.push({r:'le',t:open+(cur.lvl<=1?' (אפשר לענות במילים פשוטות)':''),say:open});if(tk)CH.msgs.push({r:'le',t:'המורה ביקש שנתרגל היום: '+tk.text+'. Let\'s go!',say:"Your teacher asked us to practice something special today. Let's go!"})}
+    const g=cur.age==='kid'||cur.age==='teen'?'':'';const open=cur.lvl===0?`היי ${cur.name}, אני לני! בואו נתחיל בקטנה. באנגלית שואלים מה שלומך כך: How are you? נסו לענות לי: I am good.`:cur.lvl===1?`היי ${cur.name}! Nice to see you. How are you today? אפשר לענות במשפט קצר.`:`Hi ${cur.name}! I'm Leni. How's your day going?`;CH.msgs.push({r:'le',t:open,say:open});if(tk)CH.msgs.push({r:'le',t:'המורה ביקש שנתרגל היום: '+tk.text+'. בואו נתחיל!',say:'המורה ביקש שנתרגל היום משהו מיוחד. בואו נתחיל!'})}
   $('#capLeni').textContent='';$('#capMe').textContent='';renderMsgs();renderCallUI()}
 function renderCallUI(){const b=$('#callBtn');b.textContent=CALL.on?'סיום שיחה':'שיחה קולית';b.className='cbtn '+(CALL.on?'end':'go');
   $('#callSub').textContent=CALL.on?'בשיחה':'מורה לאנגלית · מחוברת';
@@ -807,7 +851,7 @@ function renderCallUI(){const b=$('#callBtn');b.textContent=CALL.on?'סיום ש
 function renderMsgs(){$('#msgs').innerHTML=CH.msgs.map((m,i)=>m.r==='me'?`<div class="m me">${esc(m.t)}</div>`:`<div class="m le"><span class="reply" dir="auto">${esc(m.t)}</span>${m.fix?`<span class="fix">${esc(m.fix)}</span>`:''}${m.w?`<span class="fix">מילה חדשה: <b class="en">${esc(m.w.en)}</b> = ${esc(m.w.he)} <button class="btn2" style="min-height:34px;padding:4px 10px;font-size:14px" data-act="addw" data-i="${i}">${cur.words[m.w.en]?'נוספה לכרטיסיות':'+ לכרטיסיות'}</button></span>`:''}<div style="margin-top:6px">${sayBtn(m.say||m.t)}</div></div>`).join('')+(CH.busy?'<div class="m le">...</div>':'');
   const el=$('#msgs');el.scrollTop=el.scrollHeight}
 async function leniTalk(text){$('#capLeni').textContent=text;setStatus('לני מדברת…');await speak(text,0.95)}
-async function startCall(){unlockAudio();CALL.on=true;CALL.tries=0;renderCallUI();const last=CH.msgs[CH.msgs.length-1];
+async function startCall(){if(CALL.on)return;unlockAudio();CALL.on=true;CALL.tries=0;renderCallUI();const last=CH.msgs[CH.msgs.length-1];
   if(last&&last.r==='le')await leniTalk(last.say||last.t);if(CALL.on)listenTurn()}
 function endCall(){CALL.on=false;stopSpeak();if(listening&&dict){dTarget=null;dict.stop()}$('#capMe').textContent='';renderCallUI()}
 function listenTurn(){if(!CALL.on)return;if(!dict){setStatus('אין זיהוי דיבור בדפדפן הזה. אפשר להקליד למטה.');return}
@@ -822,8 +866,8 @@ Student: ${cur.name}, ${ageTxt(cur.age)}, CEFR level ${LV[cur.lvl]}, goals: ${go
 ${teacherTxt(cur)}
 Conversation topic (Hebrew label): ${topic}. If it is a role-play topic, play the other side (customer, waiter, airport clerk) while still teaching.
 ${hebMix(cur.lvl)}
-Rules: "reply" is what you SAY out loud: 1-3 short, natural spoken sentences of English at the student's level, no emojis or lists, always ending with a question or a small task. Age-appropriate content only.
-If the student's last message has an English mistake, put the single most important correction in "correction": a short Hebrew explanation plus the corrected sentence. If there is no mistake, "correction" is "". When there is a mistake, you may also gently model the correct form inside your reply, like a real teacher.
+Rules: "reply" is exactly what you SAY out loud: 1-3 short, natural spoken sentences, following the language mix above (Hebrew must be natural, correct, native-sounding Israeli Hebrew), no emojis, lists or brackets, always ending with a question or a small task. English at the student's level. Age-appropriate content only. If the student answered in Hebrew, that is fine: help them say it in English.
+If the student's last message has an English mistake, put the single most important correction in "correction": a short Hebrew explanation plus the corrected sentence. If there is no mistake, "correction" is "". When there is a mistake, also correct it gently out loud inside your reply, like a real teacher (in Hebrew for A1-A2).
 "word": one useful new word or phrase from your reply that is at or slightly above the level, with its Hebrew meaning, or null.
 Conversation so far:
 ${hist}
@@ -871,9 +915,9 @@ function renderStudent(){const x=ADM.sel,p=x.p,t=ADM.t,done=p.taskDone||{};
 async function saveTeacher(){try{await fb.setTeacher(ADM.sel.uid,ADM.sel.p.id,ADM.t);toast('נשמר');renderStudent()}catch(e){toast('השמירה נכשלה: '+((e&&e.code)||''))}}
 
 /* ---------- settings ---------- */
-function openSettings(){$('#sKey').value=aiCfg.key;$('#sModel').value=aiCfg.model;$('#sImg').value=aiCfg.img;$('#sTts').value=aiCfg.tts;$('#sVoice').value=aiCfg.voice;$('#sVoiceOn').checked=!!aiCfg.voiceOn;$('#setRes').innerHTML='';$('#picRes').innerHTML='';
+function openSettings(){$('#sKey').value=aiCfg.key;$('#sModel').value=aiCfg.model;$('#sImg').value=aiCfg.img;$('#sTts').value=aiCfg.tts;$('#sVoice').value=aiCfg.voice;$('#sVoiceOn').checked=!!aiCfg.voiceOn;$('#sNiq').checked=aiCfg.niqqud!==false;$('#heRes').innerHTML='';$('#setRes').innerHTML='';$('#picRes').innerHTML='';
   $('#setNote').textContent=fb?'ההגדרות והתמונה נשמרות במסד הנתונים ומשמשות את כל המשתמשים. רק המנהל יכול לשנות אותן.':'ההגדרות נשמרות בדפדפן הזה בלבד.';paintAvatars();show('set')}
-function formCfg(){return{key:$('#sKey').value.trim(),model:$('#sModel').value.trim()||'gemini-3.5-flash-lite',img:$('#sImg').value.trim()||'gemini-3.1-flash-image',tts:$('#sTts').value.trim()||'gemini-3.8-flash-tts',voice:$('#sVoice').value,voiceOn:$('#sVoiceOn').checked}}
+function formCfg(){return{key:$('#sKey').value.trim(),model:$('#sModel').value.trim()||'gemini-3.5-flash-lite',img:$('#sImg').value.trim()||'gemini-3.1-flash-image',tts:$('#sTts').value.trim()||'gemini-3.8-flash-tts',voice:$('#sVoice').value,voiceOn:$('#sVoiceOn').checked,niqqud:$('#sNiq').checked}}
 async function saveSettings(){const c=formCfg();
   try{if(fb)await fb.writeCfg(c);else localStorage.setItem('leni.ai',JSON.stringify(c))}catch(e){toast(fb?'אין הרשאה לשמור. רק המנהל יכול לשנות הגדרות.':'השמירה נכשלה');return}
   ttsBroken=false;ttsCache.clear();setAI(c);toast('נשמר')}
@@ -881,11 +925,13 @@ async function testAI(){const old={...aiCfg};setAI(formCfg());$('#setRes').inner
   try{const r=await geminiJson('Return JSON only: {"hello":"a short warm greeting in Hebrew from Leni the English teacher"}');$('#setRes').innerHTML=leniSays('עובד! '+String(r.hello||''))}
   catch(e){$('#setRes').innerHTML=leniSays('לא עבד: '+String((e&&e.message)||(e&&e.code)||'שגיאה'));setAI(old)}}
 async function testVoice(){const old={...aiCfg};setAI(formCfg());ttsBroken=false;ttsCache.clear();
-  try{await geminiSpeak("Hi! I'm Leni, your English teacher. Ready to practice together?",0.95);$('#setRes').innerHTML=leniSays('ככה אני נשמעת עם הקול הריאליסטי.')}
+  try{await geminiSpeak('היי! אני לני, המורה שלך לאנגלית. Ready to practice together? בואו נתחיל!',0.95);$('#setRes').innerHTML=leniSays('ככה אני נשמעת עם הקול הריאליסטי.')}
   catch(e){$('#setRes').innerHTML=leniSays('הקול הריאליסטי לא עבד: '+String((e&&e.message)||e||'')+'. אפשר לבדוק את שם המודל, או להשאיר את קול הדפדפן.')}finally{setAI(old)}}
 async function setAvatar(dataUrl){const img=await toJpeg(dataUrl);if(!okImg(img))throw new Error('img');
   if(fb)await fb.writeAvatar(img);else{try{localStorage.setItem('leni.avatar',img)}catch(e){}}AVATAR=img;paintAvatars()}
-async function genPic(){const old={...aiCfg};setAI(formCfg());if(!aiCfg.key){toast('צריך קודם מפתח Gemini');setAI(old);return}
+let picBusy=false;
+async function genPic(){if(picBusy)return;picBusy=true;try{await genPic2()}finally{picBusy=false}}
+async function genPic2(){const old={...aiCfg};setAI(formCfg());if(!aiCfg.key){toast('צריך קודם מפתח Gemini');setAI(old);return}
   $('#picRes').innerHTML='<span class="lab">מייצרת תמונה... זה לוקח כחצי דקה</span>';
   const prompt='Photorealistic portrait photograph, head and shoulders, vertical 4:5 framing. A friendly fictional female English teacher in her early thirties, warm genuine smile, looking straight at the camera as if on a video call, wearing a small discreet wireless earpiece, simple casual-smart top. Soft natural window light, softly blurred bright home office background with a bookshelf. Shot on a 50mm lens, shallow depth of field, natural skin texture, realistic, high detail. Not a real or famous person. No text, no logos, no watermark.';
   try{const d=await geminiImage(prompt);await setAvatar(d);$('#picRes').innerHTML='<span class="lab">מוכן. זו לני.</span>'}
@@ -902,7 +948,8 @@ window.addEventListener('appinstalled',()=>{deferredPrompt=null;showInstall();to
 async function doInstall(){if(deferredPrompt){deferredPrompt.prompt();try{await deferredPrompt.userChoice}catch(e){}deferredPrompt=null;showInstall()}else if(isIOS)$('#iosSheet').hidden=false}
 
 /* ---------- events ---------- */
-document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click');if(!t)return;
+let lastKey='',lastAt=0;
+document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click');if(!t)return;if(!t.closest('#nAge,#nGoals')){const key=t.dataset.ch!==undefined?'ch':(t.dataset.act||t.dataset.say||t.dataset.topic||t.id||t.textContent.trim());const now=Date.now();if(key===lastKey&&now-lastAt<700){e.preventDefault();return}lastKey=key;lastAt=now}
   if(t.dataset.say!==undefined){speak(t.dataset.say,+(t.dataset.rate||0.92));return}
   if(t.dataset.ch!==undefined&&L&&!L.answered){const it=L.items[L.i];const ok=t.dataset.ch===it.answer;
     document.querySelectorAll('.choice').forEach(c=>{c.disabled=true;if(c.dataset.ch===it.answer)c.classList.add('right')});if(!ok)t.classList.add('wrong');
@@ -926,8 +973,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   else if(a==='chat')startChat();
   else if(a==='call'){CALL.on?endCall():startCall()}
   else if(a==='prog')renderProg();
-  else if(a==='intro-ok'){const it=L.items[L.i];addWord(it.en,it.he,it.ex);L.xp+=2;addXP(2);nextItem()}
-  else if(a==='next')nextItem();
+  else if(a==='intro-ok'){const it=L.items[L.i];if(!it||it.type!=='intro')return;addWord(it.en,it.he,it.ex);L.xp+=2;addXP(2);nextItem()}
+  else if(a==='next'){if(L&&L.answered)nextItem()}
   else if(a==='trmic')listen({partial:x=>$('#trIn').value=x,done:x=>{if(x){$('#trIn').value=x;checkTr(x)}}},true);
   else if(a==='flip'){qFlip=true;renderCard()}
   else if(a==='known'||a==='unknown'){const en=Q.shift();const ok=a==='known';markWord(en,ok);addXP(ok?5:2);if(!ok)Q.push(en);qFlip=false;renderCard()}
@@ -942,6 +989,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   else if(a==='settings'){if(authMode==='out'){toast('קודם נכנסים עם Google (עם חשבון המנהל), ואז ההגדרות נפתחות.');if(fb)fb.login()}else openSettings()}
   else if(a==='settest')testAI();
   else if(a==='testvoice')testVoice();
+  else if(a==='hetest')heTest();
+  else if(a==='heplay'){const r=HT&&HT.rows[+t.dataset.i];if(r&&r.buf){stopSpeak();unlockAudio();setSpeaking(true);playBuf(r.buf).finally(()=>setSpeaking(false))}}
   else if(a==='genpic')genPic();
   else if(a==='back'){cur?renderHome():renderPick()}
   else if(a==='admin')openAdmin();
@@ -975,7 +1024,7 @@ async function initFirebase(){
   fb={
     login:async()=>{const pr=new Au.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});try{await Au.signInWithPopup(auth,pr)}catch(e){if(e&&/popup-blocked|operation-not-supported/.test(e.code||''))await Au.signInWithRedirect(auth,pr);else if(!/popup-closed|cancelled-popup/.test(e.code||''))toast('הכניסה נכשלה: '+(e.code||''))}},
     logout:()=>Au.signOut(auth),
-    readCfg:async()=>{try{const d=await F.getDoc(F.doc(fs,'config','leni'));if(d.exists()){const c=d.data();setAI({key:c.key||c.geminiKey||'',model:c.model||c.geminiModel||aiCfg.model,img:c.img||aiCfg.img,tts:c.tts||aiCfg.tts,voice:c.voice||aiCfg.voice,voiceOn:c.voiceOn!==false})}}catch(e){}
+    readCfg:async()=>{try{const d=await F.getDoc(F.doc(fs,'config','leni'));if(d.exists()){const c=d.data();setAI({key:c.key||c.geminiKey||'',model:c.model||c.geminiModel||aiCfg.model,img:c.img||aiCfg.img,tts:c.tts||aiCfg.tts,voice:c.voice||aiCfg.voice,voiceOn:c.voiceOn!==false,niqqud:c.niqqud!==false})}}catch(e){}
       try{const d=await F.getDoc(F.doc(fs,'config','leni_avatar'));if(d.exists()&&okImg(d.data().img)){AVATAR=d.data().img;paintAvatars()}}catch(e){}},
     writeCfg:c=>F.setDoc(F.doc(fs,'config','leni'),c,{merge:true}),
     writeAvatar:img=>F.setDoc(F.doc(fs,'config','leni_avatar'),{img}),
