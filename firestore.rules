@@ -18,6 +18,11 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // אנשי קשר אישיים: כל סוכן קורא וכותב רק את שלו
+    match /userContacts/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
     // אפיונים: כל סוכן יוצר ומעדכן רק את שלו וקורא רק את שלו. המנהל קורא הכול. אין מחיקה.
     match /specs/{specId} {
       allow create: if request.auth != null

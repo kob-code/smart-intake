@@ -51,13 +51,26 @@ export const fillTpl = (str, v) => String(str ?? "").replace(/\{(\w+)\}/g, (m, k
 export const CONTACT_ROLES = { all: "מקבל הכל", api: "מנהל ה-API", impl: "מנהל המיישמים", none: "לבחירה ידנית" };
 const CKEY = "si_contacts";
 let contacts = (() => { try { return JSON.parse(localStorage.getItem(CKEY) || "[]"); } catch { return []; } })();
+let myContacts = [];
 const cListeners = new Set();
-export const getContacts = () => contacts;
+// which: "shared" | "mine" | ללא = שניהם יחד (אישי גובר)
+export const getContacts = (which) => which === "shared" ? contacts : which === "mine" ? myContacts
+  : [...new Map([...contacts, ...myContacts].map((c) => [c.email.toLowerCase(), c])).values()];
+const myKey = () => `si_my_contacts_${user?.uid || "anon"}`;
+function setMyContacts(list) {
+  myContacts = Array.isArray(list) ? list : [];
+  try { localStorage.setItem(myKey(), JSON.stringify(myContacts)); } catch { /* ignore */ }
+  cListeners.forEach((f) => { try { f(getContacts()); } catch { /* ignore */ } });
+}
+export async function saveMyContacts(list) {
+  setMyContacts(list);
+  if (db && user) await setDoc(doc(db, "userContacts", user.uid), { list, uid: user.uid, updatedMs: Date.now() });
+}
 export const onContacts = (fn) => { cListeners.add(fn); return () => cListeners.delete(fn); };
 function setContacts(list) {
   contacts = Array.isArray(list) ? list : [];
   try { localStorage.setItem(CKEY, JSON.stringify(contacts)); } catch { /* ignore */ }
-  cListeners.forEach((f) => { try { f(contacts); } catch { /* ignore */ } });
+  cListeners.forEach((f) => { try { f(getContacts()); } catch { /* ignore */ } });
 }
 export async function saveContacts(list) {
   if (!db) throw new Error("no-db");
@@ -70,7 +83,7 @@ export const setExtraRecipients = (emails) => { extraTo = [...emails]; };
 export const getExtraRecipients = () => extraTo;
 const splitMails = (s) => String(s || "").split(/[,;\s]+/).map((x) => x.trim()).filter((x) => x.includes("@"));
 const uniq = (a) => [...new Map(a.map((x) => [x.toLowerCase(), x])).values()];
-function recipients(t, scope, list = contacts, extra = extraTo) {
+function recipients(t, scope, list = getContacts(), extra = extraTo) {
   const by = (...roles) => list.filter((c) => roles.includes(c.role)).map((c) => c.email);
   const general = [...splitMails(t.to), ...by("all")];
   let r;
@@ -80,7 +93,7 @@ function recipients(t, scope, list = contacts, extra = extraTo) {
   if (scope !== "all" && !r.length) r = general;
   return uniq([...r, ...extra]).join(",");
 }
-let db = null, user = null, stopMine = null, stopTpl = null, stopContacts = null;
+let db = null, user = null, stopMine = null, stopTpl = null, stopContacts = null, stopMy = null;
 let cloud = [];           // מה שחזר מהענן (של המשתמש)
 const listeners = new Set();
 
@@ -91,8 +104,10 @@ function writeLocal(list) { try { localStorage.setItem(lsKey(), JSON.stringify(l
 export function initSpecs(app, u) {
   user = u;
   try { db = getFirestore(app); } catch { db = null; }
-  stopMine?.(); stopTpl?.(); stopContacts?.();
+  stopMine?.(); stopTpl?.(); stopContacts?.(); stopMy?.();
+  try { myContacts = JSON.parse(localStorage.getItem(myKey()) || "[]"); } catch { myContacts = []; }
   if (db) {
+    try { stopMy = onSnapshot(doc(db, "userContacts", u.uid), (snap) => { if (typeof snap.exists === "function" && snap.exists()) setMyContacts(snap.data().list || []); }, () => {}); } catch { /* ignore */ }
     try { stopContacts = onSnapshot(doc(db, "config", "contacts"), (snap) => { if (typeof snap.exists === "function" && snap.exists()) setContacts(snap.data().list || []); }, () => {}); } catch { /* ignore */ }
     try { stopTpl = onSnapshot(doc(db, "config", "sendTemplate"), (snap) => { if (typeof snap.exists === "function" && snap.exists()) setTpl(snap.data()); }, () => {}); } catch { /* ignore */ }
     try {
@@ -103,7 +118,7 @@ export function initSpecs(app, u) {
   }
   emit();
 }
-export function endSpecs() { stopMine?.(); stopMine = null; stopTpl?.(); stopTpl = null; stopContacts?.(); stopContacts = null; cloud = []; user = null; db = null; emit(); }
+export function endSpecs() { stopMine?.(); stopMine = null; stopTpl?.(); stopTpl = null; stopContacts?.(); stopContacts = null; stopMy?.(); stopMy = null; myContacts = []; cloud = []; user = null; db = null; emit(); }
 
 export function listSpecs() {
   const map = new Map();
@@ -169,7 +184,7 @@ export function productLines(ctx, pid) {
 }
 
 export function buildSummary(spec, tOverride, cOverride) {
-  const cList = cOverride || contacts, ext = cOverride ? [] : extraTo;
+  const cList = cOverride || getContacts(), ext = cOverride ? [] : extraTo;
   const ctx = ctxOf(spec);
   const erp = erpById(ctx.erp);
   const ids = selectedIds(ctx);

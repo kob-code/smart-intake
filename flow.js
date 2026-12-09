@@ -4,7 +4,7 @@
 const $ = (id) => document.getElementById(id);
 import { log, setCustomerGetter } from "./events.js";
 import { PRODUCTS, ERPS, productById, erpById, erpBase, erpLabel, subList, makeBadge, makeProductMark, TYPE_LABEL, supports, subLabel } from "./catalog.js";
-import { selectedIds, screenFor, screenComplete, pruneAnswers, SH_QUESTION, needsSH, getAnswer, setAnswer } from "./questions.js";
+import { isComplete, selectedIds, screenFor, screenComplete, pruneAnswers, SH_QUESTION, needsSH, getAnswer, setAnswer } from "./questions.js";
 import { renderQuestions } from "./qui.js";
 import { getContacts, onContacts, getExtraRecipients, setExtraRecipients, CONTACT_ROLES, cancelSpecDoc, restoreSpecDoc, saveSpec, getSpec, newSpecId, buildSummary, productLines, mailtoFor, ctxOf, STATUS } from "./specs.js";
 
@@ -14,7 +14,7 @@ const TICK = '<span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-1
 
 const state = {
   type: null, name: "", code: "", erp: null, erpDb: null, erpName: "", step: 1, products: new Set(), subs: {},
-  answers: {}, qi: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0,
+  answers: {}, qi: 0, wq: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0,
 };
 let busy = false;
 let transitionTimer = null;
@@ -31,7 +31,7 @@ function save() {
     sessionStorage.setItem(STORE, JSON.stringify({
       type: state.type, name: state.name, code: state.code, erp: state.erp, erpDb: state.erpDb, erpName: state.erpName,
       step: state.step === 3 ? 4 : state.step, products: [...state.products], subs: state.subs,
-      answers: state.answers, qi: state.qi, specId: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs,
+      answers: state.answers, qi: state.qi, wq: state.wq, specId: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs,
     }));
   } catch { /* ignore */ }
   persistSpec();
@@ -59,6 +59,7 @@ function applySnapshot(s) {
   }
   state.answers = s.answers && typeof s.answers === "object" ? s.answers : {};
   state.qi = s.qi ?? 0;
+  state.wq = s.wq ?? 0;
   state.specId = s.specId ?? null;
   state.status = s.status ?? "draft";
   state.createdMs = s.createdMs ?? 0;
@@ -318,7 +319,10 @@ function validate() {
 const ids5 = () => selectedIds(ctx());
 // מוצרים שיש בהם מה לשאול או לרשום (כולם, כי לכל אחד יש לפחות שורה אוטומטית או שאלה)
 
-function renderQ() {
+// שאלה אחת בכל חלון: עונים, וממשיכים לחלון הבא. בסוף המוצר עוברים למוצר הבא
+let advT = 0;
+function renderQ(dir = 0) {
+  clearTimeout(advT);
   const ids = ids5();
   if (!ids.length) { go(4, "back"); return; }
   state.qi = Math.min(Math.max(0, state.qi), ids.length - 1);
@@ -331,15 +335,78 @@ function renderQ() {
   $("ptitle").style.textAlign = "right";
   const sub = state.subs[pid];
   $("psub").textContent = (sub ? `${subName(pid, sub)} · ` : "") + `${erpLabel(state)} · ${TYPE_LABEL[state.type] ?? ""}`;
-  const paint = () => {
-    $("q-next").disabled = !screenComplete(pid, ctx());
-    $("q-next").textContent = state.qi === ids.length - 1 ? "לסיכום" : "המוצר הבא";
-    save();
-  };
-  renderQuestions($("qbox"), pid, p.name, ctx(), { onChange: paint });
-  // השאלות עשויות להשתנות אחרי ברירות מחדל; מציירים סטטוס כפתור
-  $("q-next").disabled = !screenComplete(pid, ctx());
-  $("q-next").textContent = state.qi === ids.length - 1 ? "לסיכום" : "המוצר הבא";
+
+  const sc = screenFor(pid, ctx());
+  const qs = sc.questions;
+  if (state.wq === -1) state.wq = qs.length - 1;      // חזרה מהמוצר הבא: לשאלה האחרונה
+  state.wq = Math.min(Math.max(0, state.wq || 0), Math.max(0, qs.length - 1));
+  const qq = qs[state.wq];
+  const last = state.wq >= qs.length - 1;
+  const lastProduct = state.qi === ids.length - 1;
+
+  const win = $("qwin");
+  win.replaceChildren();
+  const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+  const top = mk("div", "qw-top");
+  top.append(mk("span", "qw-count", `שאלה ${state.wq + 1} מתוך ${qs.length}`));
+  const dots = mk("div", "qw-dots");
+  qs.forEach((x, i) => { const d = mk("i", i < state.wq ? "done" : i === state.wq ? "cur" : ""); d.dataset.q = x.id; d.title = x.label; dots.append(d); });
+  top.append(dots);
+  win.append(top);
+  const autos = [...sc.auto, ...(sc.connNote ? [sc.connNote] : [])];
+  if (autos.length && (state.wq === 0 || last)) {
+    const info = mk("div", "autos");
+    info.append(mk("div", "autos-t", "נרשם אוטומטית"));
+    for (const a of autos) info.append(mk("div", "auto", "✓ " + a));
+    win.append(info);
+  }
+  const box = mk("div", "qw-q");
+  win.append(box);
+  const foot = mk("div", "qw-foot");
+  const prev = mk("button", "btn2 qw-prev", "הקודם"); prev.type = "button";
+  const nextB = mk("button", "cta qw-next", last ? (lastProduct ? "לסיכום" : "למוצר הבא") : "הבא"); nextB.type = "button";
+  foot.append(prev, nextB);
+  win.append(foot);
+
+  const ok = () => !qq || isComplete(qq, getAnswer(ctx(), pid, qq));
+  const paintBtn = () => { nextB.disabled = !ok(); save(); };
+  const advance = () => { if (ok()) qNext(); };
+  renderQuestions(box, pid, p.name, ctx(), {
+    only: qq,
+    onChange: () => {
+      paintBtn();
+      const v = getAnswer(ctx(), pid, qq);
+      // בחירה אחת (כן/לא, אפשרות יחידה, "לא יודע"): ממשיכים לבד
+      if ((qq.type === "yesno" || qq.type === "single" || v === "dk") && v !== undefined) {
+        clearTimeout(advT); advT = setTimeout(advance, 320);
+      }
+    },
+  });
+  paintBtn();
+  prev.addEventListener("click", qPrev);
+  nextB.addEventListener("click", advance);
+  $("q-next").disabled = !ok();
+  if (dir) {
+    const rm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!rm) win.animate([{ opacity: 0, transform: `translateX(${dir > 0 ? -40 : 40}px) scale(.98)` }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+  setTimeout(() => box.querySelector("input, textarea")?.focus({ preventScroll: true }), 30);
+}
+
+function qNext() {
+  if (busy) return;
+  const qs = screenFor(ids5()[state.qi], ctx()).questions;
+  if (state.wq < qs.length - 1) { state.wq++; save(); renderQ(1); return; }
+  state.wq = 0;
+  $("q-next").disabled = false;
+  nextQ();
+}
+function qPrev() {
+  if (busy) return;
+  log("back", { from: 5 }, { hesitation: true });
+  if (state.wq > 0) { state.wq--; save(); renderQ(-1); return; }
+  if (state.qi > 0) { state.qi--; state.wq = -1; save(); go(5, "back", { force: true }); }
+  else go(4, "back");
 }
 
 async function nextQ() {
@@ -384,7 +451,7 @@ function renderSummary() {
       card.append(d);
     }
     const eb = document.createElement("button"); eb.type = "button"; eb.className = "edit-p"; eb.textContent = "עריכה";
-    eb.addEventListener("click", () => { log("summary_edit", { name: p.name }, { hesitation: true }); state.qi = i; save(); go(5, "back"); });
+    eb.addEventListener("click", () => { log("summary_edit", { name: p.name }, { hesitation: true }); state.qi = i; state.wq = 0; save(); go(5, "back"); });
     card.append(eb);
     box.append(card);
   });
@@ -591,9 +658,10 @@ function bind() {
   $("back").addEventListener("click", () => {
     if (busy) return;
     log("back", { from: state.step }, { hesitation: true });
-    if (state.step === 6) { state.qi = Math.max(0, ids5().length - 1); go(5, "back"); }
+    if (state.step === 6) { state.qi = Math.max(0, ids5().length - 1); state.wq = -1; go(5, "back"); }
     else if (state.step === 5) {
-      if (state.qi > 0) { state.qi--; save(); go(5, "back", { force: true }); } else go(4, "back");
+      if (state.wq > 0) { state.wq--; save(); renderQ(-1); }
+      else if (state.qi > 0) { state.qi--; state.wq = -1; save(); go(5, "back", { force: true }); } else go(4, "back");
     }
     else if (state.step === 4) go(2, "back");
     else if (state.step === 2) go(1, "back");
@@ -664,7 +732,7 @@ function next2() {
 
 function resetState() {
   setExtraRecipients([]);
-  Object.assign(state, { fromEdit: false, type: null, name: "", code: "", erp: null, erpDb: null, erpName: "", step: 1, products: new Set(), subs: {}, answers: {}, qi: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0, lastErp: null });
+  Object.assign(state, { fromEdit: false, type: null, name: "", code: "", erp: null, erpDb: null, erpName: "", step: 1, products: new Set(), subs: {}, answers: {}, qi: 0, wq: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0, lastErp: null });
 }
 
 /* ---------- ממשק ציבורי ---------- */

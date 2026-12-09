@@ -21,7 +21,7 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js">
 <link rel="modulepreload" href="app.js"><link rel="modulepreload" href="flow.js"><link rel="modulepreload" href="specs.js">
 <link rel="modulepreload" href="views.js"><link rel="modulepreload" href="events.js"><link rel="modulepreload" href="catalog.js">
-<link rel="modulepreload" href="questions.js"><link rel="modulepreload" href="qui.js"><link rel="modulepreload" href="admin.js"><link rel="modulepreload" href="firebase-config.js">
+<link rel="modulepreload" href="questions.js"><link rel="modulepreload" href="qui.js"><link rel="modulepreload" href="admin.js"><link rel="modulepreload" href="contacts.js"><link rel="modulepreload" href="firebase-config.js">
 <link rel="preload" href="icons/logos/sps.png" as="image">
 <style>
   :root {
@@ -881,6 +881,22 @@
   .c-item { display: grid; grid-template-columns: 1fr 1.4fr 150px auto; gap: 8px; align-items: center; }
   .c-item input, .c-item select { border: 1.5px solid var(--hair); border-radius: 10px; padding: 8px 10px; font: inherit; min-width: 0; background: #fff; }
   @media (max-width: 640px) { .c-item { grid-template-columns: 1fr 1fr; } }
+  /* שאלה אחת בכל חלון */
+  .qwin { width: 100%; max-width: 640px; margin: 6px auto 14px; background: #fff; border-radius: 22px; padding: 20px 20px 18px; box-shadow: 0 18px 50px rgba(20,40,100,.16), 0 0 0 1px rgba(30,70,140,.06); display: grid; gap: 14px; box-sizing: border-box; }
+  .qw-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .qw-count { font-weight: 700; color: var(--primary-d); font-size: .9rem; }
+  .qw-dots { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+  .qw-dots i { width: 22px; height: 5px; border-radius: 3px; background: #dfe5f2; }
+  .qw-dots i.done { background: var(--primary); opacity: .45; }
+  .qw-dots i.cur { background: var(--primary); }
+  .qw-q .q { box-shadow: none !important; border: 0 !important; padding: 0 !important; background: transparent !important; animation: none; }
+  .qw-q .q-t { font-size: 1.3rem; margin-bottom: 16px; }
+  .qw-q .ch { min-height: 56px; }
+  .qwin .autos { margin: 0; }
+  .qw-foot { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
+  .qw-foot .cta { position: static !important; margin: 0 !important; max-width: none !important; width: 100%; }
+  .qw-foot .cta:disabled { opacity: .45; }
+  .step[data-step="5"] #q-products { align-self: center; }
 </style>
 </head>
 <body>
@@ -1015,9 +1031,10 @@
       <div class="phead"><span id="pmark"></span>
         <div><div class="pcount" id="pcount"></div><h2 tabindex="-1" id="ptitle"></h2></div></div>
       <p class="lead" id="psub"></p>
-      <div id="qbox" class="qbox"></div>
+      <div id="qwin" class="qwin" role="group" aria-live="polite"></div>
+      <div id="qbox" class="qbox hidden"></div>
       <button id="q-products" class="link-btn" type="button">+ הוספה או שינוי של מוצרים</button>
-      <button id="q-next" class="cta" type="button" disabled>הבא</button>
+      <button id="q-next" class="cta hidden" type="button" disabled>הבא</button>
     </section>
 
     <!-- 6: סיכום -->
@@ -1064,9 +1081,15 @@
     <div id="hist-list" class="hist-list"></div>
   </section>
 
+  <section class="panel hidden" id="view-contacts" aria-label="אנשי קשר">
+    <h2 class="ptitle">אנשי קשר</h2>
+    <p class="hint2" id="shared-note"></p>
+    <div id="my-contacts"></div>
+  </section>
+
   <div class="set-backdrop hidden" id="set-backdrop"></div>
-  <section class="panel set-modal hidden" id="view-settings" role="dialog" aria-modal="true" aria-label="הגדרות">
-    <div class="set-head"><h2 class="ptitle">הגדרות</h2><button id="set-close" class="icon-btn set-x" type="button" aria-label="סגירה"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <section class="panel hidden" id="view-settings" aria-label="הגדרות">
+    <div class="set-head"><h2 class="ptitle">הגדרות</h2><button id="set-close" class="icon-btn set-x hidden" type="button" aria-label="סגירה"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="card set-acct">
       <span class="av" id="set-av"></span>
       <span class="info"><div class="nm" id="set-name"></div><div class="cd" id="set-email"></div></span>
@@ -1092,6 +1115,7 @@
     <div class="side-brand"><span class="logo-s" aria-hidden="true"><svg viewBox="0 0 24 24"><g fill="#fff"><rect x="3" y="4" width="2" height="16"/><rect x="7" y="4" width="1" height="16"/><rect x="10" y="4" width="3" height="16"/><rect x="15" y="4" width="1" height="16"/><rect x="18" y="4" width="3" height="16"/></g></svg></span><span class="side-name">אפיון בקליק<small>SPS</small></span></div>
     <button class="nv on" data-nav="new" type="button"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg><span>בית</span></button>
     <button class="nv" data-nav="history" type="button"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>היסטוריה</span><i class="nbadge hidden" id="nav-badge"></i></button>
+    <button class="nv" data-nav="contacts" type="button"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14c1.8.6 2.8 2.3 3 5"/></svg><span>אנשי קשר</span></button>
     <button class="nv" data-nav="settings" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg><span>הגדרות</span></button>
     <button id="admin-open" class="nv hidden" data-nav="admin" type="button"><svg viewBox="0 0 24 24"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19H2"/></svg><span>ניהול</span></button>
     <div class="side-user"><span class="av" id="side-av"></span><span class="info"><b id="side-name"></b><small id="side-email"></small></span></div>

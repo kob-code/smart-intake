@@ -17,11 +17,43 @@ async def start(pg, typ, erp):
     await pg.click("#cust-next"); await pg.wait_for_timeout(500)
     await pg.click('.step[data-step="3"]'); await pg.wait_for_timeout(900)
 
-async def qs(pg): return await pg.locator("#qbox .q-t").all_inner_texts()
+async def qs(pg): return await pg.eval_on_selector_all("#qwin .qw-dots i","e=>e.map(x=>x.title)")
+async def qhas(pg,q): return await pg.locator(f'#qwin .qw-dots i[data-q="{q}"]').count()
+async def goto_q(pg,q):
+    if await pg.locator(f'#sh-box .q[data-q="{q}"]').count(): return "#sh-box"
+    for d in [1]*10+[-1]*10:
+        if await pg.locator(f'#qwin .q[data-q="{q}"]').count(): return "#qwin"
+        if d==1:
+            if await pg.is_disabled("#qwin .qw-next"): continue
+            cur=await pg.inner_text("#pcount")
+            # לא עוברים מוצר בחיפוש
+            if (await pg.inner_text("#qwin .qw-next"))!="הבא": continue
+            await pg.click("#qwin .qw-next"); await pg.wait_for_timeout(350)
+        else:
+            if (await pg.inner_text("#qwin .qw-count")).startswith("שאלה 1 "): break
+            await pg.click("#qwin .qw-prev"); await pg.wait_for_timeout(350)
+    return "#qwin"
 async def chip(pg, q, label):
-    await pg.locator(f'#qbox .q[data-q="{q}"] .ch, #sh-box .q[data-q="{q}"] .ch', has_text=label).first.click(); await pg.wait_for_timeout(120)
+    root=await goto_q(pg,q)
+    await pg.locator(f'{root} .q[data-q="{q}"] .ch', has_text=label).first.click(); await pg.wait_for_timeout(500)
 async def num(pg, q, n):
-    await pg.fill(f'#qbox .q[data-q="{q}"] .num', str(n)); await pg.press(f'#qbox .q[data-q="{q}"] .num',"Tab"); await pg.wait_for_timeout(120)
+    await goto_q(pg,q)
+    await pg.fill(f'#qwin .q[data-q="{q}"] .num', str(n)); await pg.press(f'#qwin .q[data-q="{q}"] .num',"Tab"); await pg.wait_for_timeout(150)
+async def qnext(pg):
+    start=(await pg.inner_text("#pcount"), await pg.evaluate("document.querySelector('.step.active, .step.on')?.dataset.step"))
+    for _ in range(15):
+        if not await pg.is_visible("#qwin"): break
+        if (await pg.inner_text("#pcount"), await pg.evaluate("document.querySelector('.step.active, .step.on')?.dataset.step"))!=start: break
+        if await pg.is_disabled("#qwin .qw-next"): return False
+        await pg.click("#qwin .qw-next"); await pg.wait_for_timeout(450)
+    await pg.wait_for_timeout(500); return True
+async def blocked(pg):
+    """המוצר לא גמור: מנסים להתקדם עד הסוף בלי לעבור מוצר"""
+    for _ in range(12):
+        if await pg.is_disabled("#qwin .qw-next"): return True
+        if (await pg.inner_text("#qwin .qw-next"))!="הבא": return False
+        await pg.click("#qwin .qw-next"); await pg.wait_for_timeout(350)
+    return False
 
 async def main():
     async with async_playwright() as p:
@@ -48,36 +80,36 @@ async def main():
         ok("count 1/4", "1 מתוך 4" in await pg.inner_text("#pcount"))
         q=await qs(pg); print(q)
         ok("SMADAR priority qs: stations, barcode, conn, smartcard", q[0].startswith("כמה תחנות") and any("ברקוד" in x for x in q) and any("Priority" in x for x in q) and any("חתימות" in x for x in q))
-        ok("next disabled", await pg.is_disabled("#q-next"))
+        ok("next disabled", await blocked(pg))
         await num(pg,"stations",3); await chip(pg,"barcode","כן")
         ok("docs question appears after barcode yes", "באילו מסמכים?" in "".join(await qs(pg)))
         await chip(pg,"barcode_docs","חשבונית מס"); await chip(pg,"barcode_docs","תעודת משלוח")
-        await chip(pg,"conn","ה-API שלנו"); await chip(pg,"smartcard","כן")
-        ok("smartcard holders optional text", await pg.locator('#qbox .q[data-q="smartcard_holders"]').count()==1)
+        await chip(pg,"smartcard","כן"); await chip(pg,"conn","ה-API שלנו")
+        ok("smartcard holders optional text", await qhas(pg,"smartcard_holders")==1)
         await pg.screenshot(path=f"{SP}/n5_smadar.png", full_page=True)
-        ok("next enabled", not await pg.is_disabled("#q-next"))
-        await pg.click("#q-next"); await pg.wait_for_timeout(800)
+        ok("next enabled", not await blocked(pg))
+        await qnext(pg)
         ok("Send To ERP: stations only, conn documented in SMADAR", (await pg.inner_text("#ptitle"))=="Send To ERP" and "כפי שתועד ב-SMADAR" in await pg.inner_text(".autos"))
-        ok("no second conn question", await pg.locator('#qbox .q[data-q="conn"]').count()==0)
-        await num(pg,"stations",2); await pg.click("#q-next"); await pg.wait_for_timeout(800)
+        ok("no second conn question", await qhas(pg,"conn")==0)
+        await num(pg,"stations",2); await qnext(pg)
         ok("Smadar Mobile", (await pg.inner_text("#ptitle"))=="Smadar Mobile")
-        ok("mode preset Pro", await pg.locator('#qbox .q[data-q="mode"] .ch.on').inner_text()=="Pro")
-        ok("receive preset scan", await pg.locator('#qbox .q[data-q="receive"] .ch.on').inner_text()=="הנהג סורק ברקוד")
+        await goto_q(pg,"mode"); ok("mode preset Pro", await pg.locator('#qwin .q[data-q="mode"] .ch.on').inner_text()=="Pro")
         auto=await pg.inner_text(".autos"); ok("auto: Android + AI", "אנדרואיד" in auto and "AI" in auto)
         await num(pg,"drivers",5); await num(pg,"dispatchers",2); await chip(pg,"address_source","מכרטיס")
         await chip(pg,"docs","הזמנות")
+        await goto_q(pg,"receive"); ok("receive preset scan", await pg.locator('#qwin .q[data-q="receive"] .ch.on').inner_text()=="הנהג סורק ברקוד")
         await chip(pg,"loading","כן")
-        ok("verify question has no dk", await pg.locator('#qbox .q[data-q="barcode_verify"] .ch.dk').count()==0)
-        ok("blocked until verification chosen", await pg.is_disabled("#q-next"))
+        await goto_q(pg,"barcode_verify"); ok("verify question has no dk", await pg.locator('#qwin .q[data-q="barcode_verify"] .ch.dk').count()==0)
+        ok("blocked until verification chosen", await blocked(pg))
         await chip(pg,"barcode_verify","הקרטון")
         await chip(pg,"trigger","מדפסת")
-        ok("conn not asked for Mobile with printer", await pg.locator('#qbox .q[data-q="conn"]').count()==0)
+        ok("conn not asked for Mobile with printer", await qhas(pg,"conn")==0)
         await chip(pg,"trigger","כפתור הפעלה")
-        ok("button trigger -> documented conn note", "כפי שתועד" in await pg.inner_text(".autos"))
-        ok("next enabled mobile", not await pg.is_disabled("#q-next"))
-        await pg.click("#q-next"); await pg.wait_for_timeout(800)
-        ok("DocRelay", (await pg.inner_text("#ptitle"))=="DocRelay" and "q-next" and (await pg.inner_text("#q-next"))=="לסיכום")
-        await num(pg,"printers",4); await pg.click("#q-next"); await pg.wait_for_timeout(800)
+        await blocked(pg); ok("button trigger -> documented conn note", "כפי שתועד" in await pg.inner_text(".autos"))
+        ok("next enabled mobile", not await blocked(pg))
+        await qnext(pg)
+        ok("DocRelay", (await pg.inner_text("#ptitle"))=="DocRelay" and "4 מתוך 4" in await pg.inner_text("#pcount"))
+        await num(pg,"printers",4); await qnext(pg)
         ok("summary step 6", await pg.evaluate(active)=="6" and await pg.locator(".sum").count()==4)
         ok("finish blocked until SH", await pg.is_disabled("#finish"))
         await chip(pg,"sh","יש לשלוח")
@@ -121,24 +153,24 @@ async def main():
         ok("existing: no server question for SMADAR", not any("השרת" in x for x in q))
         await num(pg,"stations",1); await chip(pg,"barcode","לא"); await chip(pg,"smartcard","לא")
         ok("existing: conn note", "לקוח קיים" in await pg.inner_text(".autos"))
-        await pg.click("#q-next"); await pg.wait_for_timeout(800)
+        await qnext(pg)
         q=await qs(pg); print(q)
         ok("docserver: channels, attachments, docs, copy, source, signature", len(q)==7 and "לא סטנדרטי" in q[-1])
-        ok("channels no dk", await pg.locator('#qbox .q[data-q="channels"] .ch.dk').count()==0)
+        await goto_q(pg,"channels"); ok("channels no dk", await pg.locator('#qwin .q[data-q="channels"] .ch.dk').count()==0)
         await chip(pg,"channels","WhatsApp"); await chip(pg,"attachments","כן"); await chip(pg,"docs","חשבונית מס"); await chip(pg,"copy_true","לא")
         await chip(pg,"contact_source","לא שדה סטנדרט")
-        ok("nonstandard shows notes", await pg.locator('#qbox .q[data-q="contact_notes"]').count()==1)
+        ok("nonstandard shows notes", await qhas(pg,"contact_notes")==1)
         await chip(pg,"signature_cloud","לא")
         ok("virtual printer auto for SAP", "מדפסת וירטואלית" in await pg.inner_text(".autos"))
-        await pg.click("#q-next"); await pg.wait_for_timeout(800)
+        await qnext(pg)
         ok("existing SAP: summary has no SH", await pg.evaluate(active)=="6" and await pg.locator("#sh-box .q").count()==0 and not await pg.is_disabled("#finish"))
         # dk hesitation
         await pg.click("#back"); await pg.wait_for_timeout(700)
         await chip(pg,"signature_cloud","לא יודע")
-        ok("dk accepted", not await pg.is_disabled("#q-next"))
+        ok("dk accepted", not await blocked(pg))
         evs=await pg.evaluate("window.__events.map(e=>e.data)")
         ok("hesitation logged for dk", any(e["type"]=="answer_dk" and e["hesitation"] for e in evs))
-        await pg.click("#q-next"); await pg.wait_for_timeout(800)
+        await qnext(pg)
         await pg.click("#finish"); await pg.wait_for_timeout(600)
 
         # לא נשלח: באנר ותזכורת
@@ -152,9 +184,10 @@ async def main():
         # settings
         await pg.click('.nv[data-nav="settings"]'); await pg.wait_for_timeout(300)
         ok("settings shows account", "agent@example.com" in await pg.inner_text("#set-email"))
-        ok("settings is a modal", await pg.is_visible("#set-backdrop") and await pg.evaluate("getComputedStyle(document.getElementById('view-settings')).position")=="fixed")
-        await pg.uncheck("#set-remind"); await pg.keyboard.press("Escape"); await pg.wait_for_timeout(150)
-        ok("modal closed by Escape", not await pg.is_visible("#view-settings"))
+        await pg.uncheck("#set-remind"); await pg.click('.nv[data-nav="history"]'); await pg.wait_for_timeout(200)
+        ok("settings page closes on nav", not await pg.is_visible("#view-settings"))
+        await pg.click('.nv[data-nav="contacts"]'); await pg.wait_for_timeout(200)
+        ok("contacts page for agent", await pg.is_visible("#my-contacts .c-list"))
         ok("banner hidden after reminders off", await pg.locator("#banner.hidden").count()==1)
         await pg.click('.nv[data-nav="settings"]'); await pg.screenshot(path=f"{SP}/n10_settings.png")
         # תזכורת אחרי שמגדירים עדכון ישן

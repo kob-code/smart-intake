@@ -1,7 +1,7 @@
 // Service worker מינימלי: מאפשר התקנה, ושומר את מעטפת האפליקציה לפתיחה מהירה.
 // בקשות ל-Firebase ול-Google לא נשמרות במטמון, כדי שהכניסה תמיד תהיה עדכנית.
-const CACHE = "smart-intake-v29";
-const SHELL = ["./", "index.html", "app.js", "flow.js", "events.js", "admin.js", "catalog.js", "questions.js", "qui.js", "specs.js", "views.js", "firebase-config.js", "manifest.webmanifest", "icons/icon-192.png"];
+const CACHE = "smart-intake-v30";
+const SHELL = ["./", "index.html", "app.js", "flow.js", "events.js", "admin.js", "catalog.js", "questions.js", "qui.js", "specs.js", "views.js", "contacts.js", "firebase-config.js", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) =>

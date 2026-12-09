@@ -20,7 +20,7 @@ export function orderBy(){return {};}
 export function limit(){return {};}
 const specs=(window.__specs=window.__specs||{});
 export function doc(db,n,id){return {n,id};}
-export async function setDoc(r,d){ if(r.n==='config'){window.__tpl=d;return;} if(window.__denySpecWrites) throw {code:'permission-denied'}; specs[r.id]=JSON.parse(JSON.stringify(d)); (window.__specSubs||[]).forEach(f=>f()); }
+export async function setDoc(r,d){ if(r.n==='config'){window.__tpl=d;return;} if(r.n==='userContacts'){window.__my=d;return;} if(window.__denySpecWrites) throw {code:'permission-denied'}; specs[r.id]=JSON.parse(JSON.stringify(d)); (window.__specSubs||[]).forEach(f=>f()); }
 export function onSnapshot(q,o,ok,err){
   if(typeof o==='function'){ok=o;err=ok&&arguments[2];err=arguments[2];}
   if(q&&q.n==='config'){ return ()=>{}; }

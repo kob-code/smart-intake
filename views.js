@@ -1,8 +1,9 @@
 // ניווט תחתון, היסטוריית אפיונים, הגדרות והתראות.
-import { listSpecs, onSpecs, STATUS, isUnsent, cancelSpecDoc, restoreSpecDoc } from "./specs.js";
+import { getContacts, saveMyContacts, listSpecs, onSpecs, STATUS, isUnsent, cancelSpecDoc, restoreSpecDoc } from "./specs.js";
 import { erpById, erpLabel, makeBadge, productById } from "./catalog.js";
 import { openSpec, currentStep, newSpec } from "./flow.js";
 import { log } from "./events.js";
+import { buildContactsUI } from "./contacts.js";
 
 const $ = (id) => document.getElementById(id);
 const SKEY = "si_settings";
@@ -70,13 +71,21 @@ export function closeSettings() {
 }
 
 export function showView(v) {
-  if (v === "settings") { openSettings(); return; }
   closeSettings();
   view = v;
   const flow = v === "new";
   document.querySelector("#app-view .stage").classList.toggle("hidden", !flow);
   document.querySelector("#app-view .topbar").classList.toggle("hidden", !flow);
   $("view-history").classList.toggle("hidden", v !== "history");
+  $("view-settings").classList.toggle("hidden", v !== "settings");
+  $("view-contacts").classList.toggle("hidden", v !== "contacts");
+  if (v === "settings") { renderSettings(); log("view_settings", {}); }
+  if (v === "contacts") {
+    buildContactsUI($("my-contacts"), { key: "mine", fresh: () => getContacts("mine"), save: saveMyContacts, title: "אנשי הקשר שלי" });
+    const n = getContacts("shared").length;
+    $("shared-note").textContent = n ? `בנוסף, ${n} אנשי קשר משותפים שהמנהל הגדיר זמינים לך במסך הסיום.` : "";
+    log("view_contacts", {});
+  }
   document.querySelectorAll(".nv").forEach((b) => b.classList.toggle("on", b.dataset.nav === v));
   if (v === "history") { renderHistory(); log("view_history", {}); }
   paintBanner();
