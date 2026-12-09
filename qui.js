@@ -74,7 +74,28 @@ function drawQuestion(qq, pid, pname, ctx, onChange, redraw) {
         set(n.length ? n : undefined);
       }, "multi "));
     }
+    if (qq.manual) {
+      for (const id of list.filter((x) => String(x).startsWith("x:"))) {
+        row.append(chip(String(id).slice(2), true, () => { const n = list.filter((x) => x !== id); set(n.length ? n : undefined); }, "multi "));
+      }
+    }
     wrap.append(row);
+    if (qq.manual) {
+      const add = mk("div", "manual-add");
+      const inp = mk("input", "txt"); inp.type = "text"; inp.placeholder = "להוסיף מסמך ידנית"; inp.maxLength = 40;
+      inp.setAttribute("aria-label", "הוספת סוג מסמך ידנית");
+      const btn = mk("button", "ch manual-btn", "הוסף"); btn.type = "button";
+      const doAdd = () => {
+        const t = inp.value.trim().replace(/\s+/g, " ");
+        if (!t) return;
+        const id = "x:" + t;
+        if (!list.includes(id)) set([...list, id]);
+      };
+      btn.addEventListener("click", doAdd);
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); doAdd(); } });
+      add.append(inp, btn);
+      wrap.append(add);
+    }
     if (qq.verify) wrap.append(mk("p", "hint", "חובה לסמן לפחות אחד, כדי שתהיה אימות שיש ברקוד."));
   } else if (qq.type === "number") {
     const st = mk("div", "stepper");

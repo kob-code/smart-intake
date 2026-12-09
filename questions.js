@@ -94,7 +94,7 @@ function triggerQs(ctx, a, label = "איך מפעילים את השליחה?") {
 }
 
 function barcodeDocs(a) {
-  return answered(a.barcode) && a.barcode === "yes" ? [q("barcode_docs", "multi", "באילו מסמכים?", { options: DOCS })] : [];
+  return answered(a.barcode) && a.barcode === "yes" ? [q("barcode_docs", "multi", "באילו מסמכים?", { options: DOCS, manual: true })] : [];
 }
 
 /* ---- השאלות והמידע האוטומטי לכל מוצר ---- */
@@ -143,7 +143,7 @@ export function screenFor(pid, ctx) {
       if (["priority", "sap", "hashavshevet"].includes(erp)) {
         qs.push(
           q("attachments", "yesno", "לצרף נספחים?", { options: YN }),
-          q("docs", "multi", "איזה מסמכים לשלוח?", { options: DOCS }),
+          q("docs", "multi", "איזה מסמכים לשלוח?", { options: DOCS, manual: true }),
           q("copy_true", "yesno", "בהעתק: להוסיף \"העתק נאמן למקור\"?", { options: YN }),
           q("contact_source", "single", "מאיפה שולפים את פרטי הלקוח (מייל, טלפון)?", { options: SOURCE }),
         );
@@ -162,7 +162,7 @@ export function screenFor(pid, ctx) {
       );
       if (a.address_source === "nonstandard") qs.push(q("address_notes", "notes", "הערות: מאיפה הכתובת?", { required: false, dk: false }));
       qs.push(
-        q("docs", "multi", "איזה מסמכים לתמוך?", { options: DOCS }),
+        q("docs", "multi", "איזה מסמכים לתמוך?", { options: DOCS, manual: true }),
         q("receive", "multi", "איך הנהג מקבל את המסמך?", { options: RECEIVE, preset: ["scan"] }),
         q("loading", "yesno", "לאפשר מודול פריקה וטעינה?", { options: YN }),
       );
@@ -181,7 +181,7 @@ export function screenFor(pid, ctx) {
       const qr = hasSub(sub, "qr"), cycle = hasSub(sub, "cycle");
       if (qr) {
         auto.push("משמש כ-POD לנהגים חיצוניים");
-        qs.push(q("docs", "multi", "איזה מסמכים לאפשר ב-QR?", { options: DOCS }));
+        qs.push(q("docs", "multi", "איזה מסמכים לאפשר ב-QR?", { options: DOCS, manual: true }));
       }
       if (cycle) {
         auto.push("חתימה דיגיטלית של מספר אנשים בחברה");
@@ -260,7 +260,7 @@ export function screenComplete(pid, ctx) {
 export function formatAnswer(qq, v) {
   if (v === "dk") return "לא יודע";
   if (!answered(v)) return "";
-  const lab = (id) => qq.options?.find((o) => o.id === id)?.label ?? id;
+  const lab = (id) => qq.options?.find((o) => o.id === id)?.label ?? (String(id).startsWith("x:") ? String(id).slice(2) : id);
   if (qq.type === "multi") return arr(v).map(lab).join(", ");
   if (qq.type === "yesno" || qq.type === "single") return lab(v);
   if (qq.type === "number") return String(v);

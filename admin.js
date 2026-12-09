@@ -53,6 +53,7 @@ export function describe(ev) {
     case "answer_text": return `${iso(d.product)}: כתב הערה ב"${iso(d.q)}"`;
     case "summary_edit": return `חזר מהסיכום לערוך את ${iso(d.name)}`;
     case "spec_completed": return `סיים אפיון: ${iso((d.products || []).join(", "))}`;
+    case "home_new": return "לחץ על בית: אפיון חדש";
     case "mail_opened": return d.scope === "api" ? "פתח מייל למנהל ה-API" : d.scope === "impl" ? "פתח מייל למנהל המיישמים" : "פתח מייל למנהל";
     case "spec_copied": return "העתיק את האפיון";
     case "spec_marked_sent": return "סימן שהאפיון נשלח";

@@ -187,6 +187,7 @@ export function initViews(u) {
     });
     document.querySelectorAll(".nv").forEach((b) => b.addEventListener("click", () => {
       if (b.dataset.nav === "admin") return;      // מטופל ב-admin.js
+      if (b.dataset.nav === "new") { newSpec(); log("home_new", {}); }   // בית: תמיד הקמת לקוח חדש, גם אם יש אפיון ממתין
       showView(b.dataset.nav);
     }));
     document.querySelectorAll("[data-hf]").forEach((c) => c.addEventListener("click", () => { hfilter = c.dataset.hf; syncFilterChips(); renderHistory(); }));
