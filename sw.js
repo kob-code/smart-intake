@@ -1,6 +1,6 @@
 // Service worker מינימלי: מאפשר התקנה, ושומר את מעטפת האפליקציה לפתיחה מהירה.
 // בקשות ל-Firebase ול-Google לא נשמרות במטמון, כדי שהכניסה תמיד תהיה עדכנית.
-const CACHE = "smart-intake-v27";
+const CACHE = "smart-intake-v28";
 const SHELL = ["./", "index.html", "app.js", "flow.js", "events.js", "admin.js", "catalog.js", "questions.js", "qui.js", "specs.js", "views.js", "firebase-config.js", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
@@ -30,6 +30,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.origin !== self.location.origin) return;
+  // לני (/leni/) היא אפליקציה נפרדת: לא נשמרת במטמון של אפיון בקליק
+  if (url.pathname.startsWith("/leni/") || url.pathname === "/leni") return;
   // קבצי האפליקציה: מהמטמון מיד, ומתעדכנים ברקע (הגרסה החדשה נטענת בכניסה הבאה)
   event.respondWith(caches.open(CACHE).then((c) => c.match(req, { ignoreSearch: true }).then((hit) => {
     const net = fetch(req, { cache: "no-cache" }).then((res) => { if (res.ok) c.put(req, res.clone()); return res; });
