@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#1d27b8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="לני">
 <script src="config.js"></script>
@@ -41,14 +42,13 @@ body.noai .needai,body.nomic .needmic{display:none!important}
 .top{position:sticky;top:0;z-index:5;background:var(--deep);color:#fff}
 .top .wrap{display:flex;align-items:center;gap:8px;min-height:60px;flex-wrap:wrap;padding-block:6px}
 .logo{font-weight:800;font-size:22px;display:flex;align-items:center;gap:8px;margin-inline-end:auto}
-.logo i{width:30px;height:30px;border-radius:50%;background:var(--sun);display:inline-block;position:relative}
-.logo i::after{content:"";position:absolute;inset:7px;border:3px solid var(--coral);border-bottom:0;border-radius:12px 12px 0 0}
+.logo img{width:34px;height:34px;border-radius:10px;display:block;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
 .who{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .chip{background:rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:6px 14px;min-height:38px;font-size:14px}
 .chip.hot{background:var(--sun);color:#14163a;font-weight:700}
 </style>
 <header class="top"><div class="wrap">
-  <div class="logo"><i></i>לני</div>
+  <div class="logo"><img src="icon-192.png" alt="" width="34" height="34">לני</div>
   <div class="who">
     <button class="chip hot" data-act="install" id="instBtn" hidden>התקנת האפליקציה</button>
     <span class="chip" id="whoName" hidden></span>

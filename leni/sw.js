@@ -1,5 +1,5 @@
 // Service Worker של לני (scope: /leni/). רשת קודם, ומטמון רק כגיבוי כשאין חיבור.
-const CACHE = "leni-v1";
+const CACHE = "leni-v2";
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(SHELL.map((u) => fetch(new Request(u, { cache: "reload" })).then((r) => r.ok && c.put(u, r)).catch(() => {})))));
