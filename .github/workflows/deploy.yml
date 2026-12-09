@@ -15,4 +15,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npx -y firebase-tools@latest deploy --only hosting,firestore:rules --project smart-intake-cfe72 --non-interactive
+      - run: npx -y firebase-tools@latest deploy --only hosting:smart-intake-cfe72,firestore:rules --project smart-intake-cfe72 --non-interactive
+      # לני: אתר נפרד (leni-anglit.web.app) כדי שתהיה אפליקציה עצמאית להתקנה. כישלון כאן לא עוצר את אפיון בקליק.
+      - name: Deploy Leni site
+        continue-on-error: true
+        run: |
+          npx -y firebase-tools@latest hosting:sites:create leni-anglit --project smart-intake-cfe72 --non-interactive || true
+          npx -y firebase-tools@latest deploy --only hosting:leni-anglit --project smart-intake-cfe72 --non-interactive

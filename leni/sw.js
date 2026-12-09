@@ -1,5 +1,5 @@
-// Service Worker של לני (scope: /leni/). רשת קודם, ומטמון רק כגיבוי כשאין חיבור.
-const CACHE = "leni-v2";
+// Service Worker של לני (scope: התיקייה שבה הוא יושב). רשת קודם, ומטמון רק כגיבוי כשאין חיבור.
+const CACHE = "leni-v3";
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(SHELL.map((u) => fetch(new Request(u, { cache: "reload" })).then((r) => r.ok && c.put(u, r)).catch(() => {})))));
@@ -11,7 +11,7 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("fetch", (e) => {
   const req = e.request, url = new URL(req.url);
-  if (req.method !== "GET" || url.origin !== self.location.origin || !url.pathname.startsWith("/leni/")) return;
+  if (req.method !== "GET" || !req.url.startsWith(self.registration.scope)) return;
   e.respondWith(fetch(req, { cache: "no-cache" }).then((res) => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
     return res;
