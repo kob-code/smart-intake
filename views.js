@@ -55,16 +55,30 @@ export function undoToast(msg, onUndo, ms = 5000) {
   toastT = setTimeout(done, ms);
 }
 
+// הגדרות נפתחות בחלון קופץ מעל המסך הנוכחי
+export function openSettings() {
+  const m = $("view-settings"), bd = $("set-backdrop");
+  renderSettings(); log("view_settings", {});
+  m.classList.remove("hidden"); bd.classList.remove("hidden");
+  document.querySelectorAll('.nv[data-nav="settings"]').forEach((b) => b.classList.add("on"));
+  try { m.animate([{ opacity: 0, transform: "translate(-50%, -46%) scale(.97)" }, { opacity: 1, transform: "translate(-50%, -50%)" }], { duration: 200, easing: "ease-out" }); } catch { /* ignore */ }
+  $("set-close").focus();
+}
+export function closeSettings() {
+  $("view-settings").classList.add("hidden"); $("set-backdrop").classList.add("hidden");
+  document.querySelectorAll('.nv[data-nav="settings"]').forEach((b) => b.classList.remove("on"));
+}
+
 export function showView(v) {
+  if (v === "settings") { openSettings(); return; }
+  closeSettings();
   view = v;
   const flow = v === "new";
   document.querySelector("#app-view .stage").classList.toggle("hidden", !flow);
   document.querySelector("#app-view .topbar").classList.toggle("hidden", !flow);
   $("view-history").classList.toggle("hidden", v !== "history");
-  $("view-settings").classList.toggle("hidden", v !== "settings");
   document.querySelectorAll(".nv").forEach((b) => b.classList.toggle("on", b.dataset.nav === v));
   if (v === "history") { renderHistory(); log("view_history", {}); }
-  if (v === "settings") { renderSettings(); log("view_settings", {}); }
   paintBanner();
   window.scrollTo?.(0, 0);
 }
@@ -190,6 +204,9 @@ export function initViews(u) {
       if (b.dataset.nav === "new") { newSpec(); log("home_new", {}); }   // בית: תמיד הקמת לקוח חדש, גם אם יש אפיון ממתין
       showView(b.dataset.nav);
     }));
+    $("set-close").addEventListener("click", closeSettings);
+    $("set-backdrop").addEventListener("click", closeSettings);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("view-settings").classList.contains("hidden")) closeSettings(); });
     document.querySelectorAll("[data-hf]").forEach((c) => c.addEventListener("click", () => { hfilter = c.dataset.hf; syncFilterChips(); renderHistory(); }));
     $("set-remind").addEventListener("change", (e) => { putSettings({ ...getSettings(), remind: e.target.checked }); log("setting_remind", { on: e.target.checked }); checkReminders(); });
     $("set-notif").addEventListener("change", async (e) => {

@@ -857,6 +857,30 @@
   .manual-add { display: flex; gap: 8px; margin-top: 10px; }
   .manual-add .txt { flex: 1; min-width: 0; }
   .manual-btn { width: auto !important; flex: none; padding: 0 18px; justify-content: center; background: var(--primary-bg); border-color: var(--primary); color: var(--primary-d); font-weight: 700; }
+  /* הגדרות בחלון קופץ */
+  .set-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(15,25,55,.42); backdrop-filter: blur(3px); }
+  #app-view > .panel.set-modal, .set-modal { position: fixed !important; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 91; width: min(560px, calc(100vw - 24px)); max-width: none !important; max-height: calc(100vh - 40px); overflow: auto; margin: 0 !important; padding: 18px 20px 20px !important; background: #f3f6fc; border-radius: 20px; box-shadow: 0 24px 70px rgba(10,20,60,.35); }
+  .set-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  .set-head .ptitle { margin: 0; }
+  .set-x svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  /* פיצול מיילים: כפתור ללא פעולות */
+  .mail-btns .cta:disabled { opacity: .45; cursor: not-allowed; box-shadow: 0 0 0 1.5px var(--hair) inset; color: var(--muted); }
+  /* אנשי קשר במסך הסיום */
+  .d-contacts { margin: 10px 0 12px; }
+  .dc-t { font-weight: 700; font-size: 14px; margin-bottom: 8px; color: var(--muted); }
+  .dc-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .dc { display: flex; flex-direction: column; align-items: flex-start; border: 1.5px solid var(--hair); background: #fff; border-radius: 12px; padding: 7px 12px; font: inherit; cursor: pointer; text-align: start; }
+  .dc small { color: var(--muted); font-size: 12px; }
+  .dc.auto { border-style: dashed; }
+  .dc.on { border-color: var(--primary); background: var(--primary-bg); }
+  /* אנשי קשר בניהול */
+  .atabs { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)) !important; }
+  .contacts .c-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .contacts .paste { width: 100%; box-sizing: border-box; border: 1.5px solid var(--hair); border-radius: 10px; padding: 8px; font: inherit; }
+  .c-list { display: grid; gap: 8px; margin: 10px 0; }
+  .c-item { display: grid; grid-template-columns: 1fr 1.4fr 150px auto; gap: 8px; align-items: center; }
+  .c-item input, .c-item select { border: 1.5px solid var(--hair); border-radius: 10px; padding: 8px 10px; font: inherit; min-width: 0; background: #fff; }
+  @media (max-width: 640px) { .c-item { grid-template-columns: 1fr 1fr; } }
 </style>
 </head>
 <body>
@@ -1014,6 +1038,7 @@
       <span class="status-pill" id="done-status"></span>
       <div class="done-actions">
         <details class="mail-prev" id="d-prevbox"><summary>תצוגה מקדימה של המייל</summary><div class="mp-tabs hidden" id="d-ptabs"></div><div id="d-prev"></div></details>
+        <div class="d-contacts hidden" id="d-contacts"></div>
         <div class="mail-btns" id="d-mails">
           <button id="d-mail-api" class="cta alt" type="button">שלח רק למנהל ה-API</button>
           <button id="d-mail-impl" class="cta alt" type="button">שלח רק למנהל המיישמים</button>
@@ -1039,8 +1064,9 @@
     <div id="hist-list" class="hist-list"></div>
   </section>
 
-  <section class="panel hidden" id="view-settings" aria-label="הגדרות">
-    <h2 class="ptitle">הגדרות</h2>
+  <div class="set-backdrop hidden" id="set-backdrop"></div>
+  <section class="panel set-modal hidden" id="view-settings" role="dialog" aria-modal="true" aria-label="הגדרות">
+    <div class="set-head"><h2 class="ptitle">הגדרות</h2><button id="set-close" class="icon-btn set-x" type="button" aria-label="סגירה"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="card set-acct">
       <span class="av" id="set-av"></span>
       <span class="info"><div class="nm" id="set-name"></div><div class="cd" id="set-email"></div></span>
@@ -1102,6 +1128,7 @@
     <button class="atab" data-tab="feed" type="button" role="tab">יומן חי</button>
     <button class="atab" data-tab="specs" type="button" role="tab">אפיונים</button>
     <button class="atab" data-tab="templates" type="button" role="tab">תבניות שליחה</button>
+    <button class="atab" data-tab="contacts" type="button" role="tab">אנשי קשר</button>
   </div>
   <div class="afilters">
     <button class="achip on" data-f="all" type="button">הכול</button>

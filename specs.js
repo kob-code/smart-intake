@@ -46,7 +46,41 @@ export async function saveTemplate(t) {
   setTpl(clean);
 }
 export const fillTpl = (str, v) => String(str ?? "").replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
-let db = null, user = null, stopMine = null, stopTpl = null;
+/* ---------- אנשי קשר לשליחת מיילים (המנהל מנהל, כולם רואים) ---------- */
+// role: all = מקבל כל מייל, api = מנהל ה-API, impl = מנהל המיישמים, none = לבחירה ידנית
+export const CONTACT_ROLES = { all: "מקבל הכל", api: "מנהל ה-API", impl: "מנהל המיישמים", none: "לבחירה ידנית" };
+const CKEY = "si_contacts";
+let contacts = (() => { try { return JSON.parse(localStorage.getItem(CKEY) || "[]"); } catch { return []; } })();
+const cListeners = new Set();
+export const getContacts = () => contacts;
+export const onContacts = (fn) => { cListeners.add(fn); return () => cListeners.delete(fn); };
+function setContacts(list) {
+  contacts = Array.isArray(list) ? list : [];
+  try { localStorage.setItem(CKEY, JSON.stringify(contacts)); } catch { /* ignore */ }
+  cListeners.forEach((f) => { try { f(contacts); } catch { /* ignore */ } });
+}
+export async function saveContacts(list) {
+  if (!db) throw new Error("no-db");
+  await setDoc(doc(db, "config", "contacts"), { list, updatedMs: Date.now(), updatedBy: user?.email || "" });
+  setContacts(list);
+}
+// נמענים שנבחרו ידנית במסך הסיום (לאפיון הנוכחי)
+let extraTo = [];
+export const setExtraRecipients = (emails) => { extraTo = [...emails]; };
+export const getExtraRecipients = () => extraTo;
+const splitMails = (s) => String(s || "").split(/[,;\s]+/).map((x) => x.trim()).filter((x) => x.includes("@"));
+const uniq = (a) => [...new Map(a.map((x) => [x.toLowerCase(), x])).values()];
+function recipients(t, scope, list = contacts, extra = extraTo) {
+  const by = (...roles) => list.filter((c) => roles.includes(c.role)).map((c) => c.email);
+  const general = [...splitMails(t.to), ...by("all")];
+  let r;
+  if (scope === "api") r = [...splitMails(t.toApi), ...by("api")];
+  else if (scope === "impl") r = [...splitMails(t.toImpl), ...by("impl")];
+  else r = [...general, ...by("api", "impl")];
+  if (scope !== "all" && !r.length) r = general;
+  return uniq([...r, ...extra]).join(",");
+}
+let db = null, user = null, stopMine = null, stopTpl = null, stopContacts = null;
 let cloud = [];           // מה שחזר מהענן (של המשתמש)
 const listeners = new Set();
 
@@ -57,8 +91,9 @@ function writeLocal(list) { try { localStorage.setItem(lsKey(), JSON.stringify(l
 export function initSpecs(app, u) {
   user = u;
   try { db = getFirestore(app); } catch { db = null; }
-  stopMine?.(); stopTpl?.();
+  stopMine?.(); stopTpl?.(); stopContacts?.();
   if (db) {
+    try { stopContacts = onSnapshot(doc(db, "config", "contacts"), (snap) => { if (typeof snap.exists === "function" && snap.exists()) setContacts(snap.data().list || []); }, () => {}); } catch { /* ignore */ }
     try { stopTpl = onSnapshot(doc(db, "config", "sendTemplate"), (snap) => { if (typeof snap.exists === "function" && snap.exists()) setTpl(snap.data()); }, () => {}); } catch { /* ignore */ }
     try {
       stopMine = onSnapshot(query(collection(db, COL), where("uid", "==", u.uid)),
@@ -68,7 +103,7 @@ export function initSpecs(app, u) {
   }
   emit();
 }
-export function endSpecs() { stopMine?.(); stopMine = null; stopTpl?.(); stopTpl = null; cloud = []; user = null; db = null; emit(); }
+export function endSpecs() { stopMine?.(); stopMine = null; stopTpl?.(); stopTpl = null; stopContacts?.(); stopContacts = null; cloud = []; user = null; db = null; emit(); }
 
 export function listSpecs() {
   const map = new Map();
@@ -133,7 +168,8 @@ export function productLines(ctx, pid) {
   return { rows, auto, connNote };
 }
 
-export function buildSummary(spec, tOverride) {
+export function buildSummary(spec, tOverride, cOverride) {
+  const cList = cOverride || contacts, ext = cOverride ? [] : extraTo;
   const ctx = ctxOf(spec);
   const erp = erpById(ctx.erp);
   const ids = selectedIds(ctx);
@@ -185,7 +221,7 @@ export function buildSummary(spec, tOverride) {
     erp: ctx.erpLabel || "", agent: spec.agent || spec.email || "", date: new Date().toLocaleDateString("he-IL"),
     type: TYPE_LABEL[ctx.type] || "",
   };
-  const SCOPES = { all: { label: "", lines: m, to: t.to }, api: { label: "פתיחת API", lines: G.api, to: t.toApi || t.to }, impl: { label: "סביבות עבודה", lines: G.impl, to: t.toImpl || t.to } };
+  const SCOPES = { all: { label: "", lines: m, to: recipients(t, "all", cList, ext) }, api: { label: "פתיחת API", lines: G.api, to: recipients(t, "api", cList, ext) }, impl: { label: "סביבות עבודה", lines: G.impl, to: recipients(t, "impl", cList, ext) } };
   const mails = {};
   for (const [k, sc] of Object.entries(SCOPES)) {
     const vv = { ...v, scope: sc.label };

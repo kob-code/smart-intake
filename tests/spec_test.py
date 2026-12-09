@@ -123,7 +123,7 @@ async def main():
         ok("existing: conn note", "לקוח קיים" in await pg.inner_text(".autos"))
         await pg.click("#q-next"); await pg.wait_for_timeout(800)
         q=await qs(pg); print(q)
-        ok("docserver: channels, attachments, docs, copy, source, signature", len(q)==6)
+        ok("docserver: channels, attachments, docs, copy, source, signature", len(q)==7 and "לא סטנדרטי" in q[-1])
         ok("channels no dk", await pg.locator('#qbox .q[data-q="channels"] .ch.dk').count()==0)
         await chip(pg,"channels","WhatsApp"); await chip(pg,"attachments","כן"); await chip(pg,"docs","חשבונית מס"); await chip(pg,"copy_true","לא")
         await chip(pg,"contact_source","לא שדה סטנדרט")
@@ -152,7 +152,9 @@ async def main():
         # settings
         await pg.click('.nv[data-nav="settings"]'); await pg.wait_for_timeout(300)
         ok("settings shows account", "agent@example.com" in await pg.inner_text("#set-email"))
-        await pg.uncheck("#set-remind"); await pg.click('.nv[data-nav="new"]'); await pg.wait_for_timeout(200)
+        ok("settings is a modal", await pg.is_visible("#set-backdrop") and await pg.evaluate("getComputedStyle(document.getElementById('view-settings')).position")=="fixed")
+        await pg.uncheck("#set-remind"); await pg.keyboard.press("Escape"); await pg.wait_for_timeout(150)
+        ok("modal closed by Escape", not await pg.is_visible("#view-settings"))
         ok("banner hidden after reminders off", await pg.locator("#banner.hidden").count()==1)
         await pg.click('.nv[data-nav="settings"]'); await pg.screenshot(path=f"{SP}/n10_settings.png")
         # תזכורת אחרי שמגדירים עדכון ישן

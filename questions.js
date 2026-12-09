@@ -228,6 +228,7 @@ export function screenFor(pid, ctx) {
     const owner = connOwner(ctx);
     if (owner) connNote = `חיבור: כפי שתועד ב-${productById(owner).name}`;
   }
+  qs.push(q("proc_notes", "notes", "הערות לתהליך לא סטנדרטי", { required: false, dk: false, hint: "כל דבר שחורג מהתהליך הרגיל במוצר הזה" }));
   return { questions: qs, auto, connNote };
 }
 

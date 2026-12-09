@@ -6,7 +6,7 @@ import { log, setCustomerGetter } from "./events.js";
 import { PRODUCTS, ERPS, productById, erpById, erpBase, erpLabel, subList, makeBadge, makeProductMark, TYPE_LABEL, supports, subLabel } from "./catalog.js";
 import { selectedIds, screenFor, screenComplete, pruneAnswers, SH_QUESTION, needsSH, getAnswer, setAnswer } from "./questions.js";
 import { renderQuestions } from "./qui.js";
-import { cancelSpecDoc, restoreSpecDoc, saveSpec, getSpec, newSpecId, buildSummary, productLines, mailtoFor, ctxOf, STATUS } from "./specs.js";
+import { getContacts, onContacts, getExtraRecipients, setExtraRecipients, CONTACT_ROLES, cancelSpecDoc, restoreSpecDoc, saveSpec, getSpec, newSpecId, buildSummary, productLines, mailtoFor, ctxOf, STATUS } from "./specs.js";
 
 const STORE = "si_flow";
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -409,6 +409,33 @@ function finish() {
   go(7, "fwd");
 }
 
+// אנשי קשר במסך הסיום: מי שמסומן מתווסף לכל מייל שנפתח מהאפיון הזה
+function paintContactPicker() {
+  const box = $("d-contacts");
+  const list = getContacts();
+  box.replaceChildren();
+  box.classList.toggle("hidden", !list.length);
+  if (!list.length) return;
+  const auto = new Set(list.filter((c) => c.role !== "none").map((c) => c.email.toLowerCase()));
+  const chosen = new Set(getExtraRecipients().map((x) => x.toLowerCase()));
+  box.append(Object.assign(document.createElement("div"), { className: "dc-t", textContent: "אנשי קשר: סמן כדי להוסיף לנמענים" }));
+  const row = document.createElement("div"); row.className = "dc-row";
+  for (const c of list) {
+    const on = chosen.has(c.email.toLowerCase());
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "dc" + (on ? " on" : "") + (auto.has(c.email.toLowerCase()) ? " auto" : "") });
+    b.title = c.email + (c.role !== "none" ? ` · נשלח אוטומטית: ${CONTACT_ROLES[c.role]}` : "");
+    b.append(Object.assign(document.createElement("b"), { textContent: c.name || c.email }), Object.assign(document.createElement("small"), { textContent: c.role !== "none" ? CONTACT_ROLES[c.role] : c.email }));
+    b.addEventListener("click", () => {
+      const cur = getExtraRecipients().filter((x) => x.toLowerCase() !== c.email.toLowerCase());
+      setExtraRecipients(on ? cur : [...cur, c.email]);
+      log("contact_toggled", { on: !on });
+      renderDone();
+    });
+    row.append(b);
+  }
+  box.append(row);
+}
+
 function renderDone() {
   const spec = specSnapshot();
   $("done-lead").textContent = `${state.name} · ${erpLabel(state)}`;
@@ -417,29 +444,31 @@ function renderDone() {
   $("done-status").classList.toggle("sent", sent);
   $("d-sent").classList.toggle("hidden", sent);
   const sm = buildSummary(spec);
-  const both = sm.groups.api.length > 0 && sm.groups.impl.length > 0;
-  $("d-mail").textContent = both ? "שלח הכל יחד" : (sent ? "פתיחת המייל שוב" : "פתיחת מייל למנהל");
-  $("d-mail-api").classList.toggle("hidden", !both);
-  $("d-mail-impl").classList.toggle("hidden", !both);
+  const hasApi = sm.groups.api.length > 0, hasImpl = sm.groups.impl.length > 0;
+  $("d-mail").textContent = "שלח הכל יחד";
+  const ba = $("d-mail-api"), bi = $("d-mail-impl");
+  ba.classList.remove("hidden"); bi.classList.remove("hidden");
+  ba.disabled = !hasApi; bi.disabled = !hasImpl;
+  ba.textContent = hasApi ? "שלח רק למנהל ה-API" : "אין פעולות למנהל ה-API";
+  bi.textContent = hasImpl ? "שלח רק למנהל המיישמים" : "אין פעולות למנהל המיישמים";
+  paintContactPicker();
   const tabs = $("d-ptabs"), pv = $("d-prev");
   const paintPrev = (scope) => {
     const mm = sm.mails[scope];
     pv.replaceChildren();
     const hd = document.createElement("div"); hd.className = "mp-h";
     const line = (k, val) => { const d = document.createElement("div"); d.append(Object.assign(document.createElement("b"), { textContent: k + " " }), document.createTextNode(val)); return d; };
-    if (mm.to) hd.append(line("אל:", mm.to));
+    hd.append(line("אל:", mm.to || "(לא הוגדר נמען, ייפתח מייל ריק)"));
     hd.append(line("נושא:", mm.subject));
     pv.append(hd, Object.assign(document.createElement("pre"), { textContent: mm.body }));
   };
   tabs.replaceChildren();
-  tabs.classList.toggle("hidden", !both);
-  if (both) {
-    const defs = [["all", "הכל יחד"], ["api", "מנהל ה-API"], ["impl", "מנהל המיישמים"]];
-    for (const [k, label] of defs) {
-      const b = Object.assign(document.createElement("button"), { type: "button", textContent: label, className: k === "all" ? "on" : "" });
-      b.addEventListener("click", () => { tabs.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); paintPrev(k); });
-      tabs.append(b);
-    }
+  tabs.classList.remove("hidden");
+  const defs = [["all", "הכל יחד"], ["api", "מנהל ה-API"], ["impl", "מנהל המיישמים"]];
+  for (const [k, label] of defs) {
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: label, className: k === "all" ? "on" : "" });
+    b.addEventListener("click", () => { tabs.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); paintPrev(k); });
+    tabs.append(b);
   }
   paintPrev("all");
   return spec;
@@ -634,11 +663,12 @@ function next2() {
 }
 
 function resetState() {
+  setExtraRecipients([]);
   Object.assign(state, { fromEdit: false, type: null, name: "", code: "", erp: null, erpDb: null, erpName: "", step: 1, products: new Set(), subs: {}, answers: {}, qi: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0, lastErp: null });
 }
 
 /* ---------- ממשק ציבורי ---------- */
-export function initFlow(h = {}) { hooks = { ...hooks, ...h }; bind(); }
+export function initFlow(h = {}) { hooks = { ...hooks, ...h }; bind(); onContacts(() => { if (state.step === 7) renderDone(); }); }
 
 function paintAll() {
   $("cust-name").value = state.name;
