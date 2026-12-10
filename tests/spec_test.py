@@ -130,7 +130,7 @@ async def main():
         ok("manager: mobile workspace with 5/2", "נהגים 5" in mb and "סדרנים 2" in mb)
         ok("manager: DocRelay printers 4", "מדפסות: 4" in mb)
         ok("manager: SH to send", "קבצי ה-SH" in mb)
-        ok("full spec included", "לקוח: חברת בדיקה" in mb and "תחנות: 3" in mb)
+        ok("mail has customer and link to spec", "לקוח: חברת בדיקה" in mb and "copy.html#" in mb)
         ok("no DocCycle line", "DocCycle" not in mb)
         await pg.click("#d-sent"); await pg.wait_for_timeout(400)
         ok("marked sent", "נשלח" == (await pg.inner_text("#done-status")).strip() and await pg.locator("#nav-badge.hidden").count()==1)
