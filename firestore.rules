@@ -18,6 +18,13 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // סימון "נבדק" לנקודות החשובות: רק המנהל
+    match /reviews/{eventId} {
+      allow read, write: if request.auth != null
+                  && request.auth.token.email_verified == true
+                  && request.auth.token.email in ['kobi6855@gmail.com'];
+    }
+
     // אנשי קשר אישיים (ישן, נשאר לקריאה לצורך מעבר)
     match /userContacts/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;

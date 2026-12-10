@@ -1,0 +1,30 @@
+import asyncio
+exec(open("/tmp/claude-0/s/222425493625/scratchpad/new_test.py").read().split("async def main")[0])
+async def main():
+    async with async_playwright() as p:
+        b,pg=await start(p,"priority")
+        # סוכן עושה התלבטויות באפיון אמיתי
+        await pg.click("#cust-next"); await pg.wait_for_timeout(400); await pg.click('.step[data-step="3"]'); await pg.wait_for_timeout(700)
+        await pg.click('.tile[data-id="smadar"] .tbtn'); await pg.click('.tile[data-id="docrelay"] .tbtn'); await pg.click('.tile[data-id="docrelay"] .tbtn'); await pg.click("#prod-next"); await pg.wait_for_timeout(700)
+        await pg.fill('#qwin .num','2'); await pg.press('#qwin .num','Tab'); await pg.click("#qwin .qw-next"); await pg.wait_for_timeout(400)
+        await pg.locator("#qwin .ch",has_text="כן").first.click(); await pg.wait_for_timeout(500)
+        await pg.click("#qwin .qw-prev"); await pg.wait_for_timeout(400)
+        await pg.locator("#qwin .ch",has_text="לא").first.click(); await pg.wait_for_timeout(500)
+        await pg.locator("#qwin .ch.dk").first.click(); await pg.wait_for_timeout(500)
+        await pg.wait_for_timeout(500)
+        # המנהל
+        await pg.evaluate("window.__set(null)"); await pg.wait_for_timeout(300)
+        await pg.evaluate("window.__email='kobi6855@gmail.com'; window.__set({displayName:'קובי',email:'kobi6855@gmail.com',uid:'u1'})"); await pg.wait_for_timeout(800)
+        for _ in range(3): await pg.click(".sitebar .bsd")
+        await pg.wait_for_timeout(800)
+        print("tab on:", await pg.inner_text(".atab.on"), "| stat:", await pg.inner_text("#st-hes"))
+        print("bar:", await pg.inner_text(".pt-bar b"))
+        print("rows:", await pg.eval_on_selector_all(".pt-card .pt .pt-body","e=>e.map(x=>x.innerText.split(String.fromCharCode(10)).join(' | '))"))
+        await pg.set_viewport_size({"width":1200,"height":900}); await pg.screenshot(path="/tmp/eml/pts.png", full_page=True)
+        await pg.locator(".pt input[type=checkbox]").first.check(); await pg.wait_for_timeout(300)
+        print("after one check stat:", await pg.inner_text("#st-hes"), "rv:", await pg.evaluate("Object.keys(window.__rv).length"))
+        await pg.click(".pt-head .btn2"); await pg.wait_for_timeout(300)
+        print("after all:", await pg.inner_text(".pt-bar b"), "| empty:", await pg.locator(".admin-empty").count())
+        print("errs", pg.errs)
+        await b.close()
+asyncio.run(main())

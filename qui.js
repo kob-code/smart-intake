@@ -1,5 +1,5 @@
 // ציור השאלות של מוצר אחד. כל שינוי שמשפיע על השאלות מצייר מחדש את המסך.
-import { screenFor, getAnswer, setAnswer, answered, arr, pruneAnswers } from "./questions.js";
+import { screenFor, getAnswer, setAnswer, answered, arr, pruneAnswers, formatAnswer } from "./questions.js";
 import { log } from "./events.js";
 
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -32,9 +32,10 @@ export function renderQuestions(box, pid, pname, ctx, { onChange, only = null })
 
 function commit(ctx, pid, pname, qq, prev, v, onChange, redraw, rerender = true) {
   setAnswer(ctx, pid, qq, v);
-  if (v === "dk") log("answer_dk", { product: pname, q: qq.label }, { hesitation: true });
+  const fa = (x) => { try { return String(formatAnswer(qq, x) || "").slice(0, 160); } catch { return ""; } };
+  if (v === "dk") log("answer_dk", { product: pname, pid, qid: qq.id, q: qq.label, from: answered(prev) && prev !== "dk" ? fa(prev) : "" }, { hesitation: true });
   else if (answered(prev) && prev !== "dk" && JSON.stringify(prev) !== JSON.stringify(v) && qq.type !== "number" && qq.type !== "text" && qq.type !== "notes")
-    log("answer_changed", { product: pname, q: qq.label }, { hesitation: true });
+    log("answer_changed", { product: pname, pid, qid: qq.id, q: qq.label, from: fa(prev), to: answered(v) ? fa(v) : "(בוטלה)" }, { hesitation: true });
   else if (!answered(prev) && answered(v) && qq.type !== "number" && qq.type !== "text" && qq.type !== "notes")
     log("answer", { product: pname, q: qq.label });
   pruneAnswers(ctx);

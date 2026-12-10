@@ -21,7 +21,7 @@ let transitionTimer = null;
 let bound = false;
 let hooks = { onSpecChange: () => {}, toast: () => {}, onSignOut: () => {} };
 
-setCustomerGetter(() => ({ type: state.type, name: state.name, code: state.code, erp: state.erp, erpDb: state.erpDb, erpName: state.erpName }));
+setCustomerGetter(() => ({ type: state.type, name: state.name, code: state.code, erp: state.erp, erpDb: state.erpDb, erpName: state.erpName, specId: state.specId }));
 const ctx = () => ({ type: state.type, erp: erpBase(state.erp), zoom: state.erp === "priorityzoom", erpLabel: erpLabel(state), products: state.products, subs: state.subs, answers: state.answers });
 const subName = subLabel;
 
@@ -475,7 +475,10 @@ function qNext() {
 }
 function qPrev() {
   if (busy) return;
-  log("back", { from: 5 }, { hesitation: true });
+  try {
+    const pid = ids5()[state.qi]; const qq = screenFor(pid, ctx()).questions[state.wq];
+    log("back", { from: 5, product: productById(pid)?.name, q: qq?.label || "" }, { hesitation: true });
+  } catch { log("back", { from: 5 }, { hesitation: true }); }
   if (state.wq > 0) { state.wq--; save(); renderQ(-1); return; }
   if (state.qi > 0) { state.qi--; state.wq = -1; save(); renderQ(-1); }
   else go(4, "back");

@@ -248,6 +248,16 @@ export function watchAllSpecs(cb) {
     (e) => cb([], e));
 }
 
+// סימוני "נבדק" של המנהל לנקודות החשובות
+export function watchReviews(cb) {
+  if (!db) return () => {};
+  return onSnapshot(collection(db, "reviews"), (snap) => cb(new Set(snap.docs.map((d) => d.id)), null), (e) => cb(new Set(), e));
+}
+export async function setReviewed(ids, on) {
+  if (!db) throw new Error("no-db");
+  await Promise.all(ids.map((id) => (on ? setDoc(doc(db, "reviews", id), { by: user?.email || "", ms: Date.now() }) : deleteDoc(doc(db, "reviews", id)))));
+}
+
 export const STATUS = { draft: "טיוטה", completed: "הושלם, לא נשלח", sent: "נשלח", cancelled: "בוטל" };
 export const isUnsent = (s) => s.status === "completed" && !s.cancelled;
 

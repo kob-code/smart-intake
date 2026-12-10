@@ -46,7 +46,7 @@ export function log(type, data = {}, { hesitation = false } = {}) {
 function safeCustomer() {
   try {
     const c = getCustomer() || {};
-    return { type: c.type ?? null, name: c.name ?? "", code: c.code ?? "", erp: c.erp ?? null };
+    return { type: c.type ?? null, name: c.name ?? "", code: c.code ?? "", erp: c.erp ?? null, specId: c.specId ?? null };
   } catch { return {}; }
 }
 

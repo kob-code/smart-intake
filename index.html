@@ -724,7 +724,7 @@
     .panel .card.set-list, .panel .card.set-acct, #signout, .ver { max-width: 560px; }
     .toast { bottom: 28px; left: calc(50% - 135px); }
     #admin-view > * { grid-column: 2; max-width: 980px; margin-inline: auto; width: 100%; padding-inline: 36px; }
-    #admin-view { grid-template-columns: minmax(0, 1fr); }
+    #admin-view { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; align-content: start; }
     #admin-view > * { grid-column: 1; }
   }
 
@@ -970,6 +970,33 @@
   .cp-btn:hover { border-color: var(--primary); }
   .cp-btn.done { border-color: #2c9a5b; background: #eefaf2; }
   .cp-btn.done small::after { content: " · הועתק"; color: #2c7a4b; font-weight: 700; }
+  /* נקודות חשובות */
+  .pt-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 2px 12px; }
+  .pt-card { background: #fff; border-radius: 14px; box-shadow: 0 0 0 1px rgba(30,70,140,.08); margin: 0 0 12px; overflow: hidden; }
+  .pt-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; background: #f6f9fd; border-bottom: 1px solid var(--hair); }
+  .pt-head .btn2 { width: auto !important; margin: 0 !important; flex: none; }
+  .pt-h1 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pt-h1 b { font-size: 16px; }
+  .pt-h2 { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .pt-list { list-style: none; margin: 0; padding: 0; }
+  .pt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-top: 1px solid #eef2f8; }
+  .pt:first-child { border-top: 0; }
+  .pt input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: #2c9a5b; }
+  .pt.done { opacity: .55; }
+  .pt-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
+  .pt-l1 { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .pt-what { font-weight: 700; }
+  .pt-tm { color: var(--muted); font-size: 12px; margin-inline-start: auto; }
+  .pt-cat { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 99px; flex: none; }
+  .c-dk { background: #fde8e8; color: #b42318; }
+  .c-chg { background: #fff3df; color: #a15c00; }
+  .c-nav { background: #eef2f8; color: #4b5b78; }
+  .pt-detail { font-size: 13px; color: #33456e; }
+  .pt-final { font-size: 13px; background: #eefaf2; color: #1f6b40; border-radius: 8px; padding: 4px 10px; justify-self: start; }
+  .pt-final.warn { background: #fde8e8; color: #b42318; }
+  .pt-final.gone { background: #eef2f8; color: #4b5b78; }
+  .pt.nav summary { cursor: pointer; list-style: none; }
+  .pt-navlist { font-size: 13px; color: #33456e; display: grid; gap: 3px; padding: 6px 0 2px; }
 </style>
 </head>
 <body>
@@ -1240,16 +1267,17 @@
   <div class="stats">
     <div><b id="st-sessions">0</b><span>סשנים</span></div>
     <div><b id="st-events">0</b><span>אירועים</span></div>
-    <div class="warn"><b id="st-hes">0</b><span>נקודות חשובות</span></div>
+    <div class="warn"><b id="st-hes">0</b><span>נקודות לבדיקה</span></div>
     <div class="bad"><b id="st-err">0</b><span>שגיאות</span></div>
   </div>
   <div class="atabs" role="tablist">
-    <button class="atab on" data-tab="sessions" type="button" role="tab">לפי סשן</button>
+    <button class="atab on" data-tab="points" type="button" role="tab">נקודות חשובות</button>
+    <button class="atab" data-tab="sessions" type="button" role="tab">לפי סשן</button>
     <button class="atab" data-tab="feed" type="button" role="tab">יומן חי</button>
     <button class="atab" data-tab="specs" type="button" role="tab">אפיונים</button>
     <button class="atab" data-tab="templates" type="button" role="tab">תבניות שליחה</button>
   </div>
-  <div class="afilters">
+  <div class="afilters" id="admin-filters">
     <button class="achip on" data-f="all" type="button">הכול</button>
     <button class="achip" data-f="hes" type="button">נקודות חשובות</button>
     <button class="achip" data-f="err" type="button">שגיאות</button>

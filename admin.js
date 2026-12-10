@@ -1,6 +1,8 @@
 // ממשק המנהל: יומן האירועים של כל הסוכנים, בזמן אמת. מוצג רק למנהל.
 import { isAdmin, watchEvents } from "./events.js";
-import { watchAllSpecs, STATUS, DEFAULT_TEMPLATE, TEMPLATE_PRESETS, getTemplate, saveTemplate, buildSummary } from "./specs.js";
+import { watchAllSpecs, STATUS, DEFAULT_TEMPLATE, TEMPLATE_PRESETS, getTemplate, saveTemplate, buildSummary, ctxOf, watchReviews, setReviewed } from "./specs.js";
+import { screenFor, getAnswer, formatAnswer } from "./questions.js";
+import { PRODUCTS } from "./catalog.js";
 
 const $ = (id) => document.getElementById(id);
 const STEP_NAMES = { 1: "סוג לקוח", 2: "פרטי לקוח", 3: "מעבר", 4: "בחירת מוצרים", 5: "שאלות המוצרים", 6: "סיכום", 7: "סיום" };
@@ -8,7 +10,10 @@ const TYPE_NAMES = { new: "לקוח חדש", existing: "לקוח קיים" };
 
 let stop = null;
 let all = [];
-let tab = "sessions";      // sessions | feed
+let tab = "points";        // points | sessions | feed | specs | templates
+let reviewed = new Set();
+let stopReviews = null;
+let onlyOpen = true;       // בנקודות החשובות: רק מה שעוד לא נבדק
 let filter = "all";        // all | hes | err
 let agent = "";            // "" = כולם
 let lastError = null;
@@ -123,7 +128,7 @@ function paintStats(events) {
   const set = (id, n) => { $(id).textContent = String(n); };
   set("st-sessions", sessions.size);
   set("st-events", events.length);
-  set("st-hes", events.filter((e) => e.hesitation).length);
+  set("st-hes", events.filter((e) => e.hesitation && !reviewed.has(e.id)).length);
   set("st-err", events.filter((e) => e.type === "error").length);
 }
 
@@ -149,6 +154,157 @@ function eventRow(ev, withAgent) {
   if (ev.hesitation) body.append(el("em", "", " · נקודה חשובה"));
   row.append(body);
   return row;
+}
+
+/* ---------- נקודות חשובות: מסודרות לפי לקוח, עם מה השתנה והתשובה הסופית ---------- */
+const CAT = {
+  answer_dk: { label: "לא יודע", cls: "c-dk", w: 3 },
+  answer_changed: { label: "שינה תשובה", cls: "c-chg", w: 2 },
+  spec_cancelled: { label: "ביטל אפיון", cls: "c-dk", w: 3 },
+  product_deselected: { label: "הוריד מוצר", cls: "c-chg", w: 2 },
+  erp_changed: { label: "שינה ERP", cls: "c-chg", w: 2 },
+  erp_dismissed: { label: "התלבט ב-ERP", cls: "c-nav", w: 1 },
+  type_changed: { label: "שינה סוג לקוח", cls: "c-chg", w: 2 },
+  sub_changed: { label: "שינה סוג מוצר", cls: "c-chg", w: 2 },
+};
+const NAV = new Set(["back", "summary_edit", "customer_edit", "products_edit"]);
+const norm = (t) => String(t || "").replace(/[?:*\s]+$/g, "").trim();
+
+function specFor(ev) {
+  const c = ev.customer || {};
+  if (c.specId) { const s = allSpecs.find((x) => x.id === c.specId); if (s) return s; }
+  if (!c.name) return null;
+  return allSpecs.filter((x) => x.uid === ev.uid && x.customer?.name === c.name && (!c.code || x.customer?.code === c.code))
+    .sort((a, b) => (b.updatedMs || 0) - (a.updatedMs || 0))[0] || null;
+}
+// התשובה כפי שהיא עכשיו באפיון, כדי לראות אם ההתלבטות נגמרה בתשובה סבירה
+function finalAnswer(ev, spec) {
+  const d = ev.data || {};
+  if (!spec || !d.q) return null;
+  try {
+    const ctx = ctxOf(spec);
+    const pid = d.pid || PRODUCTS.find((p) => p.name === d.product)?.id;
+    if (!pid || !spec.products?.includes(pid)) return { text: "המוצר לא נשאר באפיון", gone: true };
+    const qq = screenFor(pid, ctx).questions.find((x) => (d.qid ? x.id === d.qid : norm(x.label) === norm(d.q)));
+    if (!qq) return { text: "השאלה לא רלוונטית יותר באפיון", gone: true };
+    const v = getAnswer(ctx, pid, qq);
+    return { text: formatAnswer(qq, v) || "לא נענתה", dk: v === "dk" || v === undefined };
+  } catch { return null; }
+}
+function pointText(ev) {
+  const d = ev.data || {};
+  const what = d.q ? `${iso(d.product)} · ${iso(d.q)}` : describe(ev);
+  let detail = "";
+  if (ev.type === "answer_changed" && (d.from || d.to)) detail = `היה: ${iso(d.from || "?")}  ←  שונה ל: ${iso(d.to || "?")}`;
+  else if (ev.type === "answer_dk" && d.from) detail = `לפני כן ענה: ${iso(d.from)}`;
+  else if (ev.type === "erp_changed") detail = `${iso(d.fromName)} ← ${iso(d.name)}`;
+  else if (ev.type === "type_changed") detail = `${TYPE_NAMES[d.from] || d.from} ← ${TYPE_NAMES[d.to] || d.to}`;
+  else if (ev.type === "sub_changed") detail = `${iso(d.fromName)} ← ${iso(d.name)}`;
+  return { what: d.q ? what : describe(ev), detail };
+}
+
+function renderPoints(listEl) {
+  const evs = all.filter((e) => e.hesitation && (!agent || e.uid === agent));
+  const groups = new Map();
+  for (const ev of evs) {
+    const c = ev.customer || {};
+    const k = c.specId || (c.name ? `${ev.uid}|${c.name}|${c.code || ""}` : `s|${ev.sessionId}`);
+    if (!groups.has(k)) groups.set(k, { key: k, events: [], customer: c, agent: ev.agent || ev.email || "?", uid: ev.uid });
+    const g = groups.get(k);
+    g.events.push(ev);
+    if (c.name && !g.customer.name) g.customer = c;
+  }
+  let list = [...groups.values()].map((g) => {
+    g.events.sort((a, b) => a.ms - b.ms);
+    g.last = g.events[g.events.length - 1].ms;
+    g.main = g.events.filter((e) => !NAV.has(e.type));
+    g.nav = g.events.filter((e) => NAV.has(e.type));
+    g.open = g.main.filter((e) => !reviewed.has(e.id)).length + (g.nav.some((e) => !reviewed.has(e.id)) ? 1 : 0);
+    g.spec = specFor(g.events[g.events.length - 1]);
+    return g;
+  });
+  if (onlyOpen) list = list.filter((g) => g.open);
+  list.sort((a, b) => b.last - a.last);
+
+  const frag = document.createDocumentFragment();
+  const bar = el("div", "pt-bar");
+  const tg = el("label", "tgl");
+  const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = onlyOpen;
+  cb.addEventListener("change", () => { onlyOpen = cb.checked; render(); });
+  tg.append(cb, document.createTextNode(" רק מה שעוד לא נבדק"));
+  const totalOpen = [...groups.values()].reduce((n, g) => n + g.open, 0);
+  bar.append(el("b", "", totalOpen ? `${totalOpen} נקודות לבדיקה ב-${[...groups.values()].filter((g) => g.open).length} אפיונים` : "הכל נבדק"), tg);
+  frag.append(bar);
+  if (!list.length) { frag.append(el("p", "admin-empty", onlyOpen ? "אין נקודות שמחכות לבדיקה" : "אין נקודות חשובות")); listEl.replaceChildren(frag); return; }
+
+  const mark = async (ids, on, btn) => {
+    if (btn) btn.disabled = true;
+    ids.forEach((id) => (on ? reviewed.add(id) : reviewed.delete(id)));
+    render();
+    try { await setReviewed(ids, on); } catch (e) {
+      ids.forEach((id) => (on ? reviewed.delete(id) : reviewed.add(id))); render();
+      alert(e?.code === "permission-denied" ? "אין הרשאה לשמור סימון. כללי Firestore עוד לא עודכנו." : "השמירה נכשלה");
+    }
+  };
+
+  for (const g of list) {
+    const c = g.customer;
+    const card = el("article", "pt-card");
+    const head = el("div", "pt-head");
+    const h1 = el("div", "pt-h1");
+    h1.append(el("b", "", c.name ? `${c.name}${c.code ? ` (${c.code})` : ""}` : "בלי שם לקוח"));
+    if (g.spec) h1.append(el("span", `pill ${g.spec.cancelled ? "cancelled" : g.spec.status}`, g.spec.cancelled ? "בוטל" : (STATUS[g.spec.status] || g.spec.status)));
+    const h2 = el("div", "pt-h2", `${g.agent} · ${dayLabel(g.last)} ${hhmmss(g.last)}${g.spec?.products?.length ? ` · ${g.spec.products.map((p) => PRODUCTS.find((x) => x.id === p)?.name || p).join(", ")}` : ""}`);
+    const all1 = el("button", "btn2 sm", g.open ? "סמן הכל כנבדק" : "החזר לבדיקה"); all1.type = "button";
+    all1.addEventListener("click", () => mark(g.events.map((e) => e.id), !!g.open, all1));
+    head.append(el("div", "", ""), all1);
+    head.firstChild.append(h1, h2);
+    card.append(head);
+
+    const ul = el("ul", "pt-list");
+    const rows = [...g.main].sort((a, b) => (CAT[b.type]?.w || 1) - (CAT[a.type]?.w || 1) || a.ms - b.ms);
+    for (const ev of rows) {
+      const done = reviewed.has(ev.id);
+      const li = el("li", "pt" + (done ? " done" : ""));
+      const chk = document.createElement("input"); chk.type = "checkbox"; chk.checked = done; chk.setAttribute("aria-label", "נבדק");
+      chk.addEventListener("change", () => mark([ev.id], chk.checked));
+      const cat = CAT[ev.type] || { label: "נקודה", cls: "c-nav" };
+      const { what, detail } = pointText(ev);
+      const body = el("div", "pt-body");
+      const l1 = el("div", "pt-l1");
+      l1.append(el("span", `pt-cat ${cat.cls}`, cat.label), el("span", "pt-what", what), el("span", "pt-tm", hhmmss(ev.ms)));
+      body.append(l1);
+      if (detail) body.append(el("div", "pt-detail", detail));
+      const fin = finalAnswer(ev, g.spec);
+      if (fin) {
+        const f = el("div", "pt-final" + (fin.dk ? " warn" : "") + (fin.gone ? " gone" : ""));
+        f.append(el("span", "", "התשובה באפיון: "), el("b", "", fin.text));
+        body.append(f);
+      }
+      li.append(chk, body);
+      ul.append(li);
+    }
+    if (g.nav.length) {
+      const li = el("li", "pt nav" + (g.nav.every((e) => reviewed.has(e.id)) ? " done" : ""));
+      const chk = document.createElement("input"); chk.type = "checkbox"; chk.checked = g.nav.every((e) => reviewed.has(e.id)); chk.setAttribute("aria-label", "נבדק");
+      chk.addEventListener("change", () => mark(g.nav.map((e) => e.id), chk.checked));
+      const det = el("details", "pt-body");
+      const sm = el("summary", "pt-l1");
+      sm.append(el("span", "pt-cat c-nav", "חזרות ועריכות"), el("span", "pt-what", `${g.nav.length} פעמים חזר אחורה או ערך`));
+      det.append(sm);
+      const inner = el("div", "pt-navlist");
+      for (const ev of g.nav) {
+        const d = ev.data || {};
+        inner.append(el("div", "", `${hhmmss(ev.ms)}  ${describe(ev)}${d.q ? ` (בשאלה: ${d.product ? d.product + " · " : ""}${d.q})` : ""}`));
+      }
+      det.append(inner);
+      li.append(chk, det);
+      ul.append(li);
+    }
+    card.append(ul);
+    frag.append(card);
+  }
+  listEl.replaceChildren(frag);
 }
 
 /* ---------- תבניות שליחה ---------- */
@@ -234,6 +390,8 @@ function render() {
   const events = all.filter((e) => !agent || e.uid === agent);
   paintStats(events);
   paintAgents(all);
+  $("admin-filters")?.classList.toggle("hidden", tab === "points");
+  if (tab === "points") { renderPoints(listEl); return; }
 
   if (tab === "specs") {
     if (specsErr) { listEl.replaceChildren(el("p", "admin-empty", specsErr.code === "permission-denied" ? "אין הרשאה לקרוא אפיונים. כללי Firestore החדשים עדיין לא פורסמו." : "לא ניתן לטעון אפיונים: " + (specsErr.code || "שגיאה"))); return; }
@@ -313,9 +471,11 @@ function showAdmin(on) {
     stop = watchEvents((events, err) => { all = events; lastError = err; render(); });
     stopSpecs?.();
     stopSpecs = watchAllSpecs((list, err) => { allSpecs = list; specsErr = err; render(); });
+    stopReviews?.();
+    stopReviews = watchReviews((set) => { reviewed = set; render(); });
     render();
   } else {
-    stop?.(); stop = null; stopSpecs?.(); stopSpecs = null;
+    stop?.(); stop = null; stopSpecs?.(); stopSpecs = null; stopReviews?.(); stopReviews = null;
   }
 }
 
