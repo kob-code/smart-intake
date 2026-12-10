@@ -383,7 +383,7 @@ export function buildSummary(spec, tOverride) {
     else if (!quiet && (k !== "all" || t.showActions)) blocks.push(fillTpl(t.noActions, vv));
     if (withFull) blocks.push([fillTpl(t.fullTitle, vv), "", ...mailBody, ...shRow.map(([a, b]) => `${a}: ${b}`)].join("\n").trim());
     const link = shareUrl(spec);
-    if (link) blocks.push(`להעתקת האפיון והחלקים לכל אחד:\n${link}`);
+    if (link) blocks.push(`קישור לאפיון (צפייה והעתקה):\n${link}`);
     if (sig) blocks.push(sig);
     mails[k] = {
       to: (sc.to || "").trim(),
@@ -434,6 +434,8 @@ export async function publishShare(spec) {
   await setDoc(doc(db, "shares", spec.shareToken), {
     uid: user.uid, customer: spec.customer.name || "", agent: sm.agent || "",
     copies: sm.copies.map(({ k, label, text, html }) => ({ k, label, text, html })),
+    // האפיון עצמו, מעוצב כמו במייל (בלי כפתור הקישור, כדי שלא יפנה לעצמו)
+    specHtml: buildSummary({ ...spec, shareToken: null }).mails.all.html,
     createdMs: Date.now(), expiresMs: Date.now() + SHARE_DAYS * 864e5,
   });
   return true;
@@ -481,7 +483,7 @@ ${items.join("")}`;
 <p style="${F}font-size:14px;color:#1b2b45;margin:0 0 16px">${br(intro)}</p>
 ${infoHtml}
 ${secHtml}${noActions ? `<p style="${F}font-size:14px;color:#5a6b85">${esc(noActions)}</p>` : ""}
-${link ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0 4px"><tr><td style="background:#0b7ec4;border-radius:8px"><a href="${link}" target="_blank" style="${F}display:inline-block;padding:11px 22px;color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none">&#128203; העתקת האפיון</a></td><td style="${F}font-size:13px;color:#5a6b85;padding-right:12px">נפתח דף עם כפתור העתקה לכל חלק: אפיון מלא, ללקוח ולכל אחד</td></tr></table>` : ""}${fullHtml}
+${link ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0 4px"><tr><td style="background:#0b7ec4;border-radius:8px"><a href="${link}" target="_blank" style="${F}display:inline-block;padding:11px 22px;color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none">&#128203; פתיחת האפיון</a></td><td style="${F}font-size:13px;color:#5a6b85;padding-right:12px">צפייה באפיון בדפדפן, עם כפתור העתקה לכל חלק</td></tr></table>` : ""}${fullHtml}
 ${sigHtml}
 </td></tr></table></td></tr></table></body></html>`;
 }

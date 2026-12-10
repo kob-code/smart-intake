@@ -100,6 +100,6 @@ async def main():
         await cp.goto(f"http://127.0.0.1:8772/copy.html#{tok[0]}"); await cp.wait_for_timeout(1200)
         print("copy page cards:", await cp.eval_on_selector_all(".card-h b","e=>e.map(x=>x.textContent)"), cperr)
         await cp.click(".card .copy"); await cp.wait_for_timeout(200); print("copied btn:", await cp.inner_text(".card .copy"))
-        await cp.set_viewport_size({"width":390,"height":800}); await cp.screenshot(path="copypage.png", full_page=True)
+        await cp.set_viewport_size({"width":1100,"height":800}); await cp.wait_for_timeout(500); await cp.screenshot(path="copypage.png", full_page=True)
         print("errs",pg.errs); await b.close()
 asyncio.run(main())
