@@ -163,7 +163,7 @@ main{padding:clamp(20px,3vw,40px) 0 60px}
     <button class="tile needai" data-act="chat"><div class="ic" style="background:var(--blue)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M3 7h12v10H3zM15 11l6-4v10l-6-4"/></svg></div><b>שיחה עם לני</b><span>שיחה קולית אמיתית, עם אוזנייה או בלי</span></button>
     <button class="tile" data-act="cards"><div class="ic" style="background:var(--sun)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#14163a" stroke-width="2.4"><rect x="3" y="6" width="14" height="14" rx="3"/><path d="M7 3h11a3 3 0 0 1 3 3v11"/></svg></div><b>כרטיסיות</b><span id="cardsSub">חזרה חכמה על מילים</span></button>
     <button class="tile" data-act="pron"><div class="ic" style="background:var(--coral)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div><b>הגייה</b><span>מאזינים, אומרים בקול ומקבלים ציון</span></button>
-    <button class="tile" data-act="games"><div class="ic" style="background:#ff9f6b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#14163a" stroke-width="2.2" stroke-linecap="round"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.5" r="1" fill="#14163a"/><circle cx="18" cy="14" r="1" fill="#14163a"/></svg></div><b>משחקים</b><span>5 משחקים שמלמדים בלי שמרגישים</span></button>
+    <button class="tile" data-act="games"><div class="ic" style="background:#ff9f6b"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#14163a" stroke-width="2.2" stroke-linecap="round"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.5" r="1" fill="#14163a"/><circle cx="18" cy="14" r="1" fill="#14163a"/></svg></div><b>משחקים</b><span>7 משחקים שמלמדים בלי שמרגישים</span></button>
     <button class="tile" data-act="prog"><div class="ic" style="background:var(--okbg)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><b>ההתקדמות שלי</b><span>רמה, מילים, ציונים וחוות דעת</span></button>
   </div>
 </section>
@@ -314,6 +314,8 @@ details.tr summary{cursor:pointer;font-weight:700;padding:6px 0}
 .balloons svg{width:30px;height:46px;transition:opacity .3s,transform .3s}.balloons svg.pop{opacity:.12;transform:scale(.7)}
 .choice.flash-ok{background:var(--okbg);border-color:var(--ok)}
 #gmBody.arcBody{padding:0;overflow:hidden;border-radius:20px}
+html.arcLock,html.arcLock body{overflow:hidden;overscroll-behavior:none;height:100%}
+html.arcLock main{padding-bottom:0}
 .arcwrap{position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
 .arcwrap canvas{display:block;width:100%;cursor:crosshair}
 .arcTop{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.94);color:#14163a;border-radius:999px;padding:4px 6px 4px 18px;font-weight:800;font-size:clamp(20px,5.5vw,28px);box-shadow:0 6px 18px rgba(0,0,0,.25);white-space:nowrap;max-width:92%}
@@ -603,7 +605,7 @@ function withTimeout(pr,ms){return Promise.race([pr,new Promise((_,r)=>setTimeou
 async function loadProfiles(){
   if(db&&uid){try{profiles=await withTimeout(db.list(),10000);store='db';return}catch(e){toast('לא הצלחתי לטעון את הפרופילים מהשרת')}}
   store='local';profiles=readLocal()}
-async function loadTeach(p){TEACH={notes:[],tasks:[]};if(!fb||!uid)return;try{const t=await fb.getTeacher(uid,p.id);if(t)TEACH={notes:t.notes||[],tasks:t.tasks||[]}}catch(e){}}
+async function loadTeach(p){TEACH={notes:[],tasks:[]};if(authMode==='student'&&fb){try{const t=await fb.getTeacher();if(t)TEACH={notes:t.notes||[],tasks:t.tasks||[]}}catch(e){}return}if(!fb||!uid)return;try{const t=await fb.getTeacher(uid,p.id);if(t)TEACH={notes:t.notes||[],tasks:t.tasks||[]}}catch(e){}}
 function openTasks(p){return(TEACH.tasks||[]).filter(t=>t.active!==false&&!(p.taskDone&&p.taskDone[t.id]))}
 function teacherTxt(p){const t=openTasks(p);return t.length?'Instructions from the human teacher for this student (follow them): '+t.map(x=>x.text).join(' | ')+'.':''}
 
@@ -748,7 +750,7 @@ const VIEWS=['pick','new','home','lesson','cards','pron','chat','prog','set','ad
 let curView='pick',navPop=false;
 let lastShowAt=0;
 function show(v){if(v!==curView)lastShowAt=Date.now();if(v!==curView&&!navPop){try{history.pushState({v},'')}catch(e){}}curView=v;const hb=$('#homeBtn');if(hb)hb.hidden=!cur||v==='home';if(v!=='chat'&&CALL.on)endCall();if(v!=='game')stopGame();VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$('#hero').hidden=!['pick','new','home'].includes(v);window.scrollTo(0,0)}
-function topBar(){$('#homeBtn').hidden=!cur||curView==='home';const inn=authMode==='in';$('#outBtn').hidden=!inn;$('#admBtn').hidden=!(inn&&isAdmin);$('#setBtn').hidden=!(isAdmin||authMode==='local'||authMode==='out');
+function topBar(){$('#homeBtn').hidden=!cur||curView==='home';if(authMode==='student'){['#outBtn','#admBtn','#setBtn','#swBtn'].forEach(q=>$(q).hidden=true);$('#whoName').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall();return}const inn=authMode==='in';$('#outBtn').hidden=!inn;$('#admBtn').hidden=!(inn&&isAdmin);$('#setBtn').hidden=!(isAdmin||authMode==='local'||authMode==='out');
   $('#whoName').hidden=$('#swBtn').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall()}
 function renderHero(){const p=cur;topBar();
   if(!p){$('#heroTitle').textContent='היי, אני לני';$('#heroSay').textContent='אני המורה שלך לאנגלית. קודם כל, מי לומד איתי היום?';$('#heroStats').hidden=true;return}
@@ -762,9 +764,10 @@ function greet(p){const h=new Date().getHours(),n=p.name,st=streakNow(p),tx=toda
   if(openTasks(p).length)return `${hi}, ${n}! השארתי לך משימה מיוחדת מהמורה. מתחילים בה?`;
   if(tx>=GOAL)return `${hi}, ${n}! עמדת ביעד היומי. עוד סיבוב? אני לא אגיד לאף אחד שהתמכרת.`;
   if(st>=3)return `${hi}, ${n}! ${st} ימים ברצף. ממשיכים לשמור על השרשרת?`;
+  if(p.allow&&!p.allow.includes('lesson')&&!p.allow.includes('chat'))return p.age==='kid'?`היי ${n}! בוא/י נשחק ונלמד מילים חדשות באנגלית!`:`${hi}, ${n}! מוכנים לשחק ולתרגל?`;
   if(!p.lessons)return p.age==='kid'?`היי ${n}! אני לני. בוא/י נתחיל בשיעור קצרצר, מבטיחה שיהיה כיף.`:`נעים מאוד, ${n}! נתחיל בשיעור קצר בקל, ואני אתאים את עצמי אלייך תוך כדי.`;
   return pick([`${hi}, ${n}! חמש דקות של אנגלית?`,`${hi}, ${n}! מוכנים להתקדם עוד קצת?`,`Welcome back, ${n}! ממשיכים מאיפה שהפסקנו.`])}
-function renderPick(){cur=null;TEACH={notes:[],tasks:[]};renderHero();
+function renderPick(){if(authMode==='student'&&profiles[0]){cur=profiles[0];renderHome();return}cur=null;TEACH={notes:[],tasks:[]};renderHero();
   if(authMode==='loading'&&PCACHE.length){$('#pickList').innerHTML=PCACHE.map((p,i)=>`<button class="pcard" data-act="open" data-id="${esc(p.id)}"><span class="av" style="background:${AVC[i%AVC.length]}">${esc(String(p.name).slice(0,1))}</span><span><b>${esc(p.name)}</b><small>רמה ${LV[p.lvl]||'A1'} · ${p.xp||0} נק'</small></span></button>`).join('');$('#storeNote').textContent='';show('pick');return}
   if(authMode==='out'||authMode==='loading'){$('#pickList').innerHTML=authMode==='loading'?'<div class="card">טוענת...</div>':`<div class="card" style="grid-column:1/-1;max-width:520px"><b style="font-size:20px">נכנסים עם חשבון Google</b><p class="note" style="margin:6px 0 14px">ככה ההתקדמות של כל תלמיד נשמרת ומחכה בכל מכשיר.</p><button class="btn" data-act="login">כניסה עם Google</button></div>`;$('#storeNote').textContent='';show('pick');return}
   $('#pickList').innerHTML=profiles.map((p,i)=>`<button class="pcard" data-act="open" data-id="${esc(p.id)}"><span class="av" style="background:${AVC[i%AVC.length]}">${esc(p.name.slice(0,1))}</span><span><b>${esc(p.name)}</b><small>רמה ${LV[p.lvl]} · ${streakNow(p)} ימים ברצף · ${p.xp} נק'</small></span></button>`).join('')+`<button class="pcard add" data-act="new">+ תלמיד חדש</button>`;
@@ -776,6 +779,7 @@ function renderHome(){const p=cur;renderHero();$('#heroSay').textContent=greet(p
   $('#lessonSub').textContent=p.lessons<2?'שיעור היכרות: לני לומדת אותך':'6 תרגילים בדיוק ברמה שלך';
   const tk=openTasks(p),tb=$('#tasksBox');tb.hidden=!tk.length;
   tb.innerHTML=`<h3>משימות מהמורה</h3>`+tk.map(t=>`<div class="task"><span>${esc(t.text)}${t.due?` <span class="lab">· עד ${esc(heDate(t.due))}</span>`:''}</span><button class="btn" data-act="dotask" data-id="${esc(t.id)}">לתרגל עכשיו</button></div>`).join('');
+  document.querySelectorAll('#v-home .tile[data-act]').forEach(t=>t.hidden=!!(p.allow&&!p.allow.includes(t.dataset.act)));
   const tip=$('#homeTip');if(d>=5){tip.hidden=false;tip.textContent=`טיפ מלני: יש ${d} מילים בתור. חזרה קצרה עכשיו שווה יותר משעה בעוד שבוע.`}else tip.hidden=true;
   show('home');showInstall();setTimeout(prefetchLesson,1200)}
 
@@ -970,7 +974,7 @@ const GAMES=[
  {id:'spell',name:'בלונים',desc:'מנחשים את האותיות של המילה לפני שכל הבלונים מתפוצצים.',color:'#ff8fb1',
   ic:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#14163a" stroke-width="2.4" stroke-linecap="round"><ellipse cx="12" cy="9" rx="6" ry="7"/><path d="M12 16l-1 2h2zM12 18c0 2-2 2-2 4"/></svg>'}];
 let G=null;
-function stopGame(){if(G&&G.raf)cancelAnimationFrame(G.raf);if(G)G.alive=false;if(G&&G.timer)clearInterval(G.timer);if(G&&G.to)clearTimeout(G.to);G=null;$('#gmHud').textContent=''}
+function stopGame(){document.documentElement.classList.remove('arcLock');if(G&&G.raf)cancelAnimationFrame(G.raf);if(G)G.alive=false;if(G&&G.timer)clearInterval(G.timer);if(G&&G.to)clearTimeout(G.to);G=null;$('#gmHud').textContent=''}
 function gameWords(p,n,filter){const lv=Math.min(p.lvl,3);
   let cand=Object.entries(p.words).filter(([,w])=>w.he).map(([en,w])=>({en,he:w.he,ex:w.ex,weak:(w.x||0)>0}));
   for(let l=lv;l>=0;l--)cand.push(...pool(p,l).map(w=>({en:w.en,he:w.he,ex:w.ex})));
@@ -981,7 +985,7 @@ function renderGames(){const p=cur;p.games=p.games||{};show('games');
   $('#gmList').innerHTML=GAMES.map(g=>{const b=p.games[g.id]&&p.games[g.id].best;return `<button class="tile" data-act="game" data-g="${g.id}"><div class="ic" style="background:${g.color}">${g.ic}</div><b>${g.name}${g.hot?' <span class="pill off" style="font-size:12px">חדש</span>':''}</b><span>${g.desc}</span>${b!=null?`<span class="pill on">השיא שלך: ${b}${g.id==='memory'?' מהלכים':' נק\''}</span>`:''}</button>`}).join('')}
 function startGame(id){stopGame();$('#gmBody').classList.remove('arcBody');const g=GAMES.find(x=>x.id===id);if(!g)return;show('game');$('#gmTitle').textContent=g.name;
   ({archery:startArchery,meteor:startMeteor,speed:startSpeed,memory:startMemory,build:startBuild,listen:startListen,spell:startSpell})[id]()}
-function finishGame(id,score,line,extra){if(G&&G.raf)cancelAnimationFrame(G.raf);$('#gmBody').classList.remove('arcBody');const p=cur;p.games=p.games||{};const st=p.games[id]||{};const lower=id==='memory';
+function finishGame(id,score,line,extra){document.documentElement.classList.remove('arcLock');if(G&&G.raf)cancelAnimationFrame(G.raf);$('#gmBody').classList.remove('arcBody');const p=cur;p.games=p.games||{};const st=p.games[id]||{};const lower=id==='memory';
   const rec=(lower||score>0)&&(st.best==null||(lower?score<st.best:score>st.best));if(rec)st.best=score;st.plays=(st.plays||0)+1;p.games[id]=st;
   const xp=Math.max(5,Math.min(40,lower?Math.round(60/Math.max(6,score)*20):Math.round(score/8)));addXP(xp);save(p);
   if(G&&G.timer)clearInterval(G.timer);G={id:'done'};$('#gmHud').textContent='';
@@ -1000,10 +1004,12 @@ function gameClick(t){if(!G)return false;
 /* ===== arcade engine ===== */
 function arcSetup(title){const body=$('#gmBody');body.classList.add('arcBody');
   body.innerHTML=`<div class="arcwrap"><canvas id="arc"></canvas><div class="arcTop"><span id="arcHe"></span><button class="say" id="arcSay" data-say="" aria-label="השמעה">${SPK}</button></div><div class="arcMsg" id="arcMsg"></div></div>`;
-  const c=$('#arc'),w=body.clientWidth||360,h=Math.max(380,Math.min(window.innerHeight-150,620)),dpr=Math.min(2,window.devicePixelRatio||1);
+  window.scrollTo(0,0);document.documentElement.classList.add('arcLock');
+  const c=$('#arc'),w=body.clientWidth||360,h=Math.max(320,Math.min(window.innerHeight-body.getBoundingClientRect().top-10,640)),dpr=Math.min(2,window.devicePixelRatio||1);
   c.width=w*dpr;c.height=h*dpr;c.style.height=h+'px';const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);
   G.c=c;G.x=x;G.W=w;G.H=h;G.parts=[];G.floats=[];
   c.addEventListener('pointerdown',e=>{e.preventDefault();if(!G||!G.alive||!G.tap)return;unlockAudio();const r=c.getBoundingClientRect();G.tap(e.clientX-r.left,e.clientY-r.top)});
+  c.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});c.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
   c.addEventListener('pointermove',e=>{if(!G||!G.aimAt)return;const r=c.getBoundingClientRect();G.aimAt(e.clientX-r.left,e.clientY-r.top)})}
 function arcPrompt(he){$('#arcHe').textContent=he;$('#arcSay').dataset.say=he;speak(he,0.95)}
 function arcMsg(t,ok){const m=$('#arcMsg');if(!m)return;m.textContent=t;m.className='arcMsg show '+(ok?'ok':'no');clearTimeout(arcMsg.h);arcMsg.h=setTimeout(()=>{if(m)m.className='arcMsg'},1100)}
@@ -1193,7 +1199,7 @@ document.addEventListener('keydown',e=>{if(G&&G.id==='spell'&&!$('#v-game').hidd
 
 /* ---------- student progress ---------- */
 function notesHTML(notes){return notes.length?notes.slice().reverse().map(n=>`<div class="note2">${n.grade!==''&&n.grade!=null?`<span class="grade">${esc(n.grade)}</span>`:''}<div><div>${esc(n.text)}</div><span class="lab">${esc(heDate(n.d))}</span></div></div>`).join(''):'<p class="note" style="margin:6px 0 0">עוד אין חוות דעת.</p>'}
-function renderProg(){const p=cur;$('#pgName').textContent=p.name;$('#pgBody').innerHTML=statsHTML(p)+(fb?`<div class="card" style="margin-top:14px"><b>חוות דעת וציונים מהמורה</b>${notesHTML(TEACH.notes||[])}</div>`:'')+`<div class="row" style="margin-top:22px" id="delRow"><button class="btn2" data-act="del">מחיקת הפרופיל</button></div>`;show('prog')}
+function renderProg(){const p=cur;$('#pgName').textContent=p.name;$('#pgBody').innerHTML=statsHTML(p)+(fb?`<div class="card" style="margin-top:14px"><b>חוות דעת וציונים מהמורה</b>${notesHTML(TEACH.notes||[])}</div>`:'')+(authMode==='student'?'':`<div class="row" style="margin-top:22px" id="delRow"><button class="btn2" data-act="del">מחיקת הפרופיל</button></div>`);show('prog')}
 function statsHTML(p){const ws=Object.entries(p.words||{});
   const mastered=ws.filter(([,w])=>w.b>=4).length,weak=ws.filter(([,w])=>w.x>=2).sort((a,b)=>b[1].x-a[1].x).slice(0,12);
   const days=[];for(let i=13;i>=0;i--){const d=addDays(today(),-i);const e=(p.log||[]).find(x=>x.d===d);days.push(e?e.xp:0)}const mx=Math.max(GOAL,...days);
@@ -1208,15 +1214,34 @@ let ADM={list:[],sel:null,t:null};
 async function openAdmin(){show('admin');$('#admTitle').textContent='ניהול תלמידים';$('#admBody').innerHTML='<div class="card">טוענת תלמידים...</div>';ADM.sel=null;
   try{ADM.list=await fb.listAll()}catch(e){$('#admBody').innerHTML='<div class="card">לא הצלחתי לטעון את רשימת התלמידים. ייתכן שכללי האבטחה עוד לא התעדכנו. נסו שוב בעוד דקה.</div>';return}
   renderAdminList()}
-function renderAdminList(){const L2=ADM.list.slice().sort((a,b)=>(b.p.last||'').localeCompare(a.p.last||''));
+function renderAdminList(){const L2=ADM.list.slice().sort((a,b)=>(b.p.last||b.p.made||'').localeCompare(a.p.last||a.p.made||''));
   const act=L2.filter(x=>x.p.last&&x.p.last>=addDays(today(),-6)).length;
-  $('#admBody').innerHTML=`<div class="kpis"><div class="kpi"><b>${L2.length}</b><span>תלמידים</span></div><div class="kpi"><b>${act}</b><span>פעילים השבוע</span></div><div class="kpi"><b>${L2.reduce((s,x)=>s+(x.p.lessons||0),0)}</b><span>שיעורים בסך הכול</span></div></div>
+  $('#admBody').innerHTML=`<div class="row" style="margin-bottom:6px"><button class="btn" data-act="admnew">+ תלמיד חדש עם קישור אישי</button></div><div class="kpis"><div class="kpi"><b>${L2.length}</b><span>תלמידים</span></div><div class="kpi"><b>${act}</b><span>פעילים השבוע</span></div><div class="kpi"><b>${L2.reduce((s,x)=>s+(x.p.lessons||0),0)}</b><span>שיעורים בסך הכול</span></div></div>
   ${L2.length?`<div class="card"><table class="tbl stack"><thead><tr><th>תלמיד</th><th>חשבון</th><th>רמה</th><th>דיוק</th><th>שיעורים</th><th>רצף</th><th>פעילות אחרונה</th></tr></thead><tbody>${L2.map((x,i)=>{const p=x.p,acc=p.stats&&p.stats.ans?Math.round(p.stats.ok/p.stats.ans*100)+'%':'—',st=streakNow(p);
-    return `<tr class="click" data-act="admopen" data-i="${ADM.list.indexOf(x)}" tabindex="0"><td><b>${esc(p.name)}</b></td><td>${esc((p.owner&&(p.owner.n||p.owner.e))||'—')}</td><td class="n en">${LV[p.lvl]||'A1'} · ${Math.round(p.prog||0)}%</td><td class="n">${acc}</td><td class="n">${p.lessons||0}</td><td class="n">${st}</td><td class="n">${esc(heDate(p.last))}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="card">עוד אין תלמידים. שלחו את הקישור, וכל מי שנכנס ופותח פרופיל יופיע כאן.</div>'}`}
+    return `<tr class="click" data-act="admopen" data-i="${ADM.list.indexOf(x)}" tabindex="0"><td><b>${esc(p.name)}</b></td><td>${x.kind==='link'?'<span class="pill on">קישור</span>':esc((p.owner&&(p.owner.n||p.owner.e))||'—')}</td><td class="n en">${LV[p.lvl]||'A1'} · ${Math.round(p.prog||0)}%</td><td class="n">${acc}</td><td class="n">${p.lessons||0}</td><td class="n">${st}</td><td class="n">${esc(heDate(p.last))}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="card">עוד אין תלמידים. לוחצים "תלמיד חדש עם קישור אישי" ושולחים לו את הקישור.</div>'}`}
+function studentURL(sid){return new URL('./?s='+sid,location.href).href}
+function linkBox(sid,name){const u=studentURL(sid),msg=`היי ${name}! זה הקישור האישי שלך ללמוד אנגלית עם לני: ${u}`;
+  return `<div class="card" style="display:grid;gap:10px;border-color:var(--sun)"><b>הקישור האישי של ${esc(name)}</b><div class="en" style="background:var(--bg);border-radius:12px;padding:10px;word-break:break-all;font-size:14px">${esc(u)}</div>
+  <div class="row"><button class="btn" data-act="copylink" data-u="${esc(u)}">העתקת הקישור</button><a class="btn2" style="display:inline-grid;place-items:center;min-height:44px;border-radius:14px;padding:0 16px;text-decoration:none;color:inherit" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">שליחה בוואטסאפ</a></div>
+  <p class="note" style="margin:0">מי שפותח את הקישור נכנס ישר ללני, בלי חשבון Google. הקישור הוא המפתח, אז שולחים אותו רק לתלמיד.</p></div>`}
+function renderAdminNew(){ADM.sel=null;$('#admTitle').textContent='תלמיד חדש עם קישור';
+  $('#admBody').innerHTML=`<form class="form" id="admNewForm">
+   <div><label class="t" for="aName">שם התלמיד</label><input type="text" id="aName" maxlength="24" autocomplete="off" required></div>
+   <div><span class="t">גיל</span><div class="opts" id="aAge"><button type="button" class="opt" data-v="kid" aria-pressed="true">ילד/ה</button><button type="button" class="opt" data-v="teen" aria-pressed="false">נוער</button><button type="button" class="opt" data-v="adult" aria-pressed="false">מבוגר/ת</button></div></div>
+   <div><span class="t">מה ללמוד</span><div class="opts" id="aGoals"><button type="button" class="opt" data-v="talk" aria-pressed="true">שיחה יומיומית</button><button type="button" class="opt" data-v="work" aria-pressed="false" hidden>אנגלית לעבודה</button><button type="button" class="opt" data-v="write" aria-pressed="false">קריאה, כתיבה ודקדוק</button></div></div>
+   <div><span class="t">מה התלמיד יראה באפליקציה</span>${featOpts(FEATURES.map(f=>f[0]),'aFeat')}<p class="note" style="margin:6px 0 0">למשל: לילד קטן רק "משחקים" ו"כרטיסיות". אפשר לשנות בכל רגע.</p></div>
+   <div class="row"><button class="btn" type="submit">יצירת תלמיד וקישור</button><button class="btn2" type="button" data-act="admback">ביטול</button></div></form>`;$('#aName').focus()}
+async function createLinkStudent(){const name=$('#aName').value.trim();if(!name)return;
+  const age=(document.querySelector('#aAge [aria-pressed=true]')||{dataset:{}}).dataset.v||'kid';let goals=featRead('aGoals');if(age!=='adult')goals=goals.filter(g=>g!=='work');if(!goals.length)goals=['talk'];
+  const allow=featRead('aFeat');if(!allow.length){toast('צריך לבחור לפחות דבר אחד שהתלמיד יראה');return}
+  const a=new Uint8Array(24);crypto.getRandomValues(a);const ch='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';const sid=[...a].map(b=>ch[b%ch.length]).join('');
+  const p=newProfile(name,age,goals);p.id=sid;p.kind='link';p.allow=allow;
+  try{await fb.createStudent(sid,JSON.parse(JSON.stringify(p)))}catch(e){toast('לא הצלחתי ליצור תלמיד: '+((e&&e.code)||''));return}
+  const x={kind:'link',sid,p};ADM.list.push(x);ADM.sel=x;ADM.t={notes:[],tasks:[]};$('#admTitle').textContent=p.name;renderStudent();toast('נוצר! עכשיו שולחים לו את הקישור')}
 async function openStudent(i){const x=ADM.list[i];if(!x)return;ADM.sel=x;$('#admTitle').textContent=x.p.name;$('#admBody').innerHTML='<div class="card">טוענת...</div>';
-  let t=null;try{t=await fb.getTeacher(x.uid,x.p.id)}catch(e){}ADM.t={notes:(t&&t.notes)||[],tasks:(t&&t.tasks)||[]};renderStudent()}
+  let t=null;try{t=await fb.getTeacherX(x)}catch(e){}ADM.t={notes:(t&&t.notes)||[],tasks:(t&&t.tasks)||[]};renderStudent()}
 function renderStudent(){const x=ADM.sel,p=x.p,t=ADM.t,done=p.taskDone||{};
-  $('#admBody').innerHTML=`<p class="note" style="margin:0 0 12px">${esc(p.age==='kid'?'ילד/ה':p.age==='teen'?'נוער':'מבוגר/ת')} · ${esc(goalTxt(p.goals||[]).replace(/\(.*?\)/g,''))} · חשבון: ${esc((p.owner&&(p.owner.e||p.owner.n))||'—')}</p>${statsHTML(p)}
+  $('#admBody').innerHTML=`<p class="note" style="margin:0 0 12px">${esc(p.age==='kid'?'ילד/ה':p.age==='teen'?'נוער':'מבוגר/ת')} · ${esc((p.goals||[]).map(g=>({talk:'שיחה יומיומית',work:'אנגלית לעבודה',write:'קריאה, כתיבה ודקדוק'})[g]||g).join(', '))} · ${x.kind==='link'?'תלמיד עם קישור אישי':'חשבון: '+esc((p.owner&&(p.owner.e||p.owner.n))||'—')}</p>${x.kind==='link'?linkBox(x.sid,p.name)+`<div class="card" style="margin-top:14px;display:grid;gap:10px"><b>מה ${esc(p.name)} רואה באפליקציה</b>${featOpts(p.allow||FEATURES.map(f=>f[0]),'eFeat')}<div class="row"><button class="btn" data-act="savefeat">שמירה</button></div></div><div style="height:14px"></div>`:''}${statsHTML(p)}
   <div class="two">
    <div class="card"><b style="font-size:18px">משימות ללני</b><p class="note" style="margin:4px 0 10px">כתבו ללני מה לתרגל עם התלמיד. היא תבנה על זה שיעורים ושיחות.</p>
     <form class="form" id="taskForm" style="gap:10px"><textarea id="tText" rows="2" placeholder="למשל: לתרגל זמן עבר עם פעלים יומיומיים" required></textarea><div class="row"><label class="lab" for="tDue">עד תאריך (לא חובה)</label><input type="date" id="tDue" style="border:2px solid var(--line);border-radius:12px;padding:8px;background:var(--card)"></div><button class="btn" type="submit">הוספת משימה</button></form>
@@ -1224,15 +1249,15 @@ function renderStudent(){const x=ADM.sel,p=x.p,t=ADM.t,done=p.taskDone||{};
    <div class="card"><b style="font-size:18px">חוות דעת וציון</b>
     <form class="form" id="noteForm" style="gap:10px;margin-top:10px"><textarea id="nText" rows="3" placeholder="מה הולך טוב, ועל מה כדאי לעבוד" required></textarea><div class="row"><label class="lab" for="nGrade">ציון (0-100, לא חובה)</label><input type="number" id="nGrade" min="0" max="100" style="width:110px"></div><button class="btn" type="submit">שמירה</button></form>
     <div style="margin-top:12px">${notesHTML(t.notes)}</div></div>
-  </div>`}
-async function saveTeacher(){try{await fb.setTeacher(ADM.sel.uid,ADM.sel.p.id,ADM.t);toast('נשמר');renderStudent()}catch(e){toast('השמירה נכשלה: '+((e&&e.code)||''))}}
+  </div>${x.kind==='link'?`<div class="row" style="margin-top:22px" id="sdelRow"><button class="btn2" data-act="sdel">מחיקת התלמיד והקישור</button></div>`:''}`}
+async function saveTeacher(){try{await fb.setTeacherX(ADM.sel,ADM.t);toast('נשמר');renderStudent()}catch(e){toast('השמירה נכשלה: '+((e&&e.code)||''))}}
 
 /* ---------- settings ---------- */
 function openSettings(){$('#sKey').value=aiCfg.key;$('#sModel').value=aiCfg.model;$('#sImg').value=aiCfg.img;$('#sTts').value=aiCfg.tts;$('#sVoice').value=aiCfg.voice;$('#sVoiceOn').checked=!!aiCfg.voiceOn;$('#sNiq').checked=aiCfg.niqqud!==false;$('#heRes').innerHTML='';$('#setRes').innerHTML='';$('#picRes').innerHTML='';
   $('#setNote').textContent=fb?'ההגדרות והתמונה נשמרות במסד הנתונים ומשמשות את כל המשתמשים. רק המנהל יכול לשנות אותן.':'ההגדרות נשמרות בדפדפן הזה בלבד.';paintAvatars();show('set')}
 function formCfg(){return{key:$('#sKey').value.trim(),model:$('#sModel').value.trim()||'gemini-3.5-flash-lite',img:$('#sImg').value.trim()||'gemini-3.1-flash-image',tts:$('#sTts').value.trim()||'gemini-3.8-flash-tts',voice:$('#sVoice').value,voiceOn:$('#sVoiceOn').checked,niqqud:$('#sNiq').checked}}
 async function saveSettings(){const c=formCfg();
-  try{if(fb)await fb.writeCfg(c);else localStorage.setItem('leni.ai',JSON.stringify(c))}catch(e){toast(fb?'אין הרשאה לשמור. רק המנהל יכול לשנות הגדרות.':'השמירה נכשלה');return}
+  try{if(fb){await fb.writeCfg(c);setAI(c);fb.syncPublic&&fb.syncPublic().catch(()=>{})}else localStorage.setItem('leni.ai',JSON.stringify(c))}catch(e){toast(fb?'אין הרשאה לשמור. רק המנהל יכול לשנות הגדרות.':'השמירה נכשלה');return}
   ttsBroken=false;ttsCache.clear();setAI(c);toast('נשמר')}
 async function testAI(){const old={...aiCfg};setAI(formCfg());$('#setRes').innerHTML=leniSays('בודקת...');
   try{const r=await geminiJson('Return JSON only: {"hello":"a short warm greeting in Hebrew from Leni the English teacher"}');$('#setRes').innerHTML=leniSays('עובד! '+String(r.hello||''))}
@@ -1241,7 +1266,7 @@ async function testVoice(){const old={...aiCfg};setAI(formCfg());ttsBroken=false
   try{await geminiSpeak('היי! אני לני, המורה שלך לאנגלית. Ready to practice together? בואו נתחיל!',0.95);$('#setRes').innerHTML=leniSays('ככה אני נשמעת עם הקול הריאליסטי.')}
   catch(e){$('#setRes').innerHTML=leniSays((e&&e.code==='rate_limited'?'המכסה החינמית של הקול הריאליסטי נוצלה כרגע':'הקול הריאליסטי לא עבד: '+String((e&&e.message)||e||''))+'. ככה אני נשמעת בקול של המכשיר:');await browserSpeak('היי! אני לני, המורה שלך לאנגלית. Ready to practice together? בואו נתחיל!',0.95,speakId)}finally{setAI(old)}}
 async function setAvatar(dataUrl){const img=await toJpeg(dataUrl);if(!okImg(img))throw new Error('img');
-  if(fb)await fb.writeAvatar(img);else{try{localStorage.setItem('leni.avatar',img)}catch(e){}}AVATAR=img;paintAvatars()}
+  if(fb)await fb.writeAvatar(img);else{try{localStorage.setItem('leni.avatar',img)}catch(e){}}AVATAR=img;paintAvatars();if(fb&&fb.syncPublic)fb.syncPublic().catch(()=>{})}
 let picBusy=false;
 async function genPic(){if(picBusy)return;picBusy=true;try{await genPic2()}finally{picBusy=false}}
 async function genPic2(){const old={...aiCfg};setAI(formCfg());if(!aiCfg.key){toast('צריך קודם מפתח Gemini');setAI(old);return}
@@ -1254,7 +1279,11 @@ function syncAgeGoals(){const age=(document.querySelector('#nAge [aria-pressed=t
   wb.hidden=age!=='adult';if(age!=='adult')wb.setAttribute('aria-pressed','false');
   if(!document.querySelector('#nGoals [aria-pressed=true]'))document.querySelector('#nGoals [data-v=talk]').setAttribute('aria-pressed','true')}
 
-window.addEventListener('popstate',()=>{navPop=true;try{if(curView==='game')renderGames();else if(!cur||curView==='home'||curView==='pick')renderPick();else renderHome()}finally{navPop=false}});
+window.addEventListener('popstate',()=>{navPop=true;try{if(curView==='game')renderGames();else if(authMode==='student'){if(cur)renderHome()}else if(!cur||curView==='home'||curView==='pick')renderPick();else renderHome()}finally{navPop=false}});
+
+const FEATURES=[['lesson','שיעורים'],['chat','שיחה עם לני'],['cards','כרטיסיות'],['pron','הגייה'],['games','משחקים'],['prog','ההתקדמות שלי']];
+function featOpts(sel,id){return `<div class="opts" id="${id}">${FEATURES.map(([k,t])=>`<button type="button" class="opt" data-v="${k}" aria-pressed="${sel.includes(k)}">${t}</button>`).join('')}</div>`}
+function featRead(id){return[...document.querySelectorAll('#'+id+' [aria-pressed=true]')].map(b=>b.dataset.v)}
 
 /* ---------- install ---------- */
 let deferredPrompt=null;
@@ -1268,7 +1297,7 @@ async function doInstall(){if(deferredPrompt){deferredPrompt.prompt();try{await 
 
 /* ---------- events ---------- */
 let lastKey='',lastAt=0;
-document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click');if(!t)return;if(Date.now()-lastShowAt<450&&!t.closest('#nAge,#nGoals')){e.preventDefault();return}if(!t.closest('#nAge,#nGoals,#gmBody')){const key=t.dataset.ch!==undefined?'ch':(t.dataset.act||t.dataset.say||t.dataset.topic||t.id||t.textContent.trim());const now=Date.now();if(key===lastKey&&now-lastAt<700){e.preventDefault();return}lastKey=key;lastAt=now}
+document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click');if(!t)return;if(Date.now()-lastShowAt<450&&!t.closest('#nAge,#nGoals,#aAge,#aGoals,#aFeat,#eFeat')){e.preventDefault();return}if(!t.closest('#nAge,#nGoals,#gmBody,#aAge,#aGoals,#aFeat,#eFeat')){const key=t.dataset.ch!==undefined?'ch':(t.dataset.act||t.dataset.say||t.dataset.topic||t.id||t.textContent.trim());const now=Date.now();if(key===lastKey&&now-lastAt<700){e.preventDefault();return}lastKey=key;lastAt=now}
   if(t.dataset.say!==undefined){speak(t.dataset.say,t.dataset.real?0.95:+(t.dataset.rate||0.92),{real:!!t.dataset.real,pre:t.dataset.pre||undefined});return}
   if(t.dataset.ch!==undefined&&L&&!L.answered){const it=L.items[L.i];const ok=t.dataset.ch===it.answer;
     document.querySelectorAll('.choice').forEach(c=>{c.disabled=true;if(c.dataset.ch===it.answer)c.classList.add('right')});if(!ok)t.classList.add('wrong');
@@ -1279,6 +1308,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   if(G&&t.closest('#gmBody')&&gameClick(t))return;
   if(t.dataset.topic){CH.topic=t.dataset.topic;CH.msgs=[];CH.pid=null;if(CALL.on)endCall();startChat();return}
   if(t.closest('#nAge')){document.querySelectorAll('#nAge .opt').forEach(b=>b.setAttribute('aria-pressed',b===t));syncAgeGoals();return}
+  if(t.closest('#aFeat,#aGoals,#eFeat')){t.setAttribute('aria-pressed',t.getAttribute('aria-pressed')!=='true');return}
+  if(t.closest('#aAge')){document.querySelectorAll('#aAge .opt').forEach(b=>b.setAttribute('aria-pressed',b===t));const w=document.querySelector('#aGoals [data-v=work]');if(w){w.hidden=t.dataset.v!=='adult';if(t.dataset.v!=='adult')w.setAttribute('aria-pressed','false')}return}
   if(t.closest('#nGoals')){t.setAttribute('aria-pressed',t.getAttribute('aria-pressed')!=='true');return}
   if(t.id==='chatMic'){if(CALL.on){if(!listening){CALL.tries=0;listenTurn()}else dict.stop();return}listen({partial:x=>$('#chatIn').value=x,done:x=>{if(x)sendChat(x)}},true);return}
   const a=t.dataset.act;if(!a)return;
@@ -1316,6 +1347,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   else if(a==='admin')openAdmin();
   else if(a==='admback'){ADM.sel?(ADM.sel=null,$('#admTitle').textContent='ניהול תלמידים',renderAdminList()):(cur?renderHome():renderPick())}
   else if(a==='admopen')openStudent(+t.dataset.i);
+  else if(a==='admnew')renderAdminNew();
+  else if(a==='copylink'){const u=t.dataset.u;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('הקישור הועתק')).catch(()=>toast('לא הצלחתי להעתיק. אפשר לסמן את הקישור ולהעתיק ידנית.'))}
+  else if(a==='savefeat'){const al=featRead('eFeat');if(!al.length){toast('צריך לבחור לפחות דבר אחד');return}fb.setAllow(ADM.sel.sid,al).then(()=>{ADM.sel.p.allow=al;toast('נשמר. התלמיד יראה את השינוי בפתיחה הבאה.')}).catch(e=>toast('השמירה נכשלה: '+((e&&e.code)||'')))}
+  else if(a==='sdel')$('#sdelRow').innerHTML=`<span>למחוק את ${esc(ADM.sel.p.name)}? הקישור יפסיק לעבוד וכל ההתקדמות תימחק.</span><button class="btn" style="background:var(--coral)" data-act="sdelyes">כן, למחוק</button><button class="btn2" data-act="admopen" data-i="${ADM.list.indexOf(ADM.sel)}">ביטול</button>`;
+  else if(a==='sdelyes'){const x=ADM.sel;fb.deleteStudent(x.sid).then(()=>{ADM.list=ADM.list.filter(y=>y!==x);ADM.sel=null;$('#admTitle').textContent='ניהול תלמידים';renderAdminList();toast('נמחק')}).catch(e=>toast('המחיקה נכשלה: '+((e&&e.code)||'')))}
   else if(a==='tdel'){const k=ADM.t.tasks.find(x=>x.id===t.dataset.id);if(k){k.active=false;saveTeacher()}}
   else if(a==='games')renderGames();
   else if(a==='game')startGame(t.dataset.g);
@@ -1333,6 +1369,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;
   else if(id==='trForm')checkTr($('#trIn').value);
   else if(id==='chatForm')sendChat($('#chatIn').value);
   else if(id==='setForm')saveSettings();
+  else if(id==='admNewForm')createLinkStudent();
   else if(id==='taskForm'){const tx=$('#tText').value.trim();if(!tx)return;ADM.t.tasks.push({id:uidGen('t'),text:tx,due:$('#tDue').value||'',d:today(),active:true});saveTeacher()}
   else if(id==='noteForm'){const tx=$('#nText').value.trim();if(!tx)return;const g=$('#nGrade').value;ADM.t.notes.push({id:uidGen('n'),text:tx,grade:g===''?'':Math.max(0,Math.min(100,+g)),d:today()});saveTeacher()}});
 $('#picFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();
@@ -1353,12 +1390,35 @@ async function initFirebase(){
     writeAvatar:img=>F.setDoc(F.doc(fs,'config','leni_avatar'),{img}),
     getTeacher:async(u,id)=>{const d=await F.getDoc(T(u,id));return d.exists()?d.data():null},
     setTeacher:(u,id,data)=>F.setDoc(T(u,id),JSON.parse(JSON.stringify(data))),
-    listAll:async()=>{const s=await F.getDocs(F.collectionGroup(fs,'profiles'));return s.docs.filter(d=>d.ref.path.startsWith('leni_users/')).map(d=>({uid:d.ref.parent.parent.id,p:d.data()}))}};
+    listAll:async()=>{const [s,l]=await Promise.all([F.getDocs(F.collectionGroup(fs,'profiles')),F.getDocs(F.collection(fs,'leni_students')).catch(()=>({docs:[]}))]);
+      return[...s.docs.filter(d=>d.ref.path.startsWith('leni_users/')).map(d=>({kind:'google',uid:d.ref.parent.parent.id,p:d.data()})),...l.docs.map(d=>({kind:'link',sid:d.id,p:d.data()}))]},
+    getTeacherX:async x=>{const d=await F.getDoc(x.kind==='link'?F.doc(fs,'leni_students',x.sid,'teacher','main'):T(x.uid,x.p.id));return d.exists()?d.data():null},
+    setTeacherX:(x,data)=>F.setDoc(x.kind==='link'?F.doc(fs,'leni_students',x.sid,'teacher','main'):T(x.uid,x.p.id),JSON.parse(JSON.stringify(data))),
+    createStudent:(sid,p)=>F.setDoc(F.doc(fs,'leni_students',sid),p),
+    setAllow:(sid,allow)=>F.updateDoc(F.doc(fs,'leni_students',sid),{allow}),
+    deleteStudent:sid=>F.deleteDoc(F.doc(fs,'leni_students',sid)),
+    syncPublic:()=>Promise.all([F.setDoc(F.doc(fs,'leni_public','ai'),{key:aiCfg.key,model:aiCfg.model,img:aiCfg.img,tts:aiCfg.tts,voice:aiCfg.voice,voiceOn:!!aiCfg.voiceOn,niqqud:aiCfg.niqqud!==false}),okImg(AVATAR)?F.setDoc(F.doc(fs,'leni_public','avatar'),{img:AVATAR}):null])};
   const adapter={list:()=>F.getDocs(F.collection(fs,'leni_users',uid,'profiles')).then(s=>s.docs.map(d=>JSON.parse(JSON.stringify(d.data())))),doc:id=>({set:d=>F.setDoc(P(uid,id),d),delete:()=>F.deleteDoc(P(uid,id))})};
   Au.onAuthStateChanged(auth,async user=>{
     if(user){fbUser=user;uid=user.uid;db=adapter;isAdmin=!!user.email&&ADMINS.includes(user.email.toLowerCase());$('#outBtn').textContent='יציאה ('+(user.displayName||user.email||'').split(' ')[0]+')';
-      authMode='loading';renderPick();await Promise.all([loadProfiles(),fb.readCfg()]);authMode='in';cacheProfiles();READYRES();if(!cur)renderPick()}
+      authMode='loading';renderPick();await Promise.all([loadProfiles(),fb.readCfg()]);authMode='in';cacheProfiles();READYRES();if(isAdmin)fb.syncPublic().catch(()=>{});if(!cur)renderPick()}
     else{fbUser=null;uid=null;db=null;isAdmin=false;profiles=[];PCACHE=[];try{localStorage.removeItem('leni.pcache')}catch(e){}authMode='out';READYRES();renderPick()}})}
+
+/* ---------- student link mode (no Google account) ---------- */
+const SID=(()=>{try{const q=new URLSearchParams(location.search);if(q.has('teacher')){localStorage.removeItem('leni.sid');history.replaceState(null,'',location.pathname);return null}
+  const s=q.get('s');if(s&&/^[A-Za-z0-9]{20,64}$/.test(s)){localStorage.setItem('leni.sid',s);history.replaceState(null,'',location.pathname);return s}
+  const st=localStorage.getItem('leni.sid');return st&&/^[A-Za-z0-9]{20,64}$/.test(st)?st:null}catch(e){return null}})();
+async function initStudent(sid){const base='https://www.gstatic.com/firebasejs/10.14.1/';
+  const [A,F]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-firestore.js')]);
+  const app=A.initializeApp(CFG.firebase,'leni'),fs=F.getFirestore(app),ref=F.doc(fs,'leni_students',sid);
+  const pub=async()=>{try{const d=await F.getDoc(F.doc(fs,'leni_public','ai'));if(d.exists()){const c=d.data();setAI({key:c.key||'',model:c.model||aiCfg.model,img:c.img||aiCfg.img,tts:c.tts||aiCfg.tts,voice:c.voice||aiCfg.voice,voiceOn:c.voiceOn!==false,niqqud:c.niqqud!==false})}}catch(e){}
+    try{const d=await F.getDoc(F.doc(fs,'leni_public','avatar'));if(d.exists()&&okImg(d.data().img)){AVATAR=d.data().img;paintAvatars()}}catch(e){}};
+  const [d]=await Promise.all([F.getDoc(ref),pub()]);
+  if(!d.exists()){try{localStorage.removeItem('leni.sid')}catch(e){}authMode='out';READYRES();$('#pickList').innerHTML='<div class="card" style="grid-column:1/-1">הקישור הזה כבר לא פעיל. בקשו מהמורה קישור חדש.</div>';show('pick');return}
+  const p=JSON.parse(JSON.stringify(d.data()));p.id=sid;p.stats=p.stats||{ans:0,ok:0};p.taskDone=p.taskDone||{};p.words=p.words||{};p.log=p.log||[];p.day=p.day||{d:'',xp:0};
+  fb={getTeacher:async()=>{const t=await F.getDoc(F.doc(fs,'leni_students',sid,'teacher','main'));return t.exists()?t.data():null}};
+  db={list:async()=>[p],doc:()=>({set:x=>F.setDoc(ref,x),delete:()=>Promise.reject(new Error('no'))})};
+  profiles=[p];store='db';authMode='student';READYRES();cur=p;await loadTeach(p);renderHome()}
 
 /* ---------- boot ---------- */
 (async()=>{
@@ -1367,7 +1427,9 @@ async function initFirebase(){
   if(CFG.geminiModel)aiCfg.model=CFG.geminiModel;
   setAI(aiCfg);paintAvatars();
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-  if(CFG.firebase&&CFG.firebase.apiKey){authMode='loading';renderPick();
+  if(SID&&CFG.firebase&&CFG.firebase.apiKey){authMode='loading';$('#pickList').innerHTML='<div class="card">טוענת...</div>';
+    try{await initStudent(SID)}catch(e){toast('אין חיבור לשרת. נסו שוב בעוד רגע.')}}
+  else if(CFG.firebase&&CFG.firebase.apiKey){authMode='loading';renderPick();
     try{await initFirebase()}catch(e){authMode='local';READYRES();toast('החיבור לשרת נכשל. עובדים במצב מקומי.');await loadProfiles();renderPick()}}
   else{authMode='local';READYRES();try{const a=localStorage.getItem('leni.avatar');if(okImg(a)){AVATAR=a;paintAvatars()}}catch(e){}await loadProfiles();renderPick()}
 })();

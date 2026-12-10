@@ -88,6 +88,35 @@ service cloud.firestore {
                   && request.auth.token.email in ['kobi6855@gmail.com'];
     }
     // ההגדרות של לני (config/leni, config/leni_avatar) נקראות ונכתבות לפי הכלל של config למעלה.
+    // לני: תלמידים עם קישור אישי, בלי חשבון Google. המזהה במסמך הוא סוד אקראי ארוך (24 תווים).
+    // מי שיש לו את הקישור קורא ומעדכן את ההתקדמות של עצמו, אבל לא את ההרשאות (allow).
+    // אין רשימה, יצירה או מחיקה, חוץ מהמנהל.
+    match /leni_students/{sid} {
+      allow get: if sid.size() >= 20;
+      allow update: if (sid.size() >= 20
+                        && request.resource.data.get('allow', null) == resource.data.get('allow', null)
+                        && request.resource.data.get('id', null) == resource.data.get('id', null))
+                    || (request.auth != null
+                        && request.auth.token.email_verified == true
+                        && request.auth.token.email in ['kobi6855@gmail.com']);
+      allow list, create, delete: if request.auth != null
+                    && request.auth.token.email_verified == true
+                    && request.auth.token.email in ['kobi6855@gmail.com'];
+      // משימות וחוות דעת מהמורה לתלמיד עם קישור: התלמיד קורא, רק המנהל כותב.
+      match /teacher/{doc} {
+        allow get: if sid.size() >= 20;
+        allow list, write: if request.auth != null
+                    && request.auth.token.email_verified == true
+                    && request.auth.token.email in ['kobi6855@gmail.com'];
+      }
+    }
+    // הגדרות AI ותמונת לני לתלמידים בלי חשבון: כולם קוראים, רק המנהל כותב.
+    match /leni_public/{doc} {
+      allow get: if true;
+      allow write: if request.auth != null
+                   && request.auth.token.email_verified == true
+                   && request.auth.token.email in ['kobi6855@gmail.com'];
+    }
 
     // כל השאר סגור
     match /{document=**} {
