@@ -100,22 +100,29 @@ service cloud.firestore {
     // מי שיש לו את הקישור קורא ומעדכן את ההתקדמות של עצמו, אבל לא את ההרשאות ולא את המורה.
     match /leni_students/{sid} {
       allow get: if sid.size() >= 20;
-      allow create: if sid.size() >= 20 && request.auth != null
-                    && request.resource.data.createdBy == request.auth.uid;
+      allow create: if (sid.size() >= 20 && request.auth != null
+                    && request.resource.data.createdBy == request.auth.uid
+                    && get(/databases/$(database)/documents/leni_teachers/$(request.auth.uid)).data.get('status', '') == 'approved')
+                    || (request.auth != null
+                    && request.auth.token.email_verified == true
+                    && request.auth.token.email in ['kobi6855@gmail.com']);
       allow update: if (sid.size() >= 20
                         && request.resource.data.get('allow', null) == resource.data.get('allow', null)
                         && request.resource.data.get('allowGames', null) == resource.data.get('allowGames', null)
                         && request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null)
                         && request.resource.data.get('id', null) == resource.data.get('id', null))
-                    || (request.auth != null && resource.data.get('createdBy', null) == request.auth.uid)
+                    || (request.auth != null && resource.data.get('createdBy', null) == request.auth.uid
+                        && get(/databases/$(database)/documents/leni_teachers/$(request.auth.uid)).data.get('status', '') == 'approved')
                     || (request.auth != null
                         && request.auth.token.email_verified == true
                         && request.auth.token.email in ['kobi6855@gmail.com']);
-      allow delete: if (request.auth != null && resource.data.get('createdBy', null) == request.auth.uid)
+      allow delete: if (request.auth != null && resource.data.get('createdBy', null) == request.auth.uid
+                        && get(/databases/$(database)/documents/leni_teachers/$(request.auth.uid)).data.get('status', '') == 'approved')
                     || (request.auth != null
                         && request.auth.token.email_verified == true
                         && request.auth.token.email in ['kobi6855@gmail.com']);
-      allow list: if (request.auth != null && resource.data.get('createdBy', null) == request.auth.uid)
+      allow list: if (request.auth != null && resource.data.get('createdBy', null) == request.auth.uid
+                        && get(/databases/$(database)/documents/leni_teachers/$(request.auth.uid)).data.get('status', '') == 'approved')
                   || (request.auth != null
                         && request.auth.token.email_verified == true
                         && request.auth.token.email in ['kobi6855@gmail.com']);
@@ -123,16 +130,28 @@ service cloud.firestore {
       match /teacher/{doc} {
         allow get: if sid.size() >= 20;
         allow list, write: if (request.auth != null
-                     && get(/databases/$(database)/documents/leni_students/$(sid)).data.get('createdBy', null) == request.auth.uid)
+                     && get(/databases/$(database)/documents/leni_students/$(sid)).data.get('createdBy', null) == request.auth.uid
+                     && get(/databases/$(database)/documents/leni_teachers/$(request.auth.uid)).data.get('status', '') == 'approved')
                      || (request.auth != null
                         && request.auth.token.email_verified == true
                         && request.auth.token.email in ['kobi6855@gmail.com']);
       }
     }
-    // לני: רשימת המורים. כל מורה מעדכן את הרשומה של עצמו, רק המנהל רואה את כולם.
+    // לני: המורים. כל מורה שנכנס שולח בקשה (status=pending), ורק המנהל מאשר (approved) או מסיר (blocked).
+    // המורה מעדכן את הרשומה של עצמו, אבל לא יכול לשנות את הסטטוס.
     match /leni_teachers/{tuid} {
-      allow get, write: if request.auth != null && request.auth.uid == tuid;
-      allow get, list: if request.auth != null
+      allow get: if (request.auth != null && request.auth.uid == tuid) || (request.auth != null
+                    && request.auth.token.email_verified == true
+                    && request.auth.token.email in ['kobi6855@gmail.com']);
+      allow create: if request.auth != null && request.auth.uid == tuid
+                    && request.resource.data.get('status', null) in [null, 'pending'];
+      allow update: if (request.auth != null && request.auth.uid == tuid
+                        && (request.resource.data.get('status', null) == resource.data.get('status', null)
+                            || (resource.data.get('status', null) == null && request.resource.data.get('status', null) == 'pending')))
+                    || (request.auth != null
+                    && request.auth.token.email_verified == true
+                    && request.auth.token.email in ['kobi6855@gmail.com']);
+      allow list, delete: if request.auth != null
                     && request.auth.token.email_verified == true
                     && request.auth.token.email in ['kobi6855@gmail.com'];
     }

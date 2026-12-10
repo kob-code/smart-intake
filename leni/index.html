@@ -365,6 +365,18 @@ html.arcLock main{padding-bottom:0}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:14px}
 @media(max-width:600px){.tbl{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
 </style>
+<style>
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:14px}
+.donut{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.donut svg{width:150px;height:150px;flex:none}
+.legend{display:grid;gap:6px;font-size:14px;min-width:140px;flex:1}.legend span{display:flex;gap:8px;align-items:center}.legend i{width:12px;height:12px;border-radius:3px;flex:none}
+.legend b{margin-inline-start:auto}
+.hbar{display:grid;gap:8px}.hbar div{display:grid;grid-template-columns:minmax(0,7em) minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:14px}
+.hbar em{display:block;height:14px;border-radius:7px;background:var(--line);overflow:hidden}.hbar em i{display:block;height:100%;border-radius:7px}
+.hbar b{text-align:end}
+.tcard{display:grid;gap:10px}.tcard .row{justify-content:space-between}
+.reqcard{border-color:var(--sun)!important}
+</style>
+<section class="view" id="v-gate" hidden><div class="stage" id="gateBody"></div></section>
 <section class="view" id="v-admin" hidden>
   <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0" id="admTitle">ניהול תלמידים</h2><button class="btn2" data-act="admback" id="admBack">חזרה</button></div>
   <div id="admBody"></div>
@@ -761,11 +773,11 @@ function ageTxt(a){return a==='kid'?'child (use playful, simple, kid-friendly to
 function goalTxt(g){return g.map(x=>({talk:'everyday conversation',work:'English for work (emails, meetings, customers, technical support, databases)',write:'reading, writing and grammar'})[x]).join(', ')}
 
 /* ---------- views ---------- */
-const VIEWS=['pick','new','home','lesson','cards','pron','chat','prog','set','admin','games','game'];
+const VIEWS=['pick','new','home','lesson','cards','pron','chat','prog','set','admin','games','game','gate'];
 let curView='pick',navPop=false;
 let lastShowAt=0;
 function show(v){if(TOUR&&v!=='home')endTour();if(v!==curView)lastShowAt=Date.now();if(v!==curView&&!navPop){try{history.pushState({v},'')}catch(e){}}curView=v;const hb=$('#homeBtn');if(hb)hb.hidden=!cur||v==='home';if(v!=='chat'&&CALL.on)endCall();if(v!=='game')stopGame();VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$('#hero').hidden=!['pick','home'].includes(v);window.scrollTo(0,0)}
-function topBar(){$('#homeBtn').hidden=!cur||curView==='home';if(authMode==='student'){['#outBtn','#admBtn','#setBtn','#swBtn'].forEach(q=>$(q).hidden=true);$('#whoName').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall();return}const inn=authMode==='in';$('#outBtn').hidden=!inn;$('#admBtn').hidden=!inn;$('#admBtn').textContent=isAdmin?'ניהול':'התלמידים שלי';$('#setBtn').hidden=!(isAdmin||authMode==='local'||authMode==='out');
+function topBar(){$('#homeBtn').hidden=!cur||curView==='home';if(authMode==='gate'){['#admBtn','#setBtn','#swBtn','#whoName','#homeBtn'].forEach(q=>$(q).hidden=true);$('#outBtn').hidden=false;showInstall();return}if(authMode==='student'){['#outBtn','#admBtn','#setBtn','#swBtn'].forEach(q=>$(q).hidden=true);$('#whoName').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall();return}const inn=authMode==='in';$('#outBtn').hidden=!inn;$('#admBtn').hidden=!inn;$('#admBtn').textContent=isAdmin?'ניהול':'התלמידים שלי';$('#setBtn').hidden=!(isAdmin||authMode==='local'||authMode==='out');
   $('#whoName').hidden=$('#swBtn').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall()}
 function renderHero(){const p=cur;topBar();
   if(!p){$('#heroTitle').textContent='היי, אני לני';$('#heroSay').textContent='אני המורה שלך לאנגלית. קודם כל, מי לומד איתי היום?';$('#heroStats').hidden=true;return}
@@ -782,7 +794,7 @@ function greet(p){const h=new Date().getHours(),n=p.name,st=streakNow(p),tx=toda
   if(p.allow&&!p.allow.includes('lesson')&&!p.allow.includes('chat'))return p.age==='kid'?`היי ${n}! בוא/י נשחק ונלמד מילים חדשות באנגלית!`:`${hi}, ${n}! מוכנים לשחק ולתרגל?`;
   if(!p.lessons)return p.age==='kid'?`היי ${n}! אני לני. בוא/י נתחיל בשיעור קצרצר, מבטיחה שיהיה כיף.`:`נעים מאוד, ${n}! נתחיל בשיעור קצר בקל, ואני אתאים את עצמי אלייך תוך כדי.`;
   return pick([`${hi}, ${n}! חמש דקות של אנגלית?`,`${hi}, ${n}! מוכנים להתקדם עוד קצת?`,`Welcome back, ${n}! ממשיכים מאיפה שהפסקנו.`])}
-function renderPick(){if(authMode==='student'&&profiles[0]){cur=profiles[0];renderHome();return}cur=null;TEACH={notes:[],tasks:[]};renderHero();
+function renderPick(){if(authMode==='student'&&profiles[0]){cur=profiles[0];renderHome();return}if(authMode==='gate'){renderGate(null);return}cur=null;TEACH={notes:[],tasks:[]};renderHero();
   if(authMode==='loading'&&PCACHE.length){$('#pickList').innerHTML=PCACHE.map((p,i)=>`<button class="pcard" data-act="open" data-id="${esc(p.id)}"><span class="av" style="background:${AVC[i%AVC.length]}">${esc(String(p.name).slice(0,1))}</span><span><b>${esc(p.name)}</b><small>רמה ${LV[p.lvl]||'A1'} · ${p.xp||0} נק'</small></span></button>`).join('');$('#storeNote').textContent='';show('pick');return}
   if(authMode==='out'||authMode==='loading'){$('#pickList').innerHTML=authMode==='loading'?'<div class="card">טוענת...</div>':`<div class="card" style="grid-column:1/-1;max-width:520px"><b style="font-size:20px">נכנסים עם חשבון Google</b><p class="note" style="margin:6px 0 14px">ככה ההתקדמות של כל תלמיד נשמרת ומחכה בכל מכשיר.</p><button class="btn" data-act="login">כניסה עם Google</button></div>`;$('#storeNote').textContent='';show('pick');return}
   $('#pickList').innerHTML=profiles.map((p,i)=>`<div style="position:relative"><button class="chip2" style="position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);z-index:1;font-size:14px;min-height:38px;padding:4px 12px" data-act="edit" data-id="${esc(p.id)}">עריכה${p.kind==='link'?' וקישור':''}</button><button class="pcard" style="width:100%" data-act="open" data-id="${esc(p.id)}"><span class="av" style="background:${AVC[i%AVC.length]}">${esc(p.name.slice(0,1))}</span><span><b>${esc(p.name)}</b><small>רמה ${LV[p.lvl]} · ${streakNow(p)} ימים ברצף · ${p.xp} נק'</small></span></button></div>`).join('')+`<button class="pcard add" data-act="new">+ תלמיד חדש</button>`;
@@ -1224,6 +1236,20 @@ function spellGuess(k){if(!G||G.id!=='spell'||G.over)return;k=k.toLowerCase();if
 document.addEventListener('keydown',e=>{if(G&&G.id==='spell'&&!$('#v-game').hidden&&/^[a-z]$/i.test(e.key)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();spellGuess(e.key)}});
 
 /* ---------- student progress ---------- */
+const CHC=['#2b3cff','#ff5a5f','#ffd23f','#1fbf75','#b9a6ff','#ff9f6b','#8fd3ff','#ff8fb1'];
+function donutHTML(items,center){const tot=items.reduce((a,x)=>a+x.v,0);if(!tot)return'<p class="note" style="margin:0">אין עדיין נתונים.</p>';let a0=-Math.PI/2;const R=60,r=38,c=75;
+  const shown=items.filter(x=>x.v>0);
+  const arcs=shown.length===1?`<circle cx="75" cy="75" r="${(R+r)/2}" fill="none" stroke="${shown[0].c||CHC[items.indexOf(shown[0])%CHC.length]}" stroke-width="${R-r}"/>`:items.map((x,i)=>{if(!(x.v>0))return'';const a1=a0+x.v/tot*Math.PI*2;const large=a1-a0>Math.PI?1:0;const p=(a,rr)=>[c+rr*Math.cos(a),c+rr*Math.sin(a)];
+    const [x0,y0]=p(a0,R),[x1,y1]=p(a1,R),[x2,y2]=p(a1,r),[x3,y3]=p(a0,r);a0=a1;
+    return `<path d="M${x0} ${y0}A${R} ${R} 0 ${large} 1 ${x1} ${y1}L${x2} ${y2}A${r} ${r} 0 ${large} 0 ${x3} ${y3}Z" fill="${x.c||CHC[i%CHC.length]}"/>`}).join('');
+  return `<div class="donut"><svg viewBox="0 0 150 150" role="img">${arcs}<text x="75" y="76" text-anchor="middle" font-size="26" font-weight="800" fill="currentColor">${esc(center==null?tot:center)}</text><text x="75" y="95" text-anchor="middle" font-size="11" fill="currentColor" opacity=".6">סה"כ</text></svg>
+  <div class="legend">${items.map((x,i)=>`<span><i style="background:${x.c||CHC[i%CHC.length]}"></i>${esc(x.l)}<b>${x.v}</b></span>`).join('')}</div></div>`}
+function barsHTML(items,max,suffix){if(!items.length)return'<p class="note" style="margin:0">אין עדיין ציונים. ציון נותנים בכרטיס התלמיד, ב"חוות דעת וציון".</p>';max=max||Math.max(1,...items.map(x=>x.v));
+  return `<div class="hbar">${items.map((x,i)=>`<div><span>${esc(x.l)}</span><em><i style="width:${Math.max(2,Math.round(x.v/max*100))}%;background:${x.c||CHC[i%CHC.length]}"></i></em><b>${x.v==null?'—':x.v+(suffix||'')}</b></div>`).join('')}</div>`}
+function gradeLine(notes){const pts=(notes||[]).filter(n=>n.grade!==''&&n.grade!=null).map(n=>({d:n.d,v:+n.grade}));if(pts.length<2)return'';
+  const W=600,H=170,P=30,xs=i=>P+i*(W-2*P)/(pts.length-1),ys=v=>H-P-(v/100)*(H-2*P);
+  return `<div class="lab" style="margin-top:12px">הציונים לאורך זמן</div><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="ציונים לאורך זמן">${[0,50,100].map(v=>`<line x1="${P}" x2="${W-P}" y1="${ys(v)}" y2="${ys(v)}" stroke="currentColor" opacity=".12"/><text x="${P-6}" y="${ys(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".55">${v}</text>`).join('')}
+  <polyline fill="none" stroke="#2b3cff" stroke-width="3" points="${pts.map((p,i)=>xs(i)+','+ys(p.v)).join(' ')}"/>${pts.map((p,i)=>`<circle cx="${xs(i)}" cy="${ys(p.v)}" r="5" fill="#2b3cff"/><text x="${xs(i)}" y="${ys(p.v)-11}" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">${p.v}</text>`).join('')}</svg>`}
 function notesHTML(notes){return notes.length?notes.slice().reverse().map(n=>`<div class="note2">${n.grade!==''&&n.grade!=null?`<span class="grade">${esc(n.grade)}</span>`:''}<div><div>${esc(n.text)}</div><span class="lab">${esc(heDate(n.d))}</span></div></div>`).join(''):'<p class="note" style="margin:6px 0 0">עוד אין חוות דעת.</p>'}
 function renderProg(){const p=cur;$('#pgName').textContent=p.name;$('#pgBody').innerHTML=statsHTML(p)+(fb?`<div class="card" style="margin-top:14px"><b>חוות דעת וציונים מהמורה</b>${notesHTML(TEACH.notes||[])}</div>`:'')+(authMode==='student'?'':`<div class="row" style="margin-top:22px" id="delRow"><button class="btn2" data-act="del">מחיקת הפרופיל</button></div>`);show('prog')}
 function statsHTML(p){const ws=Object.entries(p.words||{});
@@ -1237,10 +1263,54 @@ function statsHTML(p){const ws=Object.entries(p.words||{});
 
 /* ---------- admin ---------- */
 let ADM={list:[],sel:null,t:null,tab:'students',tf:null,teachers:[]};
-async function openAdmin(){show('admin');$('#admTitle').textContent=isAdmin?'ניהול תלמידים':'התלמידים שלי';$('#admBody').innerHTML='<div class="card">טוענת תלמידים...</div>';ADM.sel=null;
+async function openAdmin(){show('admin');$('#admTitle').textContent=isAdmin?'ניהול':'התלמידים שלי';$('#admBody').innerHTML='<div class="card">טוענת...</div>';ADM.sel=null;
   try{ADM.list=await fb.listAll();ADM.teachers=isAdmin&&fb.listTeachers?await fb.listTeachers().catch(()=>[]):[]}catch(e){$('#admBody').innerHTML='<div class="card">לא הצלחתי לטעון את רשימת התלמידים. ייתכן שכללי האבטחה עוד לא התעדכנו. נסו שוב בעוד דקה.</div>';return}
-  renderAdminList()}
+  if(isAdmin){ADM.view='dash';ADM.tf=null;await loadTDocs();renderDash()}else renderAdminList()}
 function teacherOf(x){return x.kind==='link'?(x.p.createdBy||'—'):x.uid}
+ADM.tdocs={};
+const tkey=x=>x.kind==='link'?'L'+x.sid:'G'+x.uid+'/'+x.p.id;
+async function loadTDocs(){ADM.tdocs={};await Promise.all(ADM.list.map(async x=>{try{ADM.tdocs[tkey(x)]=(await fb.getTeacherX(x))||{notes:[],tasks:[]}}catch(e){ADM.tdocs[tkey(x)]={notes:[],tasks:[]}}}))}
+function sInfo(x){const t=ADM.tdocs[tkey(x)]||{notes:[],tasks:[]};const dn=x.p.taskDone||{};const g=(t.notes||[]).filter(n=>n.grade!==''&&n.grade!=null).map(n=>+n.grade);
+  const tasks=(t.tasks||[]).filter(k=>k.active!==false||dn[k.id]);
+  return{grades:g,avg:g.length?Math.round(g.reduce((a,b)=>a+b,0)/g.length):null,last:g.length?g[g.length-1]:null,tasks:tasks.length,done:tasks.filter(k=>dn[k.id]).length,openT:tasks.filter(k=>!dn[k.id]).map(k=>k.text)}}
+function tStatus(t){if(t.uid===uid)return'approved';const d=ADM.teachers.find(x=>x.uid===t.uid);return(d&&d.status)||(t.studs&&t.studs.length?'approved':'pending')}
+function avgOf(a){return a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null}
+function renderDash(){ADM.view='dash';$('#admTitle').textContent='ניהול';const T=teacherRows().map(t=>({...t,st:tStatus(t)}));
+  const appr=T.filter(t=>t.st==='approved'),gone=T.filter(t=>t.st==='blocked');
+  const wk=addDays(today(),-6),active=ADM.list.filter(x=>x.p.last&&x.p.last>=wk).length;let tt=0,td=0;
+  for(const x of ADM.list){const i=sInfo(x);tt+=i.tasks;td+=i.done}
+  const perT=appr.map(t=>({t,avg:avgOf(t.studs.map(sInfo).filter(i=>i.avg!=null).map(i=>i.avg))}));
+  const req=ADM.teachers.filter(t=>t.status==='pending');
+  $('#admBody').innerHTML=`${req.length?`<div class="card reqcard" style="display:grid;gap:12px;margin-bottom:14px"><b style="font-size:18px">ממתינים לאישור (${req.length})</b>${req.map(t=>`<div class="task"><div><b>${esc(t.name||'ללא שם')}</b> <span class="lab en">${esc(t.email||'')}</span><div class="lab">${[t.phone,t.org,t.note].filter(Boolean).map(esc).join(' · ')}${t.requested?' · ביקש/ה ב-'+esc(heDate(t.requested)):''}</div></div><div class="row"><button class="btn" data-act="tapprove" data-u="${esc(t.uid)}">אישור</button><button class="btn2" data-act="treject" data-u="${esc(t.uid)}">דחייה</button></div></div>`).join('')}</div>`:''}
+  <div class="kpis" style="margin-top:0"><div class="kpi"><b>${appr.length}</b><span>מורים פעילים</span></div><div class="kpi"><b>${ADM.list.length}</b><span>תלמידים</span></div><div class="kpi"><b>${active}</b><span>תלמידים פעילים השבוע</span></div><div class="kpi"><b>${tt?Math.round(td/tt*100)+'%':'—'}</b><span>משימות שבוצעו</span></div></div>
+  <div class="dgrid"><div class="card"><b>תלמידים לכל מורה</b><div style="margin-top:12px">${donutHTML(appr.map(t=>({l:t.name||'ללא שם',v:t.studs.length})))}</div></div>
+  <div class="card"><b>ממוצע ציונים לפי מורה</b><div style="margin-top:12px">${barsHTML(perT.filter(x=>x.avg!=null).map(x=>({l:x.t.name||'ללא שם',v:x.avg})),100)}</div></div>
+  <div class="card"><b>משימות לתלמידים</b><div style="margin-top:12px">${donutHTML([{l:'בוצעו',v:td,c:'#1fbf75'},{l:'פתוחות',v:tt-td,c:'#ffd23f'}],tt)}</div></div></div>
+  <div class="row" style="justify-content:space-between;margin:26px 0 10px"><h3 style="margin:0;font-size:22px">מורים</h3><div class="row"><button class="btn2" data-act="admall">כל התלמידים</button><button class="btn" data-act="admnew">+ תלמיד חדש</button></div></div>
+  <div class="grid">${appr.map(teacherCard).join('')||'<div class="card">עוד אין מורים מאושרים.</div>'}</div>
+  ${gone.length?`<h3 style="margin:26px 0 10px;font-size:18px">מורים שהוסרו</h3><div class="grid">${gone.map(teacherCard).join('')}</div>`:''}`}
+function teacherCard(t){const avg=avgOf(t.studs.map(sInfo).filter(i=>i.avg!=null).map(i=>i.avg));
+  return `<div class="card tcard"><div class="row"><b style="font-size:18px">${esc(t.name||'ללא שם')}</b>${t.uid===uid?'<span class="pill on">את/ה</span>':t.st==='blocked'?'<span class="pill off">הוסר/ה</span>':''}</div><span class="lab en">${esc(t.email||'')}</span>
+  <div class="row" style="justify-content:flex-start;gap:16px"><span><b>${t.studs.length}</b> <span class="lab">תלמידים</span></span><span><b>${t.active}</b> <span class="lab">פעילים</span></span><span><b>${avg==null?'—':avg}</b> <span class="lab">ממוצע</span></span></div>
+  <div class="row" style="justify-content:flex-start"><button class="btn" data-act="tview" data-u="${esc(t.uid)}">פתיחה</button>${t.uid===uid?'':t.st==='blocked'?`<button class="btn2" data-act="tapprove" data-u="${esc(t.uid)}">החזרה</button>`:`<button class="btn2" style="border-color:var(--coral);color:var(--coral)" data-act="tremove" data-u="${esc(t.uid)}">הסרה</button>`}</div><div id="trm-${esc(t.uid)}"></div></div>`}
+function renderTeacher(u){ADM.view='teacher';ADM.tv=u;const t=teacherRows().find(x=>x.uid===u);if(!t){renderDash();return}const doc=ADM.teachers.find(x=>x.uid===u)||{};
+  $('#admTitle').textContent=t.name||'מורה';const rows=t.studs.map(x=>({x,i:sInfo(x)}));const td=rows.reduce((a,r)=>a+r.i.done,0),tt=rows.reduce((a,r)=>a+r.i.tasks,0);
+  const avg=avgOf(rows.filter(r=>r.i.avg!=null).map(r=>r.i.avg));const st=tStatus(t);
+  $('#admBody').innerHTML=`<div class="row" style="margin-bottom:10px"><button class="btn2" data-act="admdash">חזרה ללוח הבקרה</button>${u===uid?'':st==='blocked'?`<button class="btn2" data-act="tapprove" data-u="${esc(u)}">החזרת המורה</button>`:`<button class="btn2" style="border-color:var(--coral);color:var(--coral)" data-act="tremove" data-u="${esc(u)}">הסרת המורה</button>`}</div><div id="trm-${esc(u)}"></div>
+  <p class="note" style="margin:0 0 12px"><span class="en">${esc(t.email||'')}</span>${[doc.phone,doc.org].filter(Boolean).map(v=>' · '+esc(v)).join('')}${st==='blocked'?' · <span class="pill off">הוסר/ה</span>':''}</p>
+  <div class="kpis" style="margin-top:0"><div class="kpi"><b>${t.studs.length}</b><span>תלמידים</span></div><div class="kpi"><b>${t.active}</b><span>פעילים השבוע</span></div><div class="kpi"><b>${avg==null?'—':avg}</b><span>ממוצע ציונים</span></div><div class="kpi"><b>${td}/${tt}</b><span>משימות שבוצעו</span></div></div>
+  <div class="dgrid"><div class="card"><b>ציון ממוצע לכל תלמיד</b><div style="margin-top:12px">${barsHTML(rows.filter(r=>r.i.avg!=null).map(r=>({l:r.x.p.name,v:r.i.avg})),100)}</div></div>
+  <div class="card"><b>משימות</b><div style="margin-top:12px">${donutHTML([{l:'בוצעו',v:td,c:'#1fbf75'},{l:'פתוחות',v:tt-td,c:'#ffd23f'}],tt)}</div></div></div>
+  <div class="card" style="margin-top:14px"><b>התלמידים של ${esc(t.name||'המורה')}</b>${rows.length?`<table class="tbl stack" style="margin-top:8px"><thead><tr><th>תלמיד</th><th>רמה</th><th>משימות</th><th>משימה פתוחה</th><th>ציון אחרון</th><th>ממוצע</th><th>פעילות</th></tr></thead><tbody>${rows.map(r=>`<tr class="click" data-act="admopen" data-i="${ADM.list.indexOf(r.x)}" tabindex="0"><td><b>${esc(r.x.p.name)}</b></td><td class="n en">${LV[r.x.p.lvl]||'A1'}</td><td class="n">${r.i.done}/${r.i.tasks}</td><td>${esc(r.i.openT[0]||'—')}</td><td class="n">${r.i.last==null?'—':r.i.last}</td><td class="n">${r.i.avg==null?'—':r.i.avg}</td><td class="n">${esc(heDate(r.x.p.last))}</td></tr>`).join('')}</tbody></table>`:'<p class="note">אין עדיין תלמידים.</p>'}</div>`}
+function removeBox(u){const t=teacherRows().find(x=>x.uid===u)||{studs:[],name:''};const el=document.getElementById('trm-'+u);if(!el)return;
+  el.innerHTML=`<div class="card" style="border-color:var(--coral);margin-top:10px;display:grid;gap:10px"><b>להסיר את ${esc(t.name||'המורה')}?</b><span class="lab">המורה לא יוכל/תוכל יותר ליצור ולנהל תלמידים. אפשר להחזיר בכל רגע.</span>
+  <div class="row"><button class="btn" style="background:var(--coral)" data-act="tremyes" data-u="${esc(u)}" data-del="0">הסרה, התלמידים ממשיכים ללמוד</button>${t.studs.length?`<button class="btn" style="background:#8a1f26" data-act="tremyes" data-u="${esc(u)}" data-del="1">הסרה ומחיקת ${t.studs.length} התלמידים</button>`:''}<button class="btn2" data-act="tremno">ביטול</button></div></div>`}
+async function setTStatus(u,st,delStuds){try{await fb.setTeacherStatus(u,st);
+    if(delStuds){const studs=ADM.list.filter(x=>x.kind==='link'&&x.p.createdBy===u);await Promise.all(studs.map(x=>fb.deleteStudent(x.sid)));ADM.list=ADM.list.filter(x=>!studs.includes(x))}
+    const d=ADM.teachers.find(x=>x.uid===u);if(d)d.status=st;else ADM.teachers.push({uid:u,status:st});
+    toast(st==='approved'?'המורה אושר/ה':'המורה הוסר/ה');ADM.view==='teacher'?renderTeacher(u):renderDash()}catch(e){toast('הפעולה נכשלה: '+((e&&e.code)||''))}}
+function labelStack(){document.querySelectorAll('#admBody .stack').forEach(t=>{const h=[...t.querySelectorAll('thead th')].map(x=>x.textContent);t.querySelectorAll('tbody tr').forEach(r=>[...r.cells].forEach((c,i)=>c.dataset.l=h[i]||''))})}
+new MutationObserver(labelStack).observe(document.getElementById('admBody'),{childList:true});
 function teacherRows(){const m=new Map();
   for(const t of ADM.teachers)m.set(t.uid,{uid:t.uid,name:t.name||'',email:t.email||'',last:t.last||'',studs:[]});
   for(const x of ADM.list){const k=teacherOf(x);if(!m.has(k))m.set(k,{uid:k,name:(x.p.teacher&&x.p.teacher.name)||(x.p.owner&&x.p.owner.n)||'',email:(x.p.teacher&&x.p.teacher.email)||(x.p.owner&&x.p.owner.e)||'',last:'',studs:[]});m.get(k).studs.push(x)}
@@ -1251,10 +1321,10 @@ function renderTeachers(){$('#admTitle').textContent='ניהול: מורים';co
   $('#admBody').innerHTML=admTabs()+`<div class="kpis"><div class="kpi"><b>${T.length}</b><span>מורים</span></div><div class="kpi"><b>${T.filter(t=>t.active).length}</b><span>מורים עם תלמידים פעילים השבוע</span></div><div class="kpi"><b>${ADM.list.length}</b><span>תלמידים בסך הכול</span></div></div>
   ${T.length?`<div class="card"><table class="tbl stack"><thead><tr><th>מורה</th><th>אימייל</th><th>תלמידים</th><th>פעילים השבוע</th><th>שיעורים</th><th>כניסה אחרונה</th></tr></thead><tbody>${T.map(t=>`<tr class="click" data-act="admteacher" data-u="${esc(t.uid)}" tabindex="0"><td><b>${esc(t.name||'ללא שם')}</b>${t.uid===uid?' <span class="pill on">את/ה</span>':''}</td><td class="en">${esc(t.email||'—')}</td><td class="n">${t.studs.length}</td><td class="n">${t.active}</td><td class="n">${t.lessons}</td><td class="n">${esc(heDate(t.last||t.lastAct))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="card">עוד אין מורים.</div>'}
   <p class="note">מורה מופיע כאן מהרגע שהוא נכנס ללני עם Google. לוחצים על מורה כדי לראות את התלמידים שלו.</p>`}
-function renderAdminList(){if(ADM.tab==='teachers'&&!ADM.tf){renderTeachers();return}const L2=ADM.list.filter(x=>!ADM.tf||teacherOf(x)===ADM.tf).slice().sort((a,b)=>(b.p.last||b.p.made||'').localeCompare(a.p.last||a.p.made||''));
+function renderAdminList(){const L2=ADM.list.filter(x=>!ADM.tf||teacherOf(x)===ADM.tf).slice().sort((a,b)=>(b.p.last||b.p.made||'').localeCompare(a.p.last||a.p.made||''));
   const act=L2.filter(x=>x.p.last&&x.p.last>=addDays(today(),-6)).length;
   const tf=ADM.tf&&teacherRows().find(t=>t.uid===ADM.tf);$('#admTitle').textContent=tf?'התלמידים של '+(tf.name||'מורה'):(isAdmin?'ניהול תלמידים':'התלמידים שלי');
-  $('#admBody').innerHTML=(tf?`<div class="row" style="margin-bottom:10px"><button class="btn2" data-act="admtfclear">חזרה לכל המורים</button><span class="lab en">${esc(tf.email||'')}</span></div>`:admTabs())+`<div class="row" style="margin-bottom:6px"><button class="btn" data-act="admnew">+ תלמיד חדש עם קישור אישי</button></div><div class="kpis"><div class="kpi"><b>${L2.length}</b><span>תלמידים</span></div><div class="kpi"><b>${act}</b><span>פעילים השבוע</span></div><div class="kpi"><b>${L2.reduce((s,x)=>s+(x.p.lessons||0),0)}</b><span>שיעורים בסך הכול</span></div></div>
+  $('#admBody').innerHTML=(isAdmin?`<div class="row" style="margin-bottom:10px"><button class="btn2" data-act="admdash">חזרה ללוח הבקרה</button></div>`:'')+`<div class="row" style="margin-bottom:6px"><button class="btn" data-act="admnew">+ תלמיד חדש עם קישור אישי</button></div><div class="kpis"><div class="kpi"><b>${L2.length}</b><span>תלמידים</span></div><div class="kpi"><b>${act}</b><span>פעילים השבוע</span></div><div class="kpi"><b>${L2.reduce((s,x)=>s+(x.p.lessons||0),0)}</b><span>שיעורים בסך הכול</span></div></div>
   ${L2.length?`<div class="card"><table class="tbl stack"><thead><tr><th>תלמיד</th><th>חשבון</th><th>רמה</th><th>דיוק</th><th>שיעורים</th><th>רצף</th><th>פעילות אחרונה</th></tr></thead><tbody>${L2.map((x,i)=>{const p=x.p,acc=p.stats&&p.stats.ans?Math.round(p.stats.ok/p.stats.ans*100)+'%':'—',st=streakNow(p);
     return `<tr class="click" data-act="admopen" data-i="${ADM.list.indexOf(x)}" tabindex="0"><td><b>${esc(p.name)}</b></td><td>${x.kind==='link'?'<span class="pill on">קישור</span>':esc((p.owner&&(p.owner.n||p.owner.e))||'—')}</td><td class="n en">${LV[p.lvl]||'A1'} · ${Math.round(p.prog||0)}%</td><td class="n">${acc}</td><td class="n">${p.lessons||0}</td><td class="n">${st}</td><td class="n">${esc(heDate(p.last))}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="card">עוד אין תלמידים. לוחצים "תלמיד חדש עם קישור אישי" ושולחים לו את הקישור.</div>'}`}
 let creating=false;
@@ -1296,9 +1366,9 @@ function renderStudent(){const x=ADM.sel,p=x.p,t=ADM.t,done=p.taskDone||{};
     <div style="margin-top:12px">${t.tasks.length?t.tasks.slice().reverse().map(k=>`<div class="task"><span>${esc(k.text)} ${done[k.id]?`<span class="pill on">בוצע ${esc(heDate(done[k.id]))}</span>`:k.active===false?'<span class="pill">הוסרה</span>':'<span class="pill off">פתוחה</span>'}</span>${k.active!==false&&!done[k.id]?`<button class="btn2" data-act="tdel" data-id="${esc(k.id)}">הסרה</button>`:''}</div>`).join(''):'<p class="note" style="margin:0">אין משימות.</p>'}</div></div>
    <div class="card"><b style="font-size:18px">חוות דעת וציון</b>
     <form class="form" id="noteForm" style="gap:10px;margin-top:10px"><textarea id="nText" rows="3" placeholder="מה הולך טוב, ועל מה כדאי לעבוד" required></textarea><div class="row"><label class="lab" for="nGrade">ציון (0-100, לא חובה)</label><input type="number" id="nGrade" min="0" max="100" style="width:110px"></div><button class="btn" type="submit">שמירה</button></form>
-    <div style="margin-top:12px">${notesHTML(t.notes)}</div></div>
+    ${gradeLine(t.notes)}<div style="margin-top:12px">${notesHTML(t.notes)}</div></div>
   </div>${x.kind==='link'?`<div class="row" style="margin-top:22px" id="sdelRow"><button class="btn2" data-act="sdel">מחיקת התלמיד והקישור</button></div>`:''}`}
-async function saveTeacher(){try{await fb.setTeacherX(ADM.sel,ADM.t);toast('נשמר');renderStudent()}catch(e){toast('השמירה נכשלה: '+((e&&e.code)||''))}}
+async function saveTeacher(){try{await fb.setTeacherX(ADM.sel,ADM.t);if(ADM.tdocs)ADM.tdocs[tkey(ADM.sel)]=JSON.parse(JSON.stringify(ADM.t));toast('נשמר');renderStudent()}catch(e){toast('השמירה נכשלה: '+((e&&e.code)||''))}}
 
 /* ---------- settings ---------- */
 function openSettings(){$('#sKey').value=aiCfg.key;$('#sModel').value=aiCfg.model;$('#sImg').value=aiCfg.img;$('#sTts').value=aiCfg.tts;$('#sVoice').value=aiCfg.voice;$('#sVoiceOn').checked=!!aiCfg.voiceOn;$('#sNiq').checked=aiCfg.niqqud!==false;$('#heRes').innerHTML='';$('#setRes').innerHTML='';$('#picRes').innerHTML='';
@@ -1416,10 +1486,18 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   else if(a==='genpic')genPic();
   else if(a==='back'){cur?renderHome():renderPick()}
   else if(a==='admin')openAdmin();
-  else if(a==='admback'){ADM.sel?(ADM.sel=null,$('#admTitle').textContent='ניהול תלמידים',renderAdminList()):(cur?renderHome():renderPick())}
+  else if(a==='admback'){if(ADM.sel){ADM.sel=null;if(isAdmin&&ADM.view==='teacher')renderTeacher(ADM.tv);else if(isAdmin&&ADM.view==='dash')renderDash();else renderAdminList()}else if(isAdmin&&ADM.view!=='dash'){ADM.view='dash';renderDash()}else{cur?renderHome():renderPick()}}
   else if(a==='admopen')openStudent(+t.dataset.i);
   else if(a==='admnew')renderNew();
   else if(a==='admtab'){ADM.tab=t.dataset.v;ADM.tf=null;renderAdminList()}
+  else if(a==='admdash'){ADM.view='dash';ADM.tf=null;renderDash()}
+  else if(a==='admall'){ADM.view='students';ADM.tf=null;renderAdminList()}
+  else if(a==='tview')renderTeacher(t.dataset.u);
+  else if(a==='tremove')removeBox(t.dataset.u);
+  else if(a==='tremno'){document.querySelectorAll('[id^=trm-]').forEach(e=>e.innerHTML='')}
+  else if(a==='tremyes')setTStatus(t.dataset.u,'blocked',t.dataset.del==='1');
+  else if(a==='tapprove')setTStatus(t.dataset.u,'approved');
+  else if(a==='treject')setTStatus(t.dataset.u,'blocked');
   else if(a==='admteacher'){ADM.tf=t.dataset.u;renderAdminList()}
   else if(a==='admtfclear'){ADM.tf=null;ADM.tab='teachers';renderAdminList()}
   else if(a==='copylink'){const u=t.dataset.u;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('הקישור הועתק')).catch(()=>toast('לא הצלחתי להעתיק. אפשר לסמן את הקישור ולהעתיק ידנית.'))}
@@ -1438,12 +1516,14 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   else if(a==='edel')$('#edelRow').innerHTML=`<b>למחוק את ${esc(EDIT.p.name)}?</b><p class="note" style="margin:6px 0 12px">אי אפשר לבטל.</p><div class="row"><button class="btn" style="background:var(--coral)" data-act="edelyes">כן, למחוק</button><button class="btn2" data-act="edelno">ביטול</button></div>`;
   else if(a==='edelno'){if(EDIT)renderEdit(EDIT.p,EDIT.from)}
   else if(a==='edelyes'){if(EDIT)deleteEdit()}
+  else if(a==='gatecheck')gateCheck();
   else if(a==='install')doInstall();
   else if(a==='closesheet')$('#iosSheet').hidden=true;
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest&&e.target.closest('tr.click');if(r)openStudent(+r.dataset.i)}});
 function nextItem(){L.i++;if(L.i>=L.items.length)finishLesson();else renderItem()}
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;
+  if(id==='gateForm'){gateSubmit();return}
   if(id==='newForm'&&EDIT){saveEdit();return}
   if(id==='newForm'){const name=$('#nName').value.trim();if(!name)return;
     const age=(document.querySelector('#nAge [aria-pressed=true]')||{dataset:{}}).dataset.v||'adult';
@@ -1474,7 +1554,10 @@ async function initFirebase(){
     writeAvatar:img=>F.setDoc(F.doc(fs,'config','leni_avatar'),{img}),
     getTeacher:async(u,id)=>{const d=await F.getDoc(T(u,id));return d.exists()?d.data():null},
     setTeacher:(u,id,data)=>F.setDoc(T(u,id),JSON.parse(JSON.stringify(data))),
-    touchTeacher:()=>F.setDoc(F.doc(fs,'leni_teachers',uid),{uid,name:fbUser.displayName||'',email:fbUser.email||'',last:today()},{merge:true}),
+    touchTeacher:()=>F.setDoc(F.doc(fs,'leni_teachers',uid),isAdmin?{uid,name:fbUser.displayName||'',email:fbUser.email||'',last:today(),status:'approved'}:{uid,name:fbUser.displayName||'',email:fbUser.email||'',last:today()},{merge:true}),
+    getMe:async()=>{const d=await F.getDoc(F.doc(fs,'leni_teachers',uid));return d.exists()?d.data():null},
+    requestTeacher:d=>F.setDoc(F.doc(fs,'leni_teachers',uid),{...d,uid,email:fbUser.email||'',status:'pending',requested:today(),last:today()},{merge:true}),
+    setTeacherStatus:(u,st)=>F.setDoc(F.doc(fs,'leni_teachers',u),{status:st},{merge:true}),
     listTeachers:async()=>(await F.getDocs(F.collection(fs,'leni_teachers'))).docs.map(d=>d.data()),
     listAll:async()=>{if(!isAdmin){const ps=await adapter.list();return ps.map(p=>p.kind==='link'?{kind:'link',sid:p.id,p}:{kind:'google',uid,p})}
       const [s,l]=await Promise.all([F.getDocs(F.collectionGroup(fs,'profiles')),F.getDocs(F.collection(fs,'leni_students')).catch(()=>({docs:[]}))]);
@@ -1490,10 +1573,27 @@ async function initFirebase(){
   const adapter={list:async()=>{const [a,b]=await Promise.all([F.getDocs(F.collection(fs,'leni_users',uid,'profiles')),F.getDocs(F.query(F.collection(fs,'leni_students'),F.where('createdBy','==',uid))).catch(()=>({docs:[]}))]);
       return[...a.docs.map(d=>JSON.parse(JSON.stringify(d.data()))),...b.docs.map(d=>({...JSON.parse(JSON.stringify(d.data())),id:d.id,kind:'link'}))]},
     doc:id=>({set:d=>isLink(id)?F.setDoc(LS(id),d):F.setDoc(P(uid,id),d),delete:()=>isLink(id)?F.deleteDoc(LS(id)):F.deleteDoc(P(uid,id))})};
+  window.enterTeacher=async()=>{authMode='loading';renderPick();await Promise.all([loadProfiles(),fb.readCfg()]);authMode='in';cacheProfiles();READYRES();if(isAdmin)fb.syncPublic().catch(()=>{});fb.touchTeacher().catch(()=>{});if(!cur)renderPick()};
   Au.onAuthStateChanged(auth,async user=>{
     if(user){fbUser=user;uid=user.uid;db=adapter;isAdmin=!!user.email&&ADMINS.includes(user.email.toLowerCase());$('#outBtn').textContent='יציאה ('+(user.displayName||user.email||'').split(' ')[0]+')';
-      authMode='loading';renderPick();await Promise.all([loadProfiles(),fb.readCfg()]);authMode='in';cacheProfiles();READYRES();if(isAdmin)fb.syncPublic().catch(()=>{});fb.touchTeacher().catch(()=>{});if(!cur)renderPick()}
+      authMode='loading';renderPick();if(!isAdmin){let me=null;try{me=await fb.getMe()}catch(e){}if(!me||me.status!=='approved'){authMode='gate';READYRES();renderGate(me);return}}
+      await window.enterTeacher()}
     else{fbUser=null;uid=null;db=null;isAdmin=false;profiles=[];PCACHE=[];try{localStorage.removeItem('leni.pcache')}catch(e){}authMode='out';READYRES();renderPick()}})}
+
+/* ---------- teacher approval gate ---------- */
+function renderGate(me){topBar();const b=$('#gateBody');const n=(fbUser&&fbUser.displayName)||'';
+  if(me&&me.status==='blocked')b.innerHTML=`<div class="card" style="display:grid;gap:14px">${leniSays('הגישה שלך לניהול תלמידים בלני הוסרה. לפרטים אפשר לפנות למנהל.')}<div class="row"><button class="btn2" data-act="logout">יציאה</button></div></div>`;
+  else if(me&&me.status==='pending')b.innerHTML=`<div class="card" style="display:grid;gap:14px">${leniSays(`תודה ${me.name||n}! הבקשה שלך נשלחה למנהל. ברגע שיאשר אותה, תוכל/י ליצור תלמידים ולשלוח להם קישורים.`)}<div class="row"><button class="btn" data-act="gatecheck">בדיקה אם אושרתי</button><button class="btn2" data-act="logout">יציאה</button></div></div>`;
+  else b.innerHTML=`<h2>בקשת הצטרפות כמורה</h2><p class="note" style="margin:-6px 0 14px">כדי לפתוח את לני לתלמידים שלך, המנהל צריך לאשר אותך. ממלאים פעם אחת:</p>
+  <form class="form" id="gateForm"><div><label class="t" for="gName">שם מלא</label><input type="text" id="gName" maxlength="40" required value="${esc(n)}"></div>
+  <div><label class="t" for="gPhone">טלפון</label><input type="text" id="gPhone" maxlength="20" inputmode="tel" style="direction:ltr"></div>
+  <div><label class="t" for="gOrg">איפה את/ה מלמד/ת? (בית ספר, חוג, פרטי)</label><input type="text" id="gOrg" maxlength="60"></div>
+  <div><label class="t" for="gNote">משהו שהמנהל צריך לדעת (לא חובה)</label><input type="text" id="gNote" maxlength="120"></div>
+  <div class="row"><button class="btn" type="submit">שליחת בקשה</button><button class="btn2" type="button" data-act="logout">יציאה</button></div></form>`;
+  show('gate')}
+async function gateSubmit(){const d={name:$('#gName').value.trim(),phone:$('#gPhone').value.trim(),org:$('#gOrg').value.trim(),note:$('#gNote').value.trim()};if(!d.name)return;
+  try{await fb.requestTeacher(d);renderGate({...d,status:'pending'})}catch(e){toast('השליחה נכשלה: '+((e&&e.code)||''))}}
+async function gateCheck(){let me=null;try{me=await fb.getMe()}catch(e){}if(me&&me.status==='approved'){toast('אושרת! ברוך/ה הבא/ה');await window.enterTeacher()}else{toast('עוד לא אושרת. אפשר לבדוק שוב מאוחר יותר.');renderGate(me)}}
 
 /* ---------- student link mode (no Google account) ---------- */
 const SID=(()=>{try{const q=new URLSearchParams(location.search);if(q.has('teacher')){localStorage.removeItem('leni.sid');history.replaceState(null,'',location.pathname);return null}
