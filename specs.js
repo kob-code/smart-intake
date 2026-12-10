@@ -382,12 +382,14 @@ export function buildSummary(spec, tOverride) {
     if (secs.length) blocks.push(secs.map((x) => [x.head, "-".repeat(Math.max(8, x.head.length)), ...x.items.map((i) => `• ${i}`)].join("\n")).join("\n\n"));
     else if (!quiet && (k !== "all" || t.showActions)) blocks.push(fillTpl(t.noActions, vv));
     if (withFull) blocks.push([fillTpl(t.fullTitle, vv), "", ...mailBody, ...shRow.map(([a, b]) => `${a}: ${b}`)].join("\n").trim());
+    const link = shareUrl(spec);
+    if (link) blocks.push(`להעתקת האפיון והחלקים לכל אחד:\n${link}`);
     if (sig) blocks.push(sig);
     mails[k] = {
       to: (sc.to || "").trim(),
       subject: fillTpl(t.subject, vv) + (sc.label ? ` - ${sc.label}` : ""),
       body: rtlText(blocks.filter((x) => x.trim()).join("\n\n")),
-      html: mailHtml({ greet, intro, info, secs, noActions: secs.length || quiet ? "" : (k !== "all" || t.showActions ? fillTpl(t.noActions, vv) : ""), full: withFull ? { title: fillTpl(t.fullTitle, vv), prods: prodData, extra: shRow } : null, sig }),
+      html: mailHtml({ greet, intro, info, secs, noActions: secs.length || quiet ? "" : (k !== "all" || t.showActions ? fillTpl(t.noActions, vv) : ""), full: withFull ? { title: fillTpl(t.fullTitle, vv), prods: prodData, extra: shRow } : null, sig, link }),
     };
   }
   // טקסטים להעתקה מהירה: נקיים, בלי סימונים, כל אחד לנמען אחר
@@ -399,10 +401,11 @@ export function buildSummary(spec, tOverride) {
   };
   const copies = [
     { k: "spec", label: "אפיון מלא", text: [`אפיון התקנה: ${spec.customer.name}`, "", infoText, "", prodText].join("\n") },
-    { k: "customer", label: "ללקוח", text: ["שלום,", `להלן סיכום האפיון שביצענו עבור ${spec.customer.name}:`, "", prodText, ...(sig ? ["", sig] : [])].join("\n") },
+    { k: "customer", label: "ללקוח", text: ["שלום,", `להלן סיכום האפיון שביצענו עבור ${spec.customer.name}:`, "", mailBody.join("\n").trim(), ...(sig ? ["", sig] : [])].join("\n") },
     ...["api", "impl", "coord"].filter((r) => rel[r] && LINES[r].length).map((r) => ({ k: r, label: who(r) || ROLE[r], text: roleText(r) })),
   ].map((c) => ({ ...c, text: rtlText(c.text), html: textHtml(c.text) }));
   return {
+    agent: v.agent,
     text: full, mails, groups: G, rel, copies,
     mailSubject: mails.all.subject, mailTo: mails.all.to, mailBody: mails.all.body, managerLines: m,
   };
@@ -421,8 +424,22 @@ export function mailtoFor(spec, scope = "all", { body = true, sep = ";" } = {}) 
 const esc = (x) => rtlLine(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const br = (x) => String(x ?? "").split("\n").map(esc).join("<br>");
 export const LOGO_URL = "https://smart-intake-cfe72.web.app/icons/logos/sps.png";
+export const SHARE_BASE = "https://smart-intake-cfe72.web.app/copy.html#";
+const SHARE_DAYS = 90;
+export const shareUrl = (spec) => (spec.shareToken ? SHARE_BASE + spec.shareToken : "");
+// שומר את הטקסטים להעתקה, כדי שגם מי שאין לו את האפליקציה יעתיק מתוך המייל
+export async function publishShare(spec) {
+  if (!db || !user || !spec.shareToken) return false;
+  const sm = buildSummary(spec);
+  await setDoc(doc(db, "shares", spec.shareToken), {
+    uid: user.uid, customer: spec.customer.name || "", agent: sm.agent || "",
+    copies: sm.copies.map(({ k, label, text, html }) => ({ k, label, text, html })),
+    createdMs: Date.now(), expiresMs: Date.now() + SHARE_DAYS * 864e5,
+  });
+  return true;
+}
 // מייל לרוחב: פרטי הלקוח בשורה אחת, נמען בעמודה משלו זה לצד זה, והמוצרים בשתי עמודות
-function mailHtml({ greet, intro, info, secs, noActions, full, sig }, logo = LOGO_URL) {
+function mailHtml({ greet, intro, info, secs, noActions, full, sig, link }, logo = LOGO_URL) {
   const F = "font-family:Arial,Helvetica,sans-serif;";
   const cell = "padding:8px 12px;border-bottom:1px solid #e3e9f3;";
   const W = 1000;
@@ -463,7 +480,8 @@ ${items.join("")}`;
 <p style="${F}font-size:15px;color:#1b2b45;margin:0 0 6px">${br(greet)}</p>
 <p style="${F}font-size:14px;color:#1b2b45;margin:0 0 16px">${br(intro)}</p>
 ${infoHtml}
-${secHtml}${noActions ? `<p style="${F}font-size:14px;color:#5a6b85">${esc(noActions)}</p>` : ""}${fullHtml}
+${secHtml}${noActions ? `<p style="${F}font-size:14px;color:#5a6b85">${esc(noActions)}</p>` : ""}
+${link ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0 4px"><tr><td style="background:#0b7ec4;border-radius:8px"><a href="${link}" target="_blank" style="${F}display:inline-block;padding:11px 22px;color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none">&#128203; העתקת האפיון</a></td><td style="${F}font-size:13px;color:#5a6b85;padding-right:12px">נפתח דף עם כפתור העתקה לכל חלק: אפיון מלא, ללקוח ולכל אחד</td></tr></table>` : ""}${fullHtml}
 ${sigHtml}
 </td></tr></table></td></tr></table></body></html>`;
 }

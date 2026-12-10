@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>העתקת אפיון | SPS</title>
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root { --primary: #0b7ec4; --primary-d: #0b5f96; --ink: #1b2b45; --muted: #5a6b85; --hair: #dde6f2; --ok: #2c9a5b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f2f5fa; color: var(--ink); font: 15px/1.55 Arial, Helvetica, "Heebo", sans-serif; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: #fff; border-bottom: 1px solid var(--hair); }
+  header img { height: 40px; width: auto; display: block; }
+  header .t { font-weight: 700; font-size: 17px; }
+  header .t small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
+  main { max-width: 880px; margin: 0 auto; padding: 18px 14px 40px; }
+  .hint { color: var(--muted); margin: 0 0 14px; }
+  .card { background: #fff; border-radius: 14px; box-shadow: 0 0 0 1px rgba(30,70,140,.08); margin: 0 0 14px; overflow: hidden; }
+  .card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--hair); }
+  .card-h b { font-size: 16px; }
+  .copy { border: 0; background: var(--primary); color: #fff; font: inherit; font-weight: 700; border-radius: 10px; padding: 10px 18px; min-height: 44px; cursor: pointer; white-space: nowrap; }
+  .copy:focus-visible { outline: 3px solid #9ccff0; outline-offset: 2px; }
+  .copy.done { background: var(--ok); }
+  pre { margin: 0; padding: 12px 14px; white-space: pre-wrap; word-break: break-word; font: inherit; max-height: 260px; overflow: auto; }
+  .msg { text-align: center; padding: 50px 16px; color: var(--muted); }
+  .msg b { display: block; color: var(--ink); font-size: 18px; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="t" id="title">העתקת אפיון<small id="sub"></small></div>
+  <img src="icons/logos/sps.png" alt="SPS">
+</header>
+<main id="main"><p class="msg">טוען...</p></main>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+  import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+  import { firebaseConfig } from "./firebase-config.js";
+
+  const main = document.getElementById("main");
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+  const fail = (title, text) => { main.replaceChildren(); const m = el("div", "msg"); m.append(el("b", "", title), document.createTextNode(text)); main.append(m); };
+
+  async function copy(html, text) {
+    try {
+      if (window.ClipboardItem && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })]);
+        return true;
+      }
+    } catch { /* fallback */ }
+    try { await navigator.clipboard.writeText(text); return true; } catch { /* fallback */ }
+    try {
+      const ta = Object.assign(document.createElement("textarea"), { value: text });
+      ta.style.cssText = "position:fixed;opacity:0"; document.body.append(ta); ta.select();
+      const ok = document.execCommand("copy"); ta.remove(); return ok;
+    } catch { return false; }
+  }
+
+  const token = location.hash.slice(1);
+  if (!/^[a-z0-9]{20,}$/.test(token)) fail("הקישור לא שלם", "בדוק שהעתקת את כל הקישור מהמייל.");
+  else {
+    try {
+      const db = getFirestore(initializeApp(firebaseConfig));
+      const snap = await getDoc(doc(db, "shares", token));
+      if (!snap.exists()) throw new Error("missing");
+      const d = snap.data();
+      document.title = `העתקת אפיון: ${d.customer} | SPS`;
+      document.getElementById("sub").textContent = [d.customer, d.agent].filter(Boolean).join(" · ");
+      main.replaceChildren(el("p", "hint", "כל כפתור מעתיק את החלק שלו, מוכן להדבקה במייל, בוואטסאפ או בכל מקום אחר."));
+      for (const c of d.copies || []) {
+        const card = el("section", "card");
+        const h = el("div", "card-h");
+        const b = el("button", "copy", "העתקה"); b.type = "button";
+        b.setAttribute("aria-label", `העתקת ${c.label}`);
+        b.addEventListener("click", async () => {
+          const ok = await copy(c.html, c.text);
+          b.textContent = ok ? "הועתק" : "לא הצליח, סמן והעתק ידנית";
+          b.classList.toggle("done", ok);
+          setTimeout(() => { b.textContent = "העתקה"; b.classList.remove("done"); }, 2200);
+        });
+        h.append(el("b", "", c.label), b);
+        card.append(h, el("pre", "", c.text));
+        main.append(card);
+      }
+    } catch {
+      fail("הקישור לא זמין", "ייתכן שפג תוקפו (90 יום) או שהוא שגוי. אפשר לבקש מהסוכן לשלוח שוב.");
+    }
+  }
+</script>
+</body>
+</html>

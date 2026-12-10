@@ -91,5 +91,15 @@ async def main():
                 u=(await ev.value).url
                 print("text -> mailto len:", len(u), "| body in url:", "body=" in u)
             print("  toast:", await pg.inner_text("#toast") if await pg.locator("#toast").count() else "")
+        tok=await pg.evaluate("Object.keys(JSON.parse(localStorage.getItem('stub_shares')||'{}'))")
+        print("share tokens:", tok)
+        mail_html=html
+        print("link in mail:", ("copy.html#"+tok[0]) in mail_html if tok else None)
+        cp=await pg.context.new_page(); await cp.route("https://www.gstatic.com/**",stub)
+        cperr=[]; cp.on("pageerror",lambda e:cperr.append(str(e)))
+        await cp.goto(f"http://127.0.0.1:8772/copy.html#{tok[0]}"); await cp.wait_for_timeout(1200)
+        print("copy page cards:", await cp.eval_on_selector_all(".card-h b","e=>e.map(x=>x.textContent)"), cperr)
+        await cp.click(".card .copy"); await cp.wait_for_timeout(200); print("copied btn:", await cp.inner_text(".card .copy"))
+        await cp.set_viewport_size({"width":390,"height":800}); await cp.screenshot(path="copypage.png", full_page=True)
         print("errs",pg.errs); await b.close()
 asyncio.run(main())

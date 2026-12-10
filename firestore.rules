@@ -47,6 +47,17 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // קישור העתקה מתוך המייל: מי שיש לו את הקישור (מזהה אקראי ארוך) רואה, עד שפג תוקפו.
+    // אין רשימה, כך שאי אפשר לגלות קישורים. רק מי שיצר מעדכן.
+    match /shares/{token} {
+      allow get: if token.size() >= 20 && resource.data.expiresMs > request.time.toMillis();
+      allow list: if false;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid
+                    && request.resource.data.uid == request.auth.uid;
+      allow delete: if false;
+    }
+
     // הגדרות כלליות (תבנית שליחה): כל סוכן מחובר קורא, רק המנהל כותב.
     match /config/{docId} {
       allow read: if request.auth != null;

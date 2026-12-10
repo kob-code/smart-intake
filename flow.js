@@ -6,7 +6,7 @@ import { log, setCustomerGetter } from "./events.js";
 import { PRODUCTS, ERPS, productById, erpById, erpBase, erpLabel, subList, makeBadge, makeProductMark, TYPE_LABEL, supports, subLabel } from "./catalog.js";
 import { isComplete, selectedIds, screenFor, screenComplete, pruneAnswers, SH_QUESTION, needsSH, getAnswer, setAnswer } from "./questions.js";
 import { renderQuestions } from "./qui.js";
-import { getContacts, onContacts, CONTACT_ROLES, defaultRecipient, coordReady, billingReady, emlFor, getPref, cancelSpecDoc, restoreSpecDoc, saveSpec, getSpec, newSpecId, buildSummary, productLines, mailtoFor, ctxOf, STATUS } from "./specs.js";
+import { getContacts, onContacts, CONTACT_ROLES, defaultRecipient, coordReady, billingReady, emlFor, getPref, publishShare, cancelSpecDoc, restoreSpecDoc, saveSpec, getSpec, newSpecId, buildSummary, productLines, mailtoFor, ctxOf, STATUS } from "./specs.js";
 
 const STORE = "si_flow";
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -14,7 +14,7 @@ const TICK = '<span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-1
 
 const state = {
   type: null, name: "", code: "", erp: null, erpDb: null, erpName: "", step: 1, products: new Set(), subs: {},
-  answers: {}, coord: {}, billing: {}, recips: {}, qi: 0, wq: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0,
+  answers: {}, coord: {}, billing: {}, recips: {}, shareToken: null, qi: 0, wq: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0,
 };
 let busy = false;
 let transitionTimer = null;
@@ -31,7 +31,7 @@ function save() {
     sessionStorage.setItem(STORE, JSON.stringify({
       type: state.type, name: state.name, code: state.code, erp: state.erp, erpDb: state.erpDb, erpName: state.erpName,
       step: state.step === 3 ? 4 : state.step, products: [...state.products], subs: state.subs,
-      answers: state.answers, coord: state.coord, billing: state.billing, recips: state.recips, qi: state.qi, wq: state.wq, specId: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs,
+      answers: state.answers, coord: state.coord, billing: state.billing, recips: state.recips, shareToken: state.shareToken, qi: state.qi, wq: state.wq, specId: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs,
     }));
   } catch { /* ignore */ }
   persistSpec();
@@ -60,6 +60,7 @@ function applySnapshot(s) {
   state.answers = s.answers && typeof s.answers === "object" ? s.answers : {};
   state.coord = s.coord && typeof s.coord === "object" ? s.coord : {};
   state.billing = s.billing && typeof s.billing === "object" ? s.billing : {};
+  state.shareToken = s.shareToken || null;
   state.recips = s.recips && typeof s.recips === "object" ? s.recips : {};
   state.qi = s.qi ?? 0;
   state.wq = s.wq ?? 0;
@@ -76,7 +77,7 @@ function specSnapshot() {
   return {
     id: state.specId, status: state.status, createdMs: state.createdMs, sentMs: state.sentMs || null,
     customer: { type: state.type, name: state.name, code: state.code, erp: state.erp, erpDb: state.erpDb, erpName: state.erpName },
-    products: [...state.products], subs: state.subs, answers: state.answers, coord: state.coord, billing: state.billing, recips: state.recips,
+    products: [...state.products], subs: state.subs, answers: state.answers, coord: state.coord, billing: state.billing, recips: state.recips, shareToken: state.shareToken,
   };
 }
 function persistSpec(now = false) {
@@ -724,7 +725,15 @@ function paintMailButtons() {
   $("d-mail").textContent = billOk ? "שלח הכל יחד" : "שלח הכל יחד (חסר אמצעי תשלום)";
 }
 
+function ensureToken() {
+  if (state.shareToken) return;
+  const r = crypto.getRandomValues(new Uint8Array(18));
+  state.shareToken = Array.from(r, (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 28);
+  save();
+}
+
 function renderDone() {
+  ensureToken();
   const spec = specSnapshot();
   $("done-lead").textContent = `${state.name} · ${erpLabel(state)}`;
   const sent = state.status === "sent";
@@ -950,8 +959,14 @@ function bind() {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   };
+  // קישור ההעתקה במייל: מזהה אקראי ארוך, נשמר לפני שהמייל נפתח
+  const ensureShare = async () => {
+    ensureToken();
+    try { await publishShare(specSnapshot()); } catch { /* בלי רשת: המייל נשלח בלי הקישור עובד */ }
+  };
   const openMail = (scope) => async () => {
     const fmt = mailFormat();
+    await ensureShare();
     const spec = specSnapshot();
     persistSpec(true);
     if (fmt === "table") {
@@ -1022,7 +1037,7 @@ function next2() {
 }
 
 function resetState() {
-  Object.assign(state, { fromEdit: false, type: null, name: "", code: "", erp: null, erpDb: null, erpName: "", step: 1, products: new Set(), subs: {}, answers: {}, coord: {}, billing: {}, recips: {}, qi: 0, wq: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0, lastErp: null });
+  Object.assign(state, { fromEdit: false, type: null, name: "", code: "", erp: null, erpDb: null, erpName: "", step: 1, products: new Set(), subs: {}, answers: {}, coord: {}, billing: {}, recips: {}, shareToken: null, qi: 0, wq: 0, specId: null, status: "draft", createdMs: 0, sentMs: 0, lastErp: null });
 }
 
 /* ---------- ממשק ציבורי ---------- */
@@ -1131,7 +1146,7 @@ export function openSpec(id) {
   resetState();
   applySnapshot({
     type: s.customer.type, name: s.customer.name, code: s.customer.code, erp: s.customer.erp, erpDb: s.customer.erpDb, erpName: s.customer.erpName,
-    products: s.products, subs: s.subs, answers: s.answers, coord: s.coord, billing: s.billing, recips: s.recips, specId: s.id, status: s.status,
+    products: s.products, subs: s.subs, answers: s.answers, coord: s.coord, billing: s.billing, recips: s.recips, shareToken: s.shareToken, specId: s.id, status: s.status,
     createdMs: s.createdMs, sentMs: s.sentMs,
     step: s.status === "draft" ? 4 : 7,
   });
