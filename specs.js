@@ -367,6 +367,7 @@ export function buildSummary(spec, tOverride) {
       .map((r) => ({ head: who(r) ? `${who(r)} · ${ROLE[r]}` : ROLE[r], items: LINES[r].map((x) => x.replace(/^-\s*/, "")) }));
     const withFull = t.showFull && (k === "all" || k === "coord");
     const blocks = [[greet, intro].filter((x) => x.trim()).join("\n")];
+    blocks.push(info.map(([a, b]) => `${a}: ${b}`).join("\n"));
     if (secs.length) blocks.push(secs.map((x) => [`▌ ${x.head}`, ...x.items.map((i) => `   • ${i}`)].join("\n")).join("\n\n"));
     else if (k !== "all" || t.showActions) blocks.push(fillTpl(t.noActions, vv));
     if (withFull) blocks.push([fillTpl(t.fullTitle, vv), "", ...mailBody, ...shRow.map(([a, b]) => `${a}: ${b}`)].join("\n").trim());
