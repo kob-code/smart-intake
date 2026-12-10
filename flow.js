@@ -6,7 +6,7 @@ import { log, setCustomerGetter } from "./events.js";
 import { PRODUCTS, ERPS, productById, erpById, erpBase, erpLabel, subList, makeBadge, makeProductMark, TYPE_LABEL, supports, subLabel } from "./catalog.js";
 import { isComplete, selectedIds, screenFor, screenComplete, pruneAnswers, SH_QUESTION, needsSH, getAnswer, setAnswer } from "./questions.js";
 import { renderQuestions } from "./qui.js";
-import { getContacts, onContacts, CONTACT_ROLES, defaultRecipient, coordReady, getPref, cancelSpecDoc, restoreSpecDoc, saveSpec, getSpec, newSpecId, buildSummary, productLines, mailtoFor, ctxOf, STATUS } from "./specs.js";
+import { getContacts, onContacts, CONTACT_ROLES, defaultRecipient, coordReady, billingReady, emlFor, getPref, cancelSpecDoc, restoreSpecDoc, saveSpec, getSpec, newSpecId, buildSummary, productLines, mailtoFor, ctxOf, STATUS } from "./specs.js";
 
 const STORE = "si_flow";
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -605,7 +605,23 @@ function paintBilling() {
       f.append(w);
       row.append(f);
     }
-    box.append(row, mkEl("p", "hint2", "נכנס למייל של מנהל ה-API"));
+    box.append(row);
+    // אמצעי תשלום. "חיוב קיים" רק ללקוח קיים
+    const pick = (key, label, opts) => {
+      const pq = mkEl("div", "co-q");
+      pq.append(mkEl("div", "co-t", label));
+      const sg = mkEl("div", "co-seg");
+      for (const [v, t] of opts) {
+        const btn = mkEl("button", "ch" + (b[key] === v ? " on" : ""), t); btn.type = "button";
+        btn.addEventListener("click", () => setB({ [key]: b[key] === v ? undefined : v }));
+        sg.append(btn);
+      }
+      pq.append(sg);
+      box.append(pq);
+    };
+    if (state.type === "existing") pick("useExisting", "להשתמש בחיוב הקיים?", [["yes", "כן"], ["no", "לא"]]);
+    if (state.type !== "existing" || b.useExisting === "no") pick("method", "אמצעי תשלום", [["card", "כרטיס אשראי"], ["standing", "הוראת קבע"]]);
+    box.append(mkEl("p", "hint2", "נכנס למייל של מנהל ה-API"));
   }
 }
 
@@ -637,6 +653,21 @@ function paintCoord() {
   };
   yn("send", "לשלוח לתיאום?");
   if (c.send === "yes") {
+    // איש קשר אצל הלקוח לתיאום. רק השם חובה
+    const cq = mkEl("div", "co-q co-contact");
+    cq.append(mkEl("div", "co-t", "איש קשר לתיאום"));
+    const grid = mkEl("div", "co-grid");
+    for (const [key, ph, type, req] of [["contactName", "שם *", "text", true], ["contactPhone", "נייד", "tel", false], ["contactEmail", "מייל", "email", false]]) {
+      const inp = Object.assign(document.createElement("input"), { type, className: "txt co-in", value: c[key] || "", placeholder: ph });
+      inp.setAttribute("aria-label", ph.replace(" *", ""));
+      if (req) inp.required = true;
+      if (type !== "text") inp.dir = "ltr";
+      inp.addEventListener("change", () => setC({ [key]: inp.value.trim() }));
+      inp.addEventListener("input", () => { state.coord = { ...state.coord, [key]: inp.value.trim() }; paintMailButtons(); });
+      grid.append(inp);
+    }
+    cq.append(grid);
+    box.append(cq);
     const h = yn("hw", "האם יש חומרה שצריך?");
     if (c.hw === "yes") txt(h, "hwText", "איזו חומרה? (לא חובה)", "איזו חומרה");
     const qn = yn("quote", "האם יש הצעת מחיר?");
@@ -644,19 +675,28 @@ function paintCoord() {
   }
 }
 
+// פורמט השליחה: הגדרה אישית. ברירת מחדל: טבלה במחשב, טקסט בטלפון
+function mailFormat() {
+  const f = getPref("mailFormat");
+  if (f === "table" || f === "text") return f;
+  return matchMedia("(pointer: coarse)").matches || innerWidth < 900 ? "text" : "table";
+}
+
 let doneSum = null;
 function paintMailButtons() {
   const spec = specSnapshot();
   const hasApi = doneSum.groups.api.length > 0, hasImpl = doneSum.groups.impl.length > 0;
   const ba = $("d-mail-api"), bi = $("d-mail-impl"), bc = $("d-mail-coord");
-  ba.disabled = !hasApi; bi.disabled = !hasImpl;
-  ba.textContent = hasApi ? "שלח למנהל ה-API" : "אין פעולות למנהל ה-API";
+  const billOk = billingReady(spec);
+  ba.disabled = !hasApi || !billOk; bi.disabled = !hasImpl;
+  ba.textContent = !hasApi ? "אין פעולות למנהל ה-API" : billOk ? "שלח למנהל ה-API" : "שלח למנהל ה-API (חסר אמצעי תשלום)";
   bi.textContent = hasImpl ? "שלח למנהל המיישמים" : "אין פעולות למנהל המיישמים";
   const send = state.coord.send;
   bc.classList.toggle("hidden", send === "no");
   bc.disabled = !coordReady(spec);
   bc.textContent = !send ? "שלח למתאמת (ענה על שאלות התיאום)" : coordReady(spec) ? "שלח למתאמת" : "שלח למתאמת (חסרים פרטי תיאום)";
-  $("d-mail").textContent = "שלח הכל יחד";
+  $("d-mail").disabled = !billOk;
+  $("d-mail").textContent = billOk ? "שלח הכל יחד" : "שלח הכל יחד (חסר אמצעי תשלום)";
 }
 
 function renderDone() {
@@ -680,13 +720,20 @@ function renderDone() {
     const line = (k, val) => { const d = document.createElement("div"); d.append(Object.assign(document.createElement("b"), { textContent: k + " " }), document.createTextNode(val)); return d; };
     hd.append(line("אל:", mm.to || "(לא הוגדר נמען, ייפתח מייל ריק)"));
     hd.append(line("נושא:", mm.subject));
-    pv.append(hd, Object.assign(document.createElement("pre"), { textContent: mm.body }));
+    if (mailFormat() === "table") {
+      const fr = Object.assign(document.createElement("iframe"), { className: "mp-frame", title: "תצוגת המייל" });
+      fr.setAttribute("sandbox", "allow-same-origin");
+      fr.srcdoc = mm.html;
+      fr.addEventListener("load", () => { try { fr.style.height = fr.contentDocument.documentElement.scrollHeight + 4 + "px"; } catch { fr.style.height = "700px"; } });
+      pv.append(hd, fr);
+    } else pv.append(hd, Object.assign(document.createElement("pre"), { textContent: mm.body }));
   };
   tabs.replaceChildren();
   tabs.classList.remove("hidden");
   const defs = [["all", "הכל יחד"], ["api", "מנהל ה-API"], ["impl", "מנהל המיישמים"], ["coord", "מתאמת"]].filter(([k]) => k === "all" || sm.rel[k]);
   for (const [k, label] of defs) {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: label, className: k === "all" ? "on" : "" });
+    b.dataset.k = k;
     b.addEventListener("click", () => { tabs.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); paintPrev(k); });
     tabs.append(b);
   }
@@ -845,14 +892,32 @@ function bind() {
   $("q-products").addEventListener("click", editProducts("questions"));
 
   const openMail = (scope) => () => {
-    log("mail_opened", { scope });
+    const fmt = mailFormat();
+    log("mail_opened", { scope, fmt });
     persistSpec(true);
+    if (fmt === "table") {
+      // טיוטת Outlook עם טבלה: יורד קובץ, ובפתיחה הוא מייל חדש מוכן לשליחה
+      const { blob, name } = emlFor(specSnapshot(), scope);
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+      hooks.toast("טיוטת המייל ירדה. פתח את הקובץ והוא ייפתח ב-Outlook מוכן לשליחה");
+      return;
+    }
     window.location.href = mailtoFor(specSnapshot(), scope);
   };
   $("d-mail").addEventListener("click", openMail("all"));
   $("d-mail-api").addEventListener("click", openMail("api"));
   $("d-mail-impl").addEventListener("click", openMail("impl"));
   $("d-mail-coord").addEventListener("click", openMail("coord"));
+  $("d-copy-html")?.addEventListener("click", async () => {
+    const scope = $("d-ptabs").querySelector("button.on")?.dataset.k || "all";
+    const m = buildSummary(specSnapshot()).mails[scope];
+    let ok = false;
+    try { await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([m.html], { type: "text/html" }), "text/plain": new Blob([m.body], { type: "text/plain" }) })]); ok = true; } catch { ok = await copyText(m.body); }
+    log("mail_copied", { scope });
+    hooks.toast(ok ? "המייל המעוצב הועתק. אפשר להדביק בכל תוכנת מייל" : "ההעתקה נכשלה");
+  });
   $("d-copy").addEventListener("click", async () => {
     const ok = await copyText(buildSummary(specSnapshot()).text);
     log("spec_copied", {});

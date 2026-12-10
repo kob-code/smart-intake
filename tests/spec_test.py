@@ -152,7 +152,7 @@ async def main():
         q=await qs(pg); print(q)
         ok("existing: no server question for SMADAR", not any("השרת" in x for x in q))
         await num(pg,"stations",1); await chip(pg,"barcode","לא"); await chip(pg,"smartcard","לא")
-        ok("existing: conn note", "לקוח קיים" in await pg.inner_text(".autos"))
+        await blocked(pg); ok("existing: conn note", "לקוח קיים" in await pg.inner_text(".autos"))
         await qnext(pg)
         q=await qs(pg); print(q)
         ok("docserver: channels, attachments, docs, copy, source, signature", len(q)==7 and "לא סטנדרטי" in q[-1])

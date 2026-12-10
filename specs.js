@@ -94,7 +94,8 @@ async function migrateContacts(u) {
 }
 
 /* ---------- העדפות לכל משתמש (נשמרות בחשבון, עוברות בין מכשירים) ---------- */
-const PREF_DEF = { qmode: "popup" };     // popup = שאלה אחת בחלון קופץ, list = כל השאלות ברשימה
+export const DEFAULT_SIGNATURE = "בברכה,\n{agent}\nSmart Printing Solutions | SPS\nwww.sps.co.il";
+const PREF_DEF = { qmode: "popup", signature: DEFAULT_SIGNATURE, mailFormat: "" };     // popup = שאלה אחת בחלון קופץ, list = כל השאלות ברשימה
 let prefs = { ...PREF_DEF };
 const pKey = () => `si_prefs_${user?.uid || "anon"}`;
 export const getPref = (k) => prefs[k] ?? PREF_DEF[k];
@@ -136,29 +137,46 @@ const contactName = (email) => {
 };
 
 // חיוב (נרשם למנהל ה-API)
+export const PAY_METHODS = { existing: "חיוב קיים", card: "כרטיס אשראי", standing: "הוראת קבע" };
+export function payMethod(spec) {
+  const b = spec.billing || {};
+  if (spec.type === "existing" && b.useExisting === "yes") return "existing";
+  return b.method || "";
+}
 export function billingLines(spec) {
   const b = spec.billing || {};
   if (b.on !== "yes") return [];
   const n = (x) => String(x ?? "").trim();
+  const pm = payMethod(spec);
   return [
     ...(n(b.monthly) ? [`- חיוב חודשי: ${n(b.monthly)} ₪`] : []),
     ...(n(b.once) ? [`- חיוב חד פעמי: ${n(b.once)} ₪`] : []),
+    ...(pm ? [`- אמצעי תשלום: ${PAY_METHODS[pm]}`] : []),
   ];
+}
+export function billingReady(spec) {
+  const b = spec.billing || {};
+  if (b.on !== "yes") return true;
+  if (spec.type === "existing" && b.useExisting === undefined) return false;
+  return !!payMethod(spec);
 }
 
 // שורות התיאום (למתאמת)
 export function coordLines(spec) {
   const c = spec.coord || {};
   if (c.send !== "yes") return [];
+  // מה שלא נדרש פשוט לא מופיע
+  const n = (x) => String(x ?? "").trim();
   return [
-    `- חומרה: ${c.hw === "yes" ? `נדרשת${c.hwText ? `: ${c.hwText}` : ""}` : c.hw === "no" ? "לא נדרשת" : "לא צוין"}`,
-    `- הצעת מחיר: ${c.quote === "yes" ? `יש, מספר ${c.quoteNo || ""}`.trim() : c.quote === "no" ? "אין" : "לא צוין"}`,
+    ...(n(c.contactName) ? [`- איש קשר בלקוח: ${[n(c.contactName), n(c.contactPhone), n(c.contactEmail)].filter(Boolean).join(", ")}`] : []),
+    ...(c.hw === "yes" ? [`- חומרה: ${n(c.hwText) || "נדרשת"}`] : []),
+    ...(c.quote === "yes" && n(c.quoteNo) ? [`- הצעת מחיר: ${n(c.quoteNo)}`] : []),
   ];
 }
 export function coordReady(spec) {
   const c = spec.coord || {};
   if (c.send !== "yes") return false;
-  return !!c.hw && !!c.quote && (c.quote !== "yes" || !!String(c.quoteNo || "").trim());
+  return !!String(c.contactName || "").trim() && !!c.hw && !!c.quote && (c.quote !== "yes" || !!String(c.quoteNo || "").trim());
 }
 
 let db = null, user = null, stopMine = null, stopTpl = null, stopContacts = null, stopPrefs = null;
@@ -251,6 +269,13 @@ export function productLines(ctx, pid) {
   return { rows, auto, connNote };
 }
 
+// שם הסוכן: מה שהגדיר בהגדרות, אחרת השם בחשבון
+function agentFor(spec) {
+  if (spec.uid && user && spec.uid !== user.uid) return spec.agent || spec.email || "";
+  try { const n = JSON.parse(localStorage.getItem("si_settings") || "{}").agentName; if (n && n.trim()) return n.trim(); } catch { /* ignore */ }
+  return spec.agent || user?.displayName || spec.email || user?.email || "";
+}
+
 export function buildSummary(spec, tOverride) {
   const ctx = ctxOf(spec);
   const erp = erpById(ctx.erp);
@@ -259,19 +284,26 @@ export function buildSummary(spec, tOverride) {
     `אפיון התקנה: ${spec.customer.name}${spec.customer.code ? ` (קוד ${spec.customer.code})` : ""}`,
     `סוג לקוח: ${TYPE_LABEL[ctx.type] || ""}`,
     `מערכת ERP: ${ctx.erpLabel || ""}`,
-    `סוכן: ${spec.agent || spec.email || ""}`,
+    `סוכן: ${agentFor(spec)}`,
     "",
   ];
   const body = [];
+  const prodData = [];
+  const mailBody = [];
   for (const pid of ids) {
     const p = productById(pid);
     const sub = ctx.subs[pid];
-    body.push(`■ ${p.name}${sub ? ` (${subLabel(pid, sub)})` : ""}`);
+    const title = `${p.name}${sub ? ` (${subLabel(pid, sub)})` : ""}`;
+    body.push(`■ ${title}`);
     const { rows, auto, connNote } = productLines(ctx, pid);
     for (const r of rows) body.push(`  - ${r.label}: ${r.value}`);
     for (const a of auto) body.push(`  - ${a}`);
     if (connNote) body.push(`  - ${connNote}`);
     body.push("");
+    // במייל: מה שלא נדרש (תשובה "לא") לא מופיע
+    const mrows = rows.filter((r) => String(r.value).trim() !== "לא");
+    prodData.push({ title, rows: mrows.map((r) => [r.label, r.value]), notes: [...auto, ...(connNote ? [connNote] : [])] });
+    mailBody.push(`■ ${title}`, ...mrows.map((r) => `  - ${r.label}: ${r.value}`), ...auto.map((a) => `  - ${a}`), ...(connNote ? [`  - ${connNote}`] : []), "");
   }
   const sh = ctx.answers.__shared?.sh;
   if (needsSH(ctx) && sh) body.push(`קבצי SH: ${sh === "tosend" ? "יש לשלוח ללקוח" : "כבר נשלחו ללקוח"}`, "");
@@ -300,7 +332,7 @@ export function buildSummary(spec, tOverride) {
   const v = {
     customer: spec.customer.name, code: spec.customer.code || "",
     customer_code: `${spec.customer.name}${spec.customer.code ? ` (${spec.customer.code})` : ""}`,
-    erp: ctx.erpLabel || "", agent: spec.agent || spec.email || "", date: new Date().toLocaleDateString("he-IL"),
+    erp: ctx.erpLabel || "", agent: agentFor(spec), date: new Date().toLocaleDateString("he-IL"),
     type: TYPE_LABEL[ctx.type] || "",
   };
   const CL = coordLines(spec);
@@ -321,25 +353,29 @@ export function buildSummary(spec, tOverride) {
     impl: { label: "סביבות עבודה", to: recipients(t, "impl", spec, rel) },
     coord: { label: "תיאום התקנה", to: recipients(t, "coord", spec, rel) },
   };
+  const sig = fillTpl(String(getPref("signature") ?? "").trim() || t.closing || "", v);
+  const info = [["לקוח", spec.customer.name], ["קוד לקוח", spec.customer.code || ""], ["סוג לקוח", TYPE_LABEL[ctx.type] || ""], ["מערכת ERP", ctx.erpLabel || ""], ["סוכן", v.agent], ["תאריך", v.date]].filter(([, x]) => x);
+  const shRow = needsSH(ctx) && sh ? [["קבצי SH", sh === "tosend" ? "יש לשלוח ללקוח" : "כבר נשלחו ללקוח"]] : [];
   const mails = {};
   for (const [k, sc] of Object.entries(SCOPES)) {
     const vv = { ...v, scope: sc.label };
-    const parts = [fillTpl(hello(k === "all" ? "" : who(k)), vv), fillTpl(t.intro, vv)].filter((x) => x.trim());
-    const blocks = [parts.join("\n")];
-    if (k === "all") {
-      if (t.showActions) {
-        const secs = ["api", "impl", "coord"].filter((r) => rel[r] && LINES[r].length).map((r) => [secHead(r), ...LINES[r]].join("\n"));
-        blocks.push(secs.length ? secs.join("\n\n") : fillTpl(t.noActions, vv));
-      }
-    } else {
-      blocks.push(LINES[k].length ? LINES[k].join("\n") : fillTpl(t.noActions, vv));
-    }
-    if (t.showFull && (k === "all" || k === "coord")) blocks.push([fillTpl(t.fullTitle, vv), "", full].join("\n"));
-    if (t.closing?.trim()) blocks.push(fillTpl(t.closing, vv));
+    const greet = fillTpl(hello(k === "all" ? "" : who(k)), vv);
+    const intro = fillTpl(t.intro, vv);
+    // כל נמען בתא משלו, בלי לערבב
+    const secs = (k === "all" ? (t.showActions ? ["api", "impl", "coord"] : []) : [k])
+      .filter((r) => rel[r] && LINES[r].length)
+      .map((r) => ({ head: who(r) ? `${who(r)} · ${ROLE[r]}` : ROLE[r], items: LINES[r].map((x) => x.replace(/^-\s*/, "")) }));
+    const withFull = t.showFull && (k === "all" || k === "coord");
+    const blocks = [[greet, intro].filter((x) => x.trim()).join("\n")];
+    if (secs.length) blocks.push(secs.map((x) => [`▌ ${x.head}`, ...x.items.map((i) => `   • ${i}`)].join("\n")).join("\n\n"));
+    else if (k !== "all" || t.showActions) blocks.push(fillTpl(t.noActions, vv));
+    if (withFull) blocks.push([fillTpl(t.fullTitle, vv), "", ...mailBody, ...shRow.map(([a, b]) => `${a}: ${b}`)].join("\n").trim());
+    if (sig) blocks.push(sig);
     mails[k] = {
       to: (sc.to || "").trim(),
       subject: fillTpl(t.subject, vv) + (sc.label ? ` - ${sc.label}` : ""),
       body: blocks.filter((x) => x.trim()).join("\n\n"),
+      html: mailHtml({ greet, intro, info, secs, noActions: secs.length ? "" : (k !== "all" || t.showActions ? fillTpl(t.noActions, vv) : ""), full: withFull ? { title: fillTpl(t.fullTitle, vv), prods: prodData, extra: shRow } : null, sig }),
     };
   }
   return {
@@ -348,8 +384,60 @@ export function buildSummary(spec, tOverride) {
   };
 }
 
+// נמענים מופרדים ב-; (כך Outlook מקבל כמה נמענים)
 export function mailtoFor(spec, scope = "all") {
   const m = buildSummary(spec).mails[scope] || buildSummary(spec).mails.all;
-  return `mailto:${encodeURIComponent(m.to).replace(/%40/g, "@").replace(/%2C/g, ",")}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;
+  const to = m.to.split(/[,;]\s*/).filter(Boolean).join(";");
+  return `mailto:${encodeURIComponent(to).replace(/%40/g, "@").replace(/%3B/gi, ";")}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;
+}
+
+/* ---------- מייל מעוצב: טבלה, תא לכל נמען ---------- */
+const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const br = (x) => esc(x).replace(/\n/g, "<br>");
+function mailHtml({ greet, intro, info, secs, noActions, full, sig }) {
+  const F = "font-family:Arial,Helvetica,sans-serif;";
+  const cell = "padding:8px 12px;border-bottom:1px solid #e3e9f3;";
+  const infoRows = info.map(([k, x]) => `<tr><td style="${F}${cell}color:#5a6b85;width:120px;font-size:13px">${esc(k)}</td><td style="${F}${cell}font-size:14px;font-weight:bold;color:#1b2b45">${esc(x)}</td></tr>`).join("");
+  const secHtml = secs.map((x) => `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 14px;border:1px solid #cfe0f1;border-radius:8px">
+<tr><td style="${F}background:#0b7ec4;color:#ffffff;font-size:15px;font-weight:bold;padding:10px 14px">${esc(x.head)}</td></tr>
+${x.items.map((i, n) => `<tr><td style="${F}${cell}font-size:14px;color:#1b2b45;background:${n % 2 ? "#f6f9fd" : "#ffffff"}">&#8226;&nbsp; ${esc(i)}</td></tr>`).join("")}
+</table>`).join("");
+  const fullHtml = full ? `
+<p style="${F}font-size:15px;font-weight:bold;color:#0b5f96;margin:22px 0 8px">${esc(full.title.replace(/:$/, ""))}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #dde6f2">
+${full.prods.map((p) => `<tr><td colspan="2" style="${F}background:#eaf3fb;color:#0b5f96;font-weight:bold;font-size:14px;padding:9px 12px">${esc(p.title)}</td></tr>
+${p.rows.map(([k, x]) => `<tr><td style="${F}${cell}color:#5a6b85;font-size:13px;width:45%">${esc(k)}</td><td style="${F}${cell}font-size:13px;color:#1b2b45">${esc(x)}</td></tr>`).join("")}
+${p.notes.map((x) => `<tr><td colspan="2" style="${F}${cell}font-size:13px;color:#2c7a4b">&#10003; ${esc(x)}</td></tr>`).join("")}`).join("")}
+${full.extra.map(([k, x]) => `<tr><td style="${F}${cell}color:#5a6b85;font-size:13px">${esc(k)}</td><td style="${F}${cell}font-size:13px;font-weight:bold">${esc(x)}</td></tr>`).join("")}
+</table>` : "";
+  return `<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"></head><body style="margin:0;padding:0;background:#f2f5fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f5fa"><tr><td align="center" style="padding:20px 10px">
+<table role="presentation" width="640" cellpadding="0" cellspacing="0" dir="rtl" style="max-width:640px;width:100%;background:#ffffff;border-radius:10px;border-collapse:separate">
+<tr><td style="${F}background:#0b7ec4;background-image:linear-gradient(90deg,#0b7ec4,#5b5bd6);color:#ffffff;padding:16px 20px;font-size:18px;font-weight:bold;border-radius:10px 10px 0 0">אפיון התקנה</td></tr>
+<tr><td style="padding:18px 20px" dir="rtl">
+<p style="${F}font-size:15px;color:#1b2b45;margin:0 0 6px">${br(greet)}</p>
+<p style="${F}font-size:14px;color:#1b2b45;margin:0 0 16px">${br(intro)}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 18px;border:1px solid #e3e9f3">${infoRows}</table>
+${secHtml}${noActions ? `<p style="${F}font-size:14px;color:#5a6b85">${esc(noActions)}</p>` : ""}${fullHtml}
+${sig ? `<p style="${F}font-size:14px;color:#1b2b45;margin:22px 0 0;line-height:1.5">${br(sig)}</p>` : ""}
+</td></tr></table></td></tr></table></body></html>`;
+}
+
+// טיוטת Outlook (קובץ eml עם X-Unsent): נפתחת כמייל חדש לעריכה, עם הטבלה המעוצבת
+const b64 = (str) => { const bytes = new TextEncoder().encode(str); let bin = ""; for (const x of bytes) bin += String.fromCharCode(x); return btoa(bin).replace(/.{76}/g, "$&\r\n"); };
+export function emlFor(spec, scope = "all") {
+  const m = buildSummary(spec).mails[scope] || buildSummary(spec).mails.all;
+  const to = m.to.split(/[,;]\s*/).filter(Boolean).join(", ");
+  const bnd = "=_si_" + Date.now().toString(36);
+  const enc = (x) => `=?UTF-8?B?${b64(x).replace(/\r\n/g, "")}?=`;
+  const eml = [
+    `To: ${to}`, `Subject: ${enc(m.subject)}`, "X-Unsent: 1", "MIME-Version: 1.0",
+    `Content-Type: multipart/alternative; boundary="${bnd}"`, "",
+    `--${bnd}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(m.body), "",
+    `--${bnd}`, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(m.html), "",
+    `--${bnd}--`, "",
+  ].join("\r\n");
+  return { blob: new Blob([eml], { type: "message/rfc822" }), name: `${m.subject.replace(/[\\/:*?"<>|]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80)}.eml`, mail: m };
 }
 export { PRODUCTS, supports, arr, SH_QUESTION, connOwner, bidi };

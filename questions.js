@@ -2,6 +2,11 @@
 // כל הכללים כאן נגזרים ממסמך האפיון שאושר.
 import { PRODUCTS, hasSub, productById, supports, subLabel } from "./catalog.js";
 
+export const SIGN_KINDS = [
+  { id: "cloud", label: "חתימה בענן מאובטחת" },
+  { id: "suppliers", label: "חתימת ספקים (מאושרת)" },
+];
+
 export const DOCS = [
   { id: "tax_invoice", label: "חשבונית מס" },
   { id: "tax_receipt", label: "מס קבלה" },
@@ -132,6 +137,7 @@ export function screenFor(pid, ctx) {
       }
       qs.push(q("smartcard", "yesno", "לאפשר חתימות דיגיטליות?", { options: YN }));
       if (a.smartcard === "yes") qs.push(q("smartcard_holders", "text", "מי המשתמשים שמחזיקים בכרטיסים?", { required: false, dk: false }));
+      qs.push(q("sign_kinds", "multi", "סוגי חתימה", { options: SIGN_KINDS, preset: ["suppliers"], required: false, dk: false }));
       break;
     }
     case "send2erp": {

@@ -1,5 +1,5 @@
 // ניווט תחתון, היסטוריית אפיונים, הגדרות והתראות.
-import { getContacts, saveContacts, getPref, setPref, listSpecs, onSpecs, STATUS, isUnsent, cancelSpecDoc, restoreSpecDoc } from "./specs.js";
+import { getContacts, saveContacts, getPref, setPref, DEFAULT_SIGNATURE, listSpecs, onSpecs, STATUS, isUnsent, cancelSpecDoc, restoreSpecDoc } from "./specs.js";
 import { erpById, erpLabel, makeBadge, productById } from "./catalog.js";
 import { openSpec, currentStep, newSpec } from "./flow.js";
 import { log } from "./events.js";
@@ -155,6 +155,9 @@ function renderHistory() {
 }
 
 function renderSettings() {
+  const mf = getPref("mailFormat") || "";
+  document.querySelectorAll("#set-mailfmt button").forEach((b) => { const on = b.dataset.v === mf; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+  if (document.activeElement !== $("set-sig")) $("set-sig").value = getPref("signature") ?? DEFAULT_SIGNATURE;
   const qm = getPref("qmode");
   document.querySelectorAll("#set-qmode button").forEach((b) => { const on = b.dataset.v === qm; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
   const st = getSettings();
@@ -213,6 +216,10 @@ export function initViews(u) {
       if (b.dataset.nav === "new") { newSpec(); log("home_new", {}); }   // בית: תמיד הקמת לקוח חדש, גם אם יש אפיון ממתין
       showView(b.dataset.nav);
     }));
+    document.querySelectorAll("#set-mailfmt button").forEach((b) => b.addEventListener("click", () => { setPref("mailFormat", b.dataset.v); log("mailfmt_set", { fmt: b.dataset.v || "auto" }); renderSettings(); }));
+    $("set-sig-save").addEventListener("click", async () => { await setPref("signature", $("set-sig").value.trim()); log("signature_set", {}); $("set-sig-msg").textContent = "החתימה נשמרה"; });
+    $("set-sig-reset").addEventListener("click", async () => { $("set-sig").value = DEFAULT_SIGNATURE; await setPref("signature", DEFAULT_SIGNATURE); $("set-sig-msg").textContent = "חזרה לברירת המחדל"; });
+    $("set-sig").addEventListener("input", () => { $("set-sig-msg").textContent = ""; });
     document.querySelectorAll("#set-qmode button").forEach((b) => b.addEventListener("click", () => { setPref("qmode", b.dataset.v); log("qmode_set", { mode: b.dataset.v }); renderSettings(); }));
     $("set-close").addEventListener("click", closeSettings);
     $("set-backdrop").addEventListener("click", closeSettings);

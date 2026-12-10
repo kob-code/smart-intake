@@ -55,6 +55,9 @@ export function describe(ev) {
     case "spec_completed": return `סיים אפיון: ${iso((d.products || []).join(", "))}`;
     case "contact_toggled": return d.on ? "הוסיף נמען מאנשי הקשר" : "הסיר נמען מאנשי הקשר";
     case "settings_open": return "פתח הגדרות";
+    case "mailfmt_set": return d.fmt === "table" ? "בחר מייל בטבלה" : d.fmt === "text" ? "בחר מייל בטקסט" : "בחר פורמט מייל אוטומטי";
+    case "signature_set": return "עדכן חתימה";
+    case "mail_copied": return "העתיק מייל מעוצב";
     case "billing_set": return "עדכן חיוב";
     case "recipient_set": return "בחר נמען";
     case "coord_set": return "ענה על שאלות התיאום";

@@ -953,6 +953,15 @@
   .cl-btns .cta { width: auto !important; position: static !important; margin: 0 !important; padding: 0 22px; min-height: 40px; }
   .cl-empty { padding: 22px; text-align: center; color: var(--muted); }
   @media (max-width: 640px) { .cl-form { grid-template-columns: 1fr; } .cl-item:not(.editing) { flex-wrap: wrap; } .cl-act { width: 100%; justify-content: flex-end; } }
+  .seg3 { grid-template-columns: repeat(3, 1fr); }
+  .sig-box { width: 100%; box-sizing: border-box; margin-top: 8px; border: 1.5px solid var(--hair); border-radius: 12px; padding: 10px 12px; font: inherit; line-height: 1.5; resize: vertical; background: #fff; }
+  .sig-btns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .sig-btns .cta { width: auto !important; position: static !important; margin: 0 !important; padding: 0 18px; min-height: 40px; }
+  .sig-btns .btn2 { width: auto !important; margin: 0 !important; }
+  .mp-frame { width: 100%; height: 700px; border: 0; border-radius: 10px; background: #f2f5fa; display: block; margin-top: 8px; }
+  .mp-copy { margin-top: 10px; width: auto !important; }
+  .co-grid { display: grid; grid-template-columns: 1.2fr 1fr 1.3fr; gap: 8px; }
+  @media (max-width: 560px) { .co-grid { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -1111,10 +1120,10 @@
       <p class="lead" id="done-lead"></p>
       <span class="status-pill" id="done-status"></span>
       <div class="done-actions">
-        <details class="mail-prev" id="d-prevbox"><summary>תצוגה מקדימה של המייל</summary><div class="mp-tabs hidden" id="d-ptabs"></div><div id="d-prev"></div></details>
         <div class="d-card" id="d-bill"></div>
         <div class="d-card" id="d-coord"></div>
         <div class="d-card" id="d-recips"></div>
+        <details class="mail-prev" id="d-prevbox"><summary>תצוגה מקדימה של המייל</summary><div class="mp-tabs hidden" id="d-ptabs"></div><div id="d-prev"></div><button id="d-copy-html" class="btn2 sm mp-copy" type="button">העתקת המייל המעוצב</button></details>
         <div class="mail-btns" id="d-mails">
           <button id="d-mail-api" class="cta alt" type="button">שלח רק למנהל ה-API</button>
           <button id="d-mail-impl" class="cta alt" type="button">שלח רק למנהל המיישמים</button>
@@ -1164,6 +1173,16 @@
           <button type="button" role="radio" data-v="popup">חלון קופץ, שאלה אחת בכל פעם</button>
           <button type="button" role="radio" data-v="list">כל השאלות ברשימה</button>
         </div></div>
+      <div class="set-row stack"><span><b>פורמט המייל</b><small>טבלה מעוצבת יורדת כטיוטה שנפתחת ב-Outlook. טקסט פותח את תוכנת המייל ישירות</small></span>
+        <div class="seg2 seg3" id="set-mailfmt" role="radiogroup" aria-label="פורמט המייל">
+          <button type="button" role="radio" data-v="">אוטומטי</button>
+          <button type="button" role="radio" data-v="table">טבלה מעוצבת</button>
+          <button type="button" role="radio" data-v="text">טקסט</button>
+        </div></div>
+      <div class="set-row stack"><span><b>חתימה במייל</b><small>מופיעה בסוף כל מייל שאתה שולח. {agent} = השם שלך</small></span>
+        <textarea id="set-sig" class="sig-box" rows="5" aria-label="חתימה במייל"></textarea>
+        <div class="sig-btns"><button id="set-sig-save" class="cta sm" type="button">שמירת החתימה</button><button id="set-sig-reset" class="btn2 sm" type="button">חזרה לברירת המחדל</button><span id="set-sig-msg" class="save-msg"></span></div>
+      </div>
     </div>
     <div class="card set-list">
       <label class="set-row"><span><b>תזכורות באפליקציה</b><small>הודעה על אפיון שהושלם ולא נשלח</small></span>
