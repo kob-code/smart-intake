@@ -144,7 +144,7 @@ body.tourDim::before{content:"";position:fixed;inset:0;background:rgba(5,8,25,.6
 .tourCard .lsay p{font-size:17px}
 </style>
 <section class="view" id="v-new" hidden>
-  <h2>תלמיד חדש</h2>
+  <h2 id="newTitle">תלמיד חדש</h2>
   <form class="form" id="newForm">
     <div class="stp"><i>1</i><div><label class="t" for="nName">שם התלמיד</label><input type="text" id="nName" maxlength="24" autocomplete="off" required></div></div>
     <div class="stp"><i>2</i><div><span class="t">גיל</span>
@@ -162,9 +162,10 @@ body.tourDim::before{content:"";position:fixed;inset:0;background:rgba(5,8,25,.6
     <div class="stp" id="nStep4"><i>4</i><div><span class="t">מה התלמיד יקבל באפליקציה</span><div id="nFeatBox"></div>
       <div class="subopts" id="nGamesWrap"><span class="lab">אילו משחקים</span><div id="nGamesBox" style="margin-top:8px"></div></div></div></div>
     <p class="note" style="margin:0">לא צריך לדעת את הרמה. לני מתחילה בקל ועולה לבד לפי ההצלחות.</p>
-    <div class="row"><button class="btn" type="submit" id="nSubmit">יצירת קישור לתלמיד</button><button class="btn2" type="button" data-act="pick">ביטול</button></div>
+    <div class="row"><button class="btn" type="submit" id="nSubmit">יצירת קישור לתלמיד</button><button class="btn2" type="button" data-act="newcancel">ביטול</button></div>
   </form>
   <div id="newDone" hidden></div>
+  <div id="editExtra" hidden></div>
 </section>
 
 <section class="view" id="v-home" hidden>
@@ -784,7 +785,7 @@ function greet(p){const h=new Date().getHours(),n=p.name,st=streakNow(p),tx=toda
 function renderPick(){if(authMode==='student'&&profiles[0]){cur=profiles[0];renderHome();return}cur=null;TEACH={notes:[],tasks:[]};renderHero();
   if(authMode==='loading'&&PCACHE.length){$('#pickList').innerHTML=PCACHE.map((p,i)=>`<button class="pcard" data-act="open" data-id="${esc(p.id)}"><span class="av" style="background:${AVC[i%AVC.length]}">${esc(String(p.name).slice(0,1))}</span><span><b>${esc(p.name)}</b><small>רמה ${LV[p.lvl]||'A1'} · ${p.xp||0} נק'</small></span></button>`).join('');$('#storeNote').textContent='';show('pick');return}
   if(authMode==='out'||authMode==='loading'){$('#pickList').innerHTML=authMode==='loading'?'<div class="card">טוענת...</div>':`<div class="card" style="grid-column:1/-1;max-width:520px"><b style="font-size:20px">נכנסים עם חשבון Google</b><p class="note" style="margin:6px 0 14px">ככה ההתקדמות של כל תלמיד נשמרת ומחכה בכל מכשיר.</p><button class="btn" data-act="login">כניסה עם Google</button></div>`;$('#storeNote').textContent='';show('pick');return}
-  $('#pickList').innerHTML=profiles.map((p,i)=>`<div style="position:relative">${p.kind==='link'?`<button class="chip2" style="position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);z-index:1;font-size:14px;min-height:38px;padding:4px 12px" data-act="copylink" data-u="${esc(studentURL(p.id))}">העתקת קישור</button>`:''}<button class="pcard" style="width:100%" data-act="open" data-id="${esc(p.id)}"><span class="av" style="background:${AVC[i%AVC.length]}">${esc(p.name.slice(0,1))}</span><span><b>${esc(p.name)}</b><small>רמה ${LV[p.lvl]} · ${streakNow(p)} ימים ברצף · ${p.xp} נק'</small></span></button></div>`).join('')+`<button class="pcard add" data-act="new">+ תלמיד חדש</button>`;
+  $('#pickList').innerHTML=profiles.map((p,i)=>`<div style="position:relative"><button class="chip2" style="position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);z-index:1;font-size:14px;min-height:38px;padding:4px 12px" data-act="edit" data-id="${esc(p.id)}">עריכה${p.kind==='link'?' וקישור':''}</button><button class="pcard" style="width:100%" data-act="open" data-id="${esc(p.id)}"><span class="av" style="background:${AVC[i%AVC.length]}">${esc(p.name.slice(0,1))}</span><span><b>${esc(p.name)}</b><small>רמה ${LV[p.lvl]} · ${streakNow(p)} ימים ברצף · ${p.xp} נק'</small></span></button></div>`).join('')+`<button class="pcard add" data-act="new">+ תלמיד חדש</button>`;
   $('#storeNote').textContent=store==='db'?'הפרופילים נשמרים בחשבון הגוגל שלך, ומחכים לך בכל מכשיר.':'הפרופילים נשמרים בדפדפן הזה בלבד.';
   show('pick')}
 async function openProfile(id){if(authMode==='loading'){toast('רגע, מתחברת...');await READY}cur=profiles.find(p=>p.id===id);if(!cur)return;if(cur.age!=='adult'&&cur.goals&&cur.goals.includes('work')){cur.goals=cur.goals.filter(g=>g!=='work');if(!cur.goals.length)cur.goals=['talk'];save(cur)}cur.stats=cur.stats||{ans:0,ok:0};cur.taskDone=cur.taskDone||{};await loadTeach(cur);renderHome()}
@@ -1276,7 +1277,7 @@ async function createLinkStudent(){const name=$('#aName').value.trim();if(!name)
 async function openStudent(i){const x=ADM.list[i];if(!x)return;ADM.sel=x;$('#admTitle').textContent=x.p.name;$('#admBody').innerHTML='<div class="card">טוענת...</div>';
   let t=null;try{t=await fb.getTeacherX(x)}catch(e){}ADM.t={notes:(t&&t.notes)||[],tasks:(t&&t.tasks)||[]};renderStudent()}
 function renderStudent(){const x=ADM.sel,p=x.p,t=ADM.t,done=p.taskDone||{};
-  $('#admBody').innerHTML=`<p class="note" style="margin:0 0 12px">${esc(p.age==='kid'?'ילד/ה':p.age==='teen'?'נוער':'מבוגר/ת')} · ${esc((p.goals||[]).map(g=>({talk:'שיחה יומיומית',work:'אנגלית לעבודה',write:'קריאה, כתיבה ודקדוק'})[g]||g).join(', '))} · ${x.kind==='link'?'תלמיד עם קישור אישי':'חשבון: '+esc((p.owner&&(p.owner.e||p.owner.n))||'—')}</p>${x.kind==='link'?linkBox(x.sid,p.name)+`<div class="card" style="margin-top:14px;display:grid;gap:10px"><b>מה ${esc(p.name)} מקבל באפליקציה</b>${featOpts(p.allow||FEATURES.map(f=>f[0]),'eFeat')}<div class="subopts" id="eGamesWrap" ${(p.allow||['games']).includes('games')?'':'hidden'}><span class="lab">אילו משחקים</span><div style="margin-top:8px">${gameOpts(p.allowGames&&p.allowGames.length?p.allowGames:GAMES.map(g=>g.id),'eGames')}</div></div><div class="row"><button class="btn" data-act="savefeat">שמירה</button></div></div><div style="height:14px"></div>`:''}${statsHTML(p)}
+  $('#admBody').innerHTML=`${x.kind==='link'||x.uid===uid?'<div class="row" style="margin-bottom:10px"><button class="btn" data-act="admedit">עריכה או מחיקה</button></div>':''}<p class="note" style="margin:0 0 12px">${esc(p.age==='kid'?'ילד/ה':p.age==='teen'?'נוער':'מבוגר/ת')} · ${esc((p.goals||[]).map(g=>({talk:'שיחה יומיומית',work:'אנגלית לעבודה',write:'קריאה, כתיבה ודקדוק'})[g]||g).join(', '))} · ${x.kind==='link'?'תלמיד עם קישור אישי':'חשבון: '+esc((p.owner&&(p.owner.e||p.owner.n))||'—')}</p>${x.kind==='link'?linkBox(x.sid,p.name)+`<div class="card" style="margin-top:14px;display:grid;gap:10px"><b>מה ${esc(p.name)} מקבל באפליקציה</b>${featOpts(p.allow||FEATURES.map(f=>f[0]),'eFeat')}<div class="subopts" id="eGamesWrap" ${(p.allow||['games']).includes('games')?'':'hidden'}><span class="lab">אילו משחקים</span><div style="margin-top:8px">${gameOpts(p.allowGames&&p.allowGames.length?p.allowGames:GAMES.map(g=>g.id),'eGames')}</div></div><div class="row"><button class="btn" data-act="savefeat">שמירה</button></div></div><div style="height:14px"></div>`:''}${statsHTML(p)}
   <div class="two">
    <div class="card"><b style="font-size:18px">משימות ללני</b><p class="note" style="margin:4px 0 10px">כתבו ללני מה לתרגל עם התלמיד. היא תבנה על זה שיעורים ושיחות.</p>
     <form class="form" id="taskForm" style="gap:10px"><textarea id="tText" rows="2" placeholder="למשל: לתרגל זמן עבר עם פעלים יומיומיים" required></textarea><div class="row"><label class="lab" for="tDue">עד תאריך (לא חובה)</label><input type="date" id="tDue" style="border:2px solid var(--line);border-radius:12px;padding:8px;background:var(--card)"></div><button class="btn" type="submit">הוספת משימה</button></form>
@@ -1317,7 +1318,25 @@ function syncAgeGoals(){const age=(document.querySelector('#nAge [aria-pressed=t
 window.addEventListener('popstate',()=>{navPop=true;try{if(curView==='game')renderGames();else if(authMode==='student'){if(cur)renderHome()}else if(!cur||curView==='home'||curView==='pick')renderPick();else renderHome()}finally{navPop=false}});
 
 function gameOpts(sel,id){return `<div class="opts" id="${id}">${GAMES.map(g=>`<button type="button" class="opt" data-v="${g.id}" aria-pressed="${sel.includes(g.id)}">${g.name}</button>`).join('')}</div>`}
-function renderNew(){const link=authMode==='in';$('#newForm').hidden=false;$('#newDone').hidden=true;$('#nName').value='';
+let EDIT=null;
+function renderEdit(p,from){const link=p.kind==='link';EDIT={p,from};$('#newTitle').textContent='עריכת '+p.name;$('#newForm').hidden=false;$('#newDone').hidden=true;
+  $('#nName').value=p.name;document.querySelectorAll('#nAge .opt').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===(p.age||'adult')));syncAgeGoals();
+  document.querySelectorAll('#nGoals .opt').forEach(b=>b.setAttribute('aria-pressed',(p.goals||['talk']).includes(b.dataset.v)));syncAgeGoals();
+  $('#nStep4').hidden=!link;const al=p.allow||FEATURES.map(f=>f[0]);$('#nFeatBox').innerHTML=featOpts(al,'nFeat');
+  $('#nGamesBox').innerHTML=gameOpts(p.allowGames&&p.allowGames.length?p.allowGames:GAMES.map(g=>g.id),'nGames');$('#nGamesWrap').hidden=!al.includes('games');
+  $('#nSubmit').textContent='שמירת שינויים';
+  const ex=$('#editExtra');ex.hidden=false;ex.innerHTML=`${link?`<div style="margin-top:22px">${linkBox(p.id,p.name)}</div>`:''}<div class="card" style="margin-top:22px;border-color:var(--coral)" id="edelRow"><b>מחיקת התלמיד</b><p class="note" style="margin:6px 0 12px">כל ההתקדמות תימחק${link?' והקישור יפסיק לעבוד':''}. אי אפשר לבטל.</p><button class="btn2" style="border-color:var(--coral);color:var(--coral)" data-act="edel">מחיקת ${esc(p.name)}</button></div>`;
+  show('new');window.scrollTo(0,0)}
+function editBack(){const f=EDIT&&EDIT.from;EDIT=null;if(f==='admin')openAdmin();else renderPick()}
+async function saveEdit(){const p=EDIT.p,link=p.kind==='link';const name=$('#nName').value.trim();if(!name)return;
+  const age=(document.querySelector('#nAge [aria-pressed=true]')||{dataset:{}}).dataset.v||'adult';let goals=featRead('nGoals');if(age!=='adult')goals=goals.filter(g=>g!=='work');if(!goals.length)goals=['talk'];
+  let allow=p.allow,allowGames=p.allowGames;if(link){allow=featRead('nFeat');if(!allow.length){toast('צריך לבחור לפחות דבר אחד שהתלמיד יקבל');return}allowGames=allow.includes('games')?featRead('nGames'):[];if(allow.includes('games')&&!allowGames.length){toast('צריך לבחור לפחות משחק אחד');return}}
+  p.name=name;p.age=age;p.goals=goals;if(link){p.allow=allow;p.allowGames=allowGames}
+  try{if(link)await fb.saveStudent(p.id,JSON.parse(JSON.stringify(p)));else save(p)}catch(e){toast('השמירה נכשלה: '+((e&&e.code)||''));return}
+  const mine=profiles.find(x=>x.id===p.id);if(mine&&mine!==p)Object.assign(mine,p);cacheProfiles();toast('נשמר');editBack()}
+async function deleteEdit(){const p=EDIT.p;try{if(p.kind==='link'){await fb.deleteStudent(p.id);profiles=profiles.filter(x=>x.id!==p.id)}else await delProfile(p)}catch(e){toast('המחיקה נכשלה: '+((e&&e.code)||''));return}
+  ADM.list=ADM.list.filter(x=>x.p.id!==p.id);cacheProfiles();toast(p.name+' נמחק/ה');editBack()}
+function renderNew(){EDIT=null;$('#newTitle').textContent='תלמיד חדש';$('#editExtra').hidden=true;const link=authMode==='in';$('#newForm').hidden=false;$('#newDone').hidden=true;$('#nName').value='';
   document.querySelectorAll('#nAge .opt').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==='adult'));syncAgeGoals();
   $('#nStep4').hidden=!link;$('#nFeatBox').innerHTML=featOpts(FEATURES.map(f=>f[0]),'nFeat');$('#nGamesBox').innerHTML=gameOpts(GAMES.map(g=>g.id),'nGames');$('#nGamesWrap').hidden=false;
   $('#nSubmit').textContent=link?'5. יצירת קישור לתלמיד':'יוצאים לדרך';show('new');$('#nName').focus()}
@@ -1398,12 +1417,19 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   else if(a==='gnext'&&G&&G.next){const n=G.next;G.next=null;n()}
   else if(a==='tournext'){if(!TOUR)return;if(TOUR.steps[TOUR.i].last)endTour();else{TOUR.i++;drawTour()}}
   else if(a==='tourskip')endTour();
+  else if(a==='newcancel'){if(EDIT)editBack();else renderPick()}
+  else if(a==='edit'){const p=profiles.find(x=>x.id===t.dataset.id);if(p)renderEdit(p,'pick')}
+  else if(a==='admedit'){if(ADM.sel)renderEdit(ADM.sel.p,'admin')}
+  else if(a==='edel')$('#edelRow').innerHTML=`<b>למחוק את ${esc(EDIT.p.name)}?</b><p class="note" style="margin:6px 0 12px">אי אפשר לבטל.</p><div class="row"><button class="btn" style="background:var(--coral)" data-act="edelyes">כן, למחוק</button><button class="btn2" data-act="edelno">ביטול</button></div>`;
+  else if(a==='edelno'){if(EDIT)renderEdit(EDIT.p,EDIT.from)}
+  else if(a==='edelyes'){if(EDIT)deleteEdit()}
   else if(a==='install')doInstall();
   else if(a==='closesheet')$('#iosSheet').hidden=true;
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest&&e.target.closest('tr.click');if(r)openStudent(+r.dataset.i)}});
 function nextItem(){L.i++;if(L.i>=L.items.length)finishLesson();else renderItem()}
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;
+  if(id==='newForm'&&EDIT){saveEdit();return}
   if(id==='newForm'){const name=$('#nName').value.trim();if(!name)return;
     const age=(document.querySelector('#nAge [aria-pressed=true]')||{dataset:{}}).dataset.v||'adult';
     let goals=[...document.querySelectorAll('#nGoals [aria-pressed=true]')].map(b=>b.dataset.v);if(age!=='adult')goals=goals.filter(g=>g!=='work');if(!goals.length)goals=['talk'];
@@ -1441,6 +1467,7 @@ async function initFirebase(){
     createStudent:(sid,p)=>F.setDoc(F.doc(fs,'leni_students',sid),p),
     setAllow:(sid,allow,allowGames)=>F.updateDoc(F.doc(fs,'leni_students',sid),{allow,allowGames}),
     deleteStudent:sid=>F.deleteDoc(F.doc(fs,'leni_students',sid)),
+    saveStudent:(sid,d)=>F.setDoc(F.doc(fs,'leni_students',sid),d),
     syncPublic:()=>Promise.all([F.setDoc(F.doc(fs,'leni_public','ai'),{key:aiCfg.key,model:aiCfg.model,img:aiCfg.img,tts:aiCfg.tts,voice:aiCfg.voice,voiceOn:!!aiCfg.voiceOn,niqqud:aiCfg.niqqud!==false}),okImg(AVATAR)?F.setDoc(F.doc(fs,'leni_public','avatar'),{img:AVATAR}):null])};
   const LS=id=>F.doc(fs,'leni_students',id),isLink=id=>{const p=profiles.find(x=>x.id===id);return p&&p.kind==='link'};
   const adapter={list:async()=>{const [a,b]=await Promise.all([F.getDocs(F.collection(fs,'leni_users',uid,'profiles')),F.getDocs(F.query(F.collection(fs,'leni_students'),F.where('createdBy','==',uid))).catch(()=>({docs:[]}))]);
