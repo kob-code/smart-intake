@@ -89,25 +89,37 @@ service cloud.firestore {
     }
     // ההגדרות של לני (config/leni, config/leni_avatar) נקראות ונכתבות לפי הכלל של config למעלה.
     // לני: תלמידים עם קישור אישי, בלי חשבון Google. המזהה במסמך הוא סוד אקראי ארוך (24 תווים).
-    // מי שיש לו את הקישור קורא ומעדכן את ההתקדמות של עצמו, אבל לא את ההרשאות (allow).
-    // אין רשימה, יצירה או מחיקה, חוץ מהמנהל.
+    // כל מורה מחובר יוצר תלמידים משלו (createdBy = המורה) ורואה רק אותם. המנהל רואה את כולם.
+    // מי שיש לו את הקישור קורא ומעדכן את ההתקדמות של עצמו, אבל לא את ההרשאות ולא את המורה.
     match /leni_students/{sid} {
       allow get: if sid.size() >= 20;
+      allow create: if sid.size() >= 20 && request.auth != null
+                    && request.resource.data.createdBy == request.auth.uid;
       allow update: if (sid.size() >= 20
                         && request.resource.data.get('allow', null) == resource.data.get('allow', null)
+                        && request.resource.data.get('allowGames', null) == resource.data.get('allowGames', null)
+                        && request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null)
                         && request.resource.data.get('id', null) == resource.data.get('id', null))
+                    || (request.auth != null && resource.data.get('createdBy', null) == request.auth.uid)
                     || (request.auth != null
                         && request.auth.token.email_verified == true
                         && request.auth.token.email in ['kobi6855@gmail.com']);
-      allow list, create, delete: if request.auth != null
-                    && request.auth.token.email_verified == true
-                    && request.auth.token.email in ['kobi6855@gmail.com'];
-      // משימות וחוות דעת מהמורה לתלמיד עם קישור: התלמיד קורא, רק המנהל כותב.
+      allow delete: if (request.auth != null && resource.data.get('createdBy', null) == request.auth.uid)
+                    || (request.auth != null
+                        && request.auth.token.email_verified == true
+                        && request.auth.token.email in ['kobi6855@gmail.com']);
+      allow list: if (request.auth != null && resource.data.get('createdBy', null) == request.auth.uid)
+                  || (request.auth != null
+                        && request.auth.token.email_verified == true
+                        && request.auth.token.email in ['kobi6855@gmail.com']);
+      // משימות וחוות דעת מהמורה: התלמיד קורא, רק המורה שלו (או המנהל) כותב.
       match /teacher/{doc} {
         allow get: if sid.size() >= 20;
-        allow list, write: if request.auth != null
-                    && request.auth.token.email_verified == true
-                    && request.auth.token.email in ['kobi6855@gmail.com'];
+        allow list, write: if (request.auth != null
+                     && get(/databases/$(database)/documents/leni_students/$(sid)).data.get('createdBy', null) == request.auth.uid)
+                     || (request.auth != null
+                        && request.auth.token.email_verified == true
+                        && request.auth.token.email in ['kobi6855@gmail.com']);
       }
     }
     // הגדרות AI ותמונת לני לתלמידים בלי חשבון: כולם קוראים, רק המנהל כותב.
