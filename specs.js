@@ -378,8 +378,8 @@ export function buildSummary(spec, tOverride) {
       .filter((r) => rel[r] && LINES[r].length)
       .map((r) => ({ head: who(r) || ROLE[r], items: LINES[r].map((x) => x.replace(/^-\s*/, "")) }));
     const link = shareUrl(spec);
-    // כשיש קישור לאפיון, האפיון המלא נמצא בקישור, והמייל נשאר קצר: מי עושה מה
-    const withFull = t.showFull && (k === "all" || k === "coord") && !link;
+    // האפיון המלא נשאר בגוף המייל, והקישור נוסף עליו
+    const withFull = t.showFull && (k === "all" || k === "coord");
     const quiet = k === "coord" && !LINES.coord.length;   // למתאמת בלי תיאום: רק האפיון
     const LINE = "━━━━━━━━━━━━━━━━━━━━";
     const blocks = [[greet, intro].filter((x) => x.trim()).join("\n")];
