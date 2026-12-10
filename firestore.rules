@@ -122,6 +122,13 @@ service cloud.firestore {
                         && request.auth.token.email in ['kobi6855@gmail.com']);
       }
     }
+    // לני: רשימת המורים. כל מורה מעדכן את הרשומה של עצמו, רק המנהל רואה את כולם.
+    match /leni_teachers/{tuid} {
+      allow get, write: if request.auth != null && request.auth.uid == tuid;
+      allow get, list: if request.auth != null
+                    && request.auth.token.email_verified == true
+                    && request.auth.token.email in ['kobi6855@gmail.com'];
+    }
     // הגדרות AI ותמונת לני לתלמידים בלי חשבון: כולם קוראים, רק המנהל כותב.
     match /leni_public/{doc} {
       allow get: if true;

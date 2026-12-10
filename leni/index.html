@@ -1236,20 +1236,32 @@ function statsHTML(p){const ws=Object.entries(p.words||{});
   <div class="card" style="margin-top:14px"><b>מילים שכדאי לחזק</b>${weak.length?`<div class="wl">${weak.map(([en,w])=>`<span><b class="en">${esc(en)}</b> · ${esc(w.he)}</span>`).join('')}</div>`:'<p class="note" style="margin:6px 0 0">עוד אין. כל מילה שמתבלבלים בה תופיע כאן.</p>'}</div>`}
 
 /* ---------- admin ---------- */
-let ADM={list:[],sel:null,t:null};
+let ADM={list:[],sel:null,t:null,tab:'students',tf:null,teachers:[]};
 async function openAdmin(){show('admin');$('#admTitle').textContent=isAdmin?'ניהול תלמידים':'התלמידים שלי';$('#admBody').innerHTML='<div class="card">טוענת תלמידים...</div>';ADM.sel=null;
-  try{ADM.list=await fb.listAll()}catch(e){$('#admBody').innerHTML='<div class="card">לא הצלחתי לטעון את רשימת התלמידים. ייתכן שכללי האבטחה עוד לא התעדכנו. נסו שוב בעוד דקה.</div>';return}
+  try{ADM.list=await fb.listAll();ADM.teachers=isAdmin&&fb.listTeachers?await fb.listTeachers().catch(()=>[]):[]}catch(e){$('#admBody').innerHTML='<div class="card">לא הצלחתי לטעון את רשימת התלמידים. ייתכן שכללי האבטחה עוד לא התעדכנו. נסו שוב בעוד דקה.</div>';return}
   renderAdminList()}
-function renderAdminList(){const L2=ADM.list.slice().sort((a,b)=>(b.p.last||b.p.made||'').localeCompare(a.p.last||a.p.made||''));
+function teacherOf(x){return x.kind==='link'?(x.p.createdBy||'—'):x.uid}
+function teacherRows(){const m=new Map();
+  for(const t of ADM.teachers)m.set(t.uid,{uid:t.uid,name:t.name||'',email:t.email||'',last:t.last||'',studs:[]});
+  for(const x of ADM.list){const k=teacherOf(x);if(!m.has(k))m.set(k,{uid:k,name:(x.p.teacher&&x.p.teacher.name)||(x.p.owner&&x.p.owner.n)||'',email:(x.p.teacher&&x.p.teacher.email)||(x.p.owner&&x.p.owner.e)||'',last:'',studs:[]});m.get(k).studs.push(x)}
+  return[...m.values()].map(t=>{const wk=addDays(today(),-6);t.active=t.studs.filter(x=>x.p.last&&x.p.last>=wk).length;t.lessons=t.studs.reduce((a,x)=>a+(x.p.lessons||0),0);
+    t.lastAct=t.studs.reduce((a,x)=>(x.p.last||'')>a?x.p.last:a,'');return t}).sort((a,b)=>(b.lastAct||b.last||'').localeCompare(a.lastAct||a.last||''))}
+function admTabs(){return isAdmin?`<div class="opts" style="margin-bottom:14px"><button class="opt" data-act="admtab" data-v="students" aria-pressed="${ADM.tab==='students'}">תלמידים</button><button class="opt" data-act="admtab" data-v="teachers" aria-pressed="${ADM.tab==='teachers'}">מורים</button></div>`:''}
+function renderTeachers(){$('#admTitle').textContent='ניהול: מורים';const T=teacherRows();
+  $('#admBody').innerHTML=admTabs()+`<div class="kpis"><div class="kpi"><b>${T.length}</b><span>מורים</span></div><div class="kpi"><b>${T.filter(t=>t.active).length}</b><span>מורים עם תלמידים פעילים השבוע</span></div><div class="kpi"><b>${ADM.list.length}</b><span>תלמידים בסך הכול</span></div></div>
+  ${T.length?`<div class="card"><table class="tbl stack"><thead><tr><th>מורה</th><th>אימייל</th><th>תלמידים</th><th>פעילים השבוע</th><th>שיעורים</th><th>כניסה אחרונה</th></tr></thead><tbody>${T.map(t=>`<tr class="click" data-act="admteacher" data-u="${esc(t.uid)}" tabindex="0"><td><b>${esc(t.name||'ללא שם')}</b>${t.uid===uid?' <span class="pill on">את/ה</span>':''}</td><td class="en">${esc(t.email||'—')}</td><td class="n">${t.studs.length}</td><td class="n">${t.active}</td><td class="n">${t.lessons}</td><td class="n">${esc(heDate(t.last||t.lastAct))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="card">עוד אין מורים.</div>'}
+  <p class="note">מורה מופיע כאן מהרגע שהוא נכנס ללני עם Google. לוחצים על מורה כדי לראות את התלמידים שלו.</p>`}
+function renderAdminList(){if(ADM.tab==='teachers'&&!ADM.tf){renderTeachers();return}const L2=ADM.list.filter(x=>!ADM.tf||teacherOf(x)===ADM.tf).slice().sort((a,b)=>(b.p.last||b.p.made||'').localeCompare(a.p.last||a.p.made||''));
   const act=L2.filter(x=>x.p.last&&x.p.last>=addDays(today(),-6)).length;
-  $('#admBody').innerHTML=`<div class="row" style="margin-bottom:6px"><button class="btn" data-act="admnew">+ תלמיד חדש עם קישור אישי</button></div><div class="kpis"><div class="kpi"><b>${L2.length}</b><span>תלמידים</span></div><div class="kpi"><b>${act}</b><span>פעילים השבוע</span></div><div class="kpi"><b>${L2.reduce((s,x)=>s+(x.p.lessons||0),0)}</b><span>שיעורים בסך הכול</span></div></div>
+  const tf=ADM.tf&&teacherRows().find(t=>t.uid===ADM.tf);$('#admTitle').textContent=tf?'התלמידים של '+(tf.name||'מורה'):(isAdmin?'ניהול תלמידים':'התלמידים שלי');
+  $('#admBody').innerHTML=(tf?`<div class="row" style="margin-bottom:10px"><button class="btn2" data-act="admtfclear">חזרה לכל המורים</button><span class="lab en">${esc(tf.email||'')}</span></div>`:admTabs())+`<div class="row" style="margin-bottom:6px"><button class="btn" data-act="admnew">+ תלמיד חדש עם קישור אישי</button></div><div class="kpis"><div class="kpi"><b>${L2.length}</b><span>תלמידים</span></div><div class="kpi"><b>${act}</b><span>פעילים השבוע</span></div><div class="kpi"><b>${L2.reduce((s,x)=>s+(x.p.lessons||0),0)}</b><span>שיעורים בסך הכול</span></div></div>
   ${L2.length?`<div class="card"><table class="tbl stack"><thead><tr><th>תלמיד</th><th>חשבון</th><th>רמה</th><th>דיוק</th><th>שיעורים</th><th>רצף</th><th>פעילות אחרונה</th></tr></thead><tbody>${L2.map((x,i)=>{const p=x.p,acc=p.stats&&p.stats.ans?Math.round(p.stats.ok/p.stats.ans*100)+'%':'—',st=streakNow(p);
     return `<tr class="click" data-act="admopen" data-i="${ADM.list.indexOf(x)}" tabindex="0"><td><b>${esc(p.name)}</b></td><td>${x.kind==='link'?'<span class="pill on">קישור</span>':esc((p.owner&&(p.owner.n||p.owner.e))||'—')}</td><td class="n en">${LV[p.lvl]||'A1'} · ${Math.round(p.prog||0)}%</td><td class="n">${acc}</td><td class="n">${p.lessons||0}</td><td class="n">${st}</td><td class="n">${esc(heDate(p.last))}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="card">עוד אין תלמידים. לוחצים "תלמיד חדש עם קישור אישי" ושולחים לו את הקישור.</div>'}`}
 let creating=false;
 async function createStudentLink(name,age,goals){if(creating)return;const allow=featRead('nFeat');if(!allow.length){toast('צריך לבחור לפחות דבר אחד שהתלמיד יקבל');return}
   let allowGames=featRead('nGames');if(allow.includes('games')&&!allowGames.length){toast('צריך לבחור לפחות משחק אחד');return}if(!allow.includes('games'))allowGames=[];
   const a=new Uint8Array(24);crypto.getRandomValues(a);const ch='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';const sid=[...a].map(b=>ch[b%ch.length]).join('');
-  const p=newProfile(name,age,goals);p.id=sid;p.kind='link';p.allow=allow;p.allowGames=allowGames;p.createdBy=uid;p.teacher={name:(fbUser&&(fbUser.displayName||fbUser.email))||''};
+  const p=newProfile(name,age,goals);p.id=sid;p.kind='link';p.allow=allow;p.allowGames=allowGames;p.createdBy=uid;p.teacher={name:(fbUser&&(fbUser.displayName||fbUser.email))||'',email:(fbUser&&fbUser.email)||''};
   creating=true;$('#nSubmit').textContent='יוצרת...';
   try{await fb.createStudent(sid,JSON.parse(JSON.stringify(p)))}catch(e){creating=false;$('#nSubmit').textContent='5. יצירת קישור לתלמיד';toast('לא הצלחתי ליצור תלמיד: '+((e&&e.code)||''));return}
   creating=false;profiles.push(p);cacheProfiles();$('#newForm').hidden=true;const d=$('#newDone');d.hidden=false;
@@ -1407,6 +1419,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   else if(a==='admback'){ADM.sel?(ADM.sel=null,$('#admTitle').textContent='ניהול תלמידים',renderAdminList()):(cur?renderHome():renderPick())}
   else if(a==='admopen')openStudent(+t.dataset.i);
   else if(a==='admnew')renderNew();
+  else if(a==='admtab'){ADM.tab=t.dataset.v;ADM.tf=null;renderAdminList()}
+  else if(a==='admteacher'){ADM.tf=t.dataset.u;renderAdminList()}
+  else if(a==='admtfclear'){ADM.tf=null;ADM.tab='teachers';renderAdminList()}
   else if(a==='copylink'){const u=t.dataset.u;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('הקישור הועתק')).catch(()=>toast('לא הצלחתי להעתיק. אפשר לסמן את הקישור ולהעתיק ידנית.'))}
   else if(a==='savefeat'){const al=featRead('eFeat');if(!al.length){toast('צריך לבחור לפחות דבר אחד');return}let ag=al.includes('games')?featRead('eGames'):[];if(al.includes('games')&&!ag.length){toast('צריך לבחור לפחות משחק אחד');return}fb.setAllow(ADM.sel.sid,al,ag).then(()=>{ADM.sel.p.allow=al;ADM.sel.p.allowGames=ag;toast('נשמר. התלמיד יראה את השינוי בפתיחה הבאה.')}).catch(e=>toast('השמירה נכשלה: '+((e&&e.code)||'')))}
   else if(a==='sdel')$('#sdelRow').innerHTML=`<span>למחוק את ${esc(ADM.sel.p.name)}? הקישור יפסיק לעבוד וכל ההתקדמות תימחק.</span><button class="btn" style="background:var(--coral)" data-act="sdelyes">כן, למחוק</button><button class="btn2" data-act="admopen" data-i="${ADM.list.indexOf(ADM.sel)}">ביטול</button>`;
@@ -1459,6 +1474,8 @@ async function initFirebase(){
     writeAvatar:img=>F.setDoc(F.doc(fs,'config','leni_avatar'),{img}),
     getTeacher:async(u,id)=>{const d=await F.getDoc(T(u,id));return d.exists()?d.data():null},
     setTeacher:(u,id,data)=>F.setDoc(T(u,id),JSON.parse(JSON.stringify(data))),
+    touchTeacher:()=>F.setDoc(F.doc(fs,'leni_teachers',uid),{uid,name:fbUser.displayName||'',email:fbUser.email||'',last:today()},{merge:true}),
+    listTeachers:async()=>(await F.getDocs(F.collection(fs,'leni_teachers'))).docs.map(d=>d.data()),
     listAll:async()=>{if(!isAdmin){const ps=await adapter.list();return ps.map(p=>p.kind==='link'?{kind:'link',sid:p.id,p}:{kind:'google',uid,p})}
       const [s,l]=await Promise.all([F.getDocs(F.collectionGroup(fs,'profiles')),F.getDocs(F.collection(fs,'leni_students')).catch(()=>({docs:[]}))]);
       return[...s.docs.filter(d=>d.ref.path.startsWith('leni_users/')).map(d=>({kind:'google',uid:d.ref.parent.parent.id,p:d.data()})),...l.docs.map(d=>({kind:'link',sid:d.id,p:d.data()}))]},
@@ -1475,7 +1492,7 @@ async function initFirebase(){
     doc:id=>({set:d=>isLink(id)?F.setDoc(LS(id),d):F.setDoc(P(uid,id),d),delete:()=>isLink(id)?F.deleteDoc(LS(id)):F.deleteDoc(P(uid,id))})};
   Au.onAuthStateChanged(auth,async user=>{
     if(user){fbUser=user;uid=user.uid;db=adapter;isAdmin=!!user.email&&ADMINS.includes(user.email.toLowerCase());$('#outBtn').textContent='יציאה ('+(user.displayName||user.email||'').split(' ')[0]+')';
-      authMode='loading';renderPick();await Promise.all([loadProfiles(),fb.readCfg()]);authMode='in';cacheProfiles();READYRES();if(isAdmin)fb.syncPublic().catch(()=>{});if(!cur)renderPick()}
+      authMode='loading';renderPick();await Promise.all([loadProfiles(),fb.readCfg()]);authMode='in';cacheProfiles();READYRES();if(isAdmin)fb.syncPublic().catch(()=>{});fb.touchTeacher().catch(()=>{});if(!cur)renderPick()}
     else{fbUser=null;uid=null;db=null;isAdmin=false;profiles=[];PCACHE=[];try{localStorage.removeItem('leni.pcache')}catch(e){}authMode='out';READYRES();renderPick()}})}
 
 /* ---------- student link mode (no Google account) ---------- */
