@@ -62,15 +62,26 @@ async def main():
         await pg.click("#d-ptabs button:has-text('מנהל ה-API')"); print("api mail:", (await pg.inner_text("#d-prev"))[:200].replace("\n"," | "))
         await pg.click("#d-ptabs button:has-text('הכל יחד')"); print("all mail:", (await pg.inner_text("#d-prev"))[:420].replace("\n"," | "))
         await pg.screenshot(path="done.png", full_page=True)
-        await pg.evaluate("localStorage.setItem('si_prefs_u1', JSON.stringify({mailFormat:'table'}))")
-        async with pg.expect_download() as dl:
-            await pg.click("#d-mail")
-        d=await dl.value; path=await d.path(); raw=open(path,'rb').read().decode()
-        import email; msg=email.message_from_string(raw)
-        print("eml:", d.suggested_filename, "| To:", msg["To"], "| unsent:", msg["X-Unsent"])
-        html=[p for p in msg.walk() if p.get_content_type()=="text/html"][0].get_payload(decode=True).decode()
-        open("mail.html","w").write(html)
-        print("no 'חומרה'/'הצעת מחיר' (both no / hw yes):", "הצעת מחיר" in html, "חומרה" in html)
-        print("mailto sep:", (await pg.evaluate("1")), )
+        await pg.context.grant_permissions(["clipboard-read","clipboard-write"])
+        await pg.evaluate("window.__nav=[]; const d=Object.getOwnPropertyDescriptor(Location.prototype,'href');")
+        # תופסים את המעבר ל-mailto
+        await pg.route("**/*", lambda r: r.continue_())
+        for fmt in ["table","text"]:
+            await pg.click('.nv[data-nav="settings"]'); await pg.click(f'#set-mailfmt button[data-v="{fmt}"]'); await pg.click('.nv[data-nav="history"]'); await pg.click(".hist"); await pg.wait_for_timeout(700)
+            urls=[]
+            pg.on("framenavigated", lambda f: urls.append(f.url))
+            req=[]
+            pg.context.on("request", lambda r: req.append(r.url))
+            await pg.evaluate("""()=>{ window.__mailto=null; const orig=window.location; }""")
+            await pg.evaluate("""()=>{ document.addEventListener('click',()=>{},true); }""")
+            # במקום לנווט: עוקפים את location.href דרך מאזין beforeunload
+            await pg.evaluate("""()=>{ window.addEventListener('beforeunload',e=>{},{}); }""")
+            async with pg.expect_event("request", timeout=3000) as ev:
+                await pg.click("#d-mail")
+            try: u=(await ev.value).url
+            except Exception as e: u=str(e)
+            clip=await pg.evaluate("navigator.clipboard.readText()")
+            print(fmt, "| mailto len:", len(u), "| has body:", "body=" in u, "| sep ; :", ";" in u, "| clip has table text:", "מנהל ה-API" in clip)
+            print("  toast:", await pg.inner_text("#toast") if await pg.locator("#toast").count() else "")
         print("errs",pg.errs); await b.close()
 asyncio.run(main())

@@ -741,6 +741,27 @@ function renderDone() {
   return spec;
 }
 
+// העתקה כ-HTML (טבלאות נשמרות בהדבקה ל-Outlook, Gmail ו-Word)
+async function copyHtml(html, text) {
+  try {
+    if (window.ClipboardItem && navigator.clipboard?.write) {
+      await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })]);
+      return true;
+    }
+  } catch { /* fallback */ }
+  try {
+    const box = Object.assign(document.createElement("div"), { contentEditable: "true" });
+    box.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+    box.innerHTML = html.replace(/^[\s\S]*<body[^>]*>|<\/body>[\s\S]*$/g, "");
+    document.body.append(box);
+    const r = document.createRange(); r.selectNodeContents(box);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    const ok = document.execCommand("copy"); sel.removeAllRanges(); box.remove();
+    if (ok) return true;
+  } catch { /* ignore */ }
+  return copyText(text);
+}
+
 async function copyText(t) {
   try { await navigator.clipboard.writeText(t); return true; } catch { /* fallback */ }
   try {
@@ -891,30 +912,42 @@ function bind() {
   $("sum-products").addEventListener("click", editProducts("summary"));
   $("q-products").addEventListener("click", editProducts("questions"));
 
-  const openMail = (scope) => () => {
+  // פתיחת המייל: תמיד דרך תוכנת המייל (Outlook). את הגוף המעוצב מעתיקים ללוח, ובמייל שנפתח מדביקים
+  // קישור מייל ארוך מדי (בעברית זה קורה מהר) Outlook לא פותח בכלל, ולכן גוף ארוך עובר דרך הלוח
+  const MAX_URL = 1800;
+  const openMail = (scope) => async () => {
     const fmt = mailFormat();
-    log("mail_opened", { scope, fmt });
+    const spec = specSnapshot();
+    const m = buildSummary(spec).mails[scope];
     persistSpec(true);
-    if (fmt === "table") {
-      // טיוטת Outlook עם טבלה: יורד קובץ, ובפתיחה הוא מייל חדש מוכן לשליחה
-      const { blob, name } = emlFor(specSnapshot(), scope);
-      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 20000);
-      hooks.toast("טיוטת המייל ירדה. פתח את הקובץ והוא ייפתח ב-Outlook מוכן לשליחה");
-      return;
+    let url = mailtoFor(spec, scope);
+    let copied = false;
+    if (fmt === "table" || url.length > MAX_URL) {
+      copied = fmt === "table" ? await copyHtml(m.html, m.body) : await copyText(m.body);
+      url = mailtoFor(spec, scope, { body: false });
     }
-    window.location.href = mailtoFor(specSnapshot(), scope);
+    log("mail_opened", { scope, fmt, copied, len: url.length });
+    window.location.href = url;
+    if (copied) hooks.toast(fmt === "table" ? "המייל המעוצב הועתק. במייל שנפתח לחץ Ctrl+V בגוף ההודעה" : "המייל ארוך, אז הוא הועתק. במייל שנפתח לחץ Ctrl+V", 9000);
+    else if (fmt === "table" || mailtoFor(spec, scope).length > MAX_URL) hooks.toast("לא הצלחתי להעתיק. השתמש בכפתור העתקת המייל המעוצב והדבק", 9000);
   };
   $("d-mail").addEventListener("click", openMail("all"));
   $("d-mail-api").addEventListener("click", openMail("api"));
   $("d-mail-impl").addEventListener("click", openMail("impl"));
   $("d-mail-coord").addEventListener("click", openMail("coord"));
+  $("d-eml")?.addEventListener("click", () => {
+    const scope = $("d-ptabs").querySelector("button.on")?.dataset.k || "all";
+    const { blob, name } = emlFor(specSnapshot(), scope);
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+    log("mail_eml", { scope });
+    hooks.toast("הקובץ ירד. פתיחה שלו ב-Outlook במחשב פותחת מייל חדש מוכן לשליחה", 7000);
+  });
   $("d-copy-html")?.addEventListener("click", async () => {
     const scope = $("d-ptabs").querySelector("button.on")?.dataset.k || "all";
     const m = buildSummary(specSnapshot()).mails[scope];
-    let ok = false;
-    try { await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([m.html], { type: "text/html" }), "text/plain": new Blob([m.body], { type: "text/plain" }) })]); ok = true; } catch { ok = await copyText(m.body); }
+    const ok = await copyHtml(m.html, m.body);
     log("mail_copied", { scope });
     hooks.toast(ok ? "המייל המעוצב הועתק. אפשר להדביק בכל תוכנת מייל" : "ההעתקה נכשלה");
   });

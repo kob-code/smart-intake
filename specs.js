@@ -385,10 +385,11 @@ export function buildSummary(spec, tOverride) {
 }
 
 // נמענים מופרדים ב-; (כך Outlook מקבל כמה נמענים)
-export function mailtoFor(spec, scope = "all") {
+export function mailtoFor(spec, scope = "all", { body = true } = {}) {
   const m = buildSummary(spec).mails[scope] || buildSummary(spec).mails.all;
   const to = m.to.split(/[,;]\s*/).filter(Boolean).join(";");
-  return `mailto:${encodeURIComponent(to).replace(/%40/g, "@").replace(/%3B/gi, ";")}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;
+  const base = `mailto:${encodeURIComponent(to).replace(/%40/g, "@").replace(/%3B/gi, ";")}?subject=${encodeURIComponent(m.subject)}`;
+  return body ? `${base}&body=${encodeURIComponent(m.body)}` : base;
 }
 
 /* ---------- מייל מעוצב: טבלה, תא לכל נמען ---------- */
