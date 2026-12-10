@@ -426,16 +426,15 @@ ${x.items.map((i, n) => `<tr><td style="${F}${cell}font-size:14px;color:#1b2b45;
 ${secs.map((x) => `<td valign="top" width="${pct}%" style="width:${pct}%">${secTable(x)}</td>`).join(gap)}</tr></table>` : "";
   const prodTable = (p) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #dde6f2;margin:0 0 14px">
 <tr><td colspan="2" style="${F}background:#eaf3fb;color:#0b5f96;font-weight:bold;font-size:14px;padding:9px 12px">${esc(p.title)}</td></tr>
-${p.rows.map(([k, x]) => `<tr><td style="${F}${cell}color:#5a6b85;font-size:13px;width:48%">${esc(k)}</td><td style="${F}${cell}font-size:13px;color:#1b2b45">${esc(x)}</td></tr>`).join("")}
+${p.rows.map(([k, x], n) => `<tr><td width="38%" style="${F}${cell}color:#5a6b85;font-size:13px;width:38%;background:${n % 2 ? "#fafcfe" : "#ffffff"}">${esc(k)}</td><td style="${F}${cell}font-size:13px;color:#1b2b45;font-weight:bold;background:${n % 2 ? "#fafcfe" : "#ffffff"}">${esc(x)}</td></tr>`).join("")}
 ${p.notes.map((x) => `<tr><td colspan="2" style="${F}${cell}font-size:13px;color:#2c7a4b">&#10003; ${esc(x)}</td></tr>`).join("")}
 </table>`;
   let fullHtml = "";
   if (full) {
+    // כל מוצר בטבלה ברוחב מלא, אחד מתחת לשני: עמודת שאלה ועמודת תשובה מיושרות בכל המוצרים
     const items = [...full.prods.map(prodTable), ...(full.extra.length ? [prodTable({ title: "כללי", rows: full.extra, notes: [] })] : [])];
-    const rows = [];
-    for (let i = 0; i < items.length; i += 2) rows.push(`<tr><td valign="top" width="50%" style="width:50%">${items[i]}</td>${gap}<td valign="top" width="50%" style="width:50%">${items[i + 1] || "&nbsp;"}</td></tr>`);
     fullHtml = `<p style="${F}font-size:15px;font-weight:bold;color:#0b5f96;margin:22px 0 10px">${esc(full.title.replace(/:$/, ""))}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate">${rows.join("")}</table>`;
+${items.join("")}`;
   }
   // חתימה בצד שמאל של המייל: הטקסט ואחריו הלוגו
   const sigHtml = sig ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0 0;border-collapse:collapse"><tr><td align="left" dir="ltr">
