@@ -156,7 +156,15 @@ function renderHistory() {
 
 function renderSettings() {
   const mf = getPref("mailFormat") || "";
-  document.querySelectorAll("#set-mailfmt button").forEach((b) => { const on = b.dataset.v === mf; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+  // בטלפון אי אפשר לפתוח מייל עם טבלה, ולכן האפשרות נעולה ומוצג טקסט
+  const phone = matchMedia("(pointer: coarse)").matches || innerWidth < 900;
+  const mfShown = phone ? "text" : mf;
+  document.querySelectorAll("#set-mailfmt button").forEach((b) => {
+    const locked = phone && b.dataset.v !== "text";
+    b.disabled = locked;
+    const on = b.dataset.v === mfShown; b.classList.toggle("on", on); b.setAttribute("aria-checked", on);
+  });
+  $("set-mailfmt-note").classList.toggle("hidden", !phone);
   if (document.activeElement !== $("set-sig")) $("set-sig").value = getPref("signature") ?? DEFAULT_SIGNATURE;
   const qm = getPref("qmode");
   document.querySelectorAll("#set-qmode button").forEach((b) => { const on = b.dataset.v === qm; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });

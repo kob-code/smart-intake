@@ -926,6 +926,7 @@
   @media (max-width: 520px) { .rc-row { grid-template-columns: 1fr; gap: 4px; } }
   .seg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   .seg2 button { border: 1.5px solid var(--hair); background: #fff; border-radius: 12px; padding: 10px; font: inherit; cursor: pointer; }
+  .seg2 button:disabled { opacity: .4; cursor: not-allowed; }
   .seg2 button.on { border-color: var(--primary); background: var(--primary-bg); color: var(--primary-d); font-weight: 700; }
   /* רשימת אנשי קשר */
   .clist { display: grid; gap: 10px; }
@@ -1186,7 +1187,8 @@
           <button type="button" role="radio" data-v="">אוטומטי</button>
           <button type="button" role="radio" data-v="table">טבלה (Outlook)</button>
           <button type="button" role="radio" data-v="text">טקסט</button>
-        </div></div>
+        </div>
+        <small id="set-mailfmt-note" class="hidden" style="display:block;margin-top:6px;color:var(--muted)">בטלפון המייל יוצא כטקסט, עם האפיון המלא וקישור לאפיון. טבלה אפשר לשלוח מהמחשב.</small></div>
       <div class="set-row stack"><span><b>חתימה במייל</b><small>מופיעה בסוף כל מייל שאתה שולח. {agent} = השם שלך</small></span>
         <textarea id="set-sig" class="sig-box" rows="5" aria-label="חתימה במייל"></textarea>
         <div class="sig-btns"><button id="set-sig-save" class="cta sm" type="button">שמירת החתימה</button><button id="set-sig-reset" class="btn2 sm" type="button">חזרה לברירת המחדל</button><span id="set-sig-msg" class="save-msg"></span></div>
