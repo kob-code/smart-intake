@@ -962,6 +962,12 @@
   .mp-copy { margin-top: 10px; width: auto !important; }
   .co-grid { display: grid; grid-template-columns: 1.2fr 1fr 1.3fr; gap: 8px; }
   @media (max-width: 560px) { .co-grid { grid-template-columns: 1fr; } }
+  .cp-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+  .cp-btn { display: grid; gap: 2px; text-align: start; border: 1.5px solid var(--hair); background: #fff; border-radius: 12px; padding: 10px 12px; font: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
+  .cp-btn small { color: var(--muted); font-size: 12px; }
+  .cp-btn:hover { border-color: var(--primary); }
+  .cp-btn.done { border-color: #2c9a5b; background: #eefaf2; }
+  .cp-btn.done small::after { content: " · הועתק"; color: #2c7a4b; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -1123,6 +1129,7 @@
         <div class="d-card" id="d-bill"></div>
         <div class="d-card" id="d-coord"></div>
         <div class="d-card" id="d-recips"></div>
+        <div class="d-card" id="d-copies"></div>
         <details class="mail-prev" id="d-prevbox"><summary>תצוגה מקדימה של המייל</summary><div class="mp-tabs hidden" id="d-ptabs"></div><div id="d-prev"></div><button id="d-copy-html" class="btn2 sm mp-copy" type="button">העתקת המייל המעוצב</button></details>
         <div class="mail-btns" id="d-mails">
           <button id="d-mail-api" class="cta alt" type="button">שלח רק למנהל ה-API</button>

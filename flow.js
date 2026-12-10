@@ -676,10 +676,34 @@ function paintCoord() {
 }
 
 // פורמט השליחה: הגדרה אישית. ברירת מחדל: טבלה במחשב, טקסט בטלפון
+const isMobile = () => matchMedia("(pointer: coarse)").matches || innerWidth < 900;
+
+// העתקה מהירה: כפתור לכל קהל (אפיון מלא, לקוח, וכל נמען בשמו)
+function paintCopies() {
+  const box = $("d-copies");
+  const list = doneSum?.copies || [];
+  box.replaceChildren(mkEl("div", "dc-t", "העתקה מהירה"));
+  const row = mkEl("div", "cp-row");
+  for (const c of list) {
+    const b = mkEl("button", "cp-btn"); b.type = "button";
+    b.append(mkEl("b", "", c.label), mkEl("small", "", c.k === "spec" ? "כל המוצרים והתשובות" : c.k === "customer" ? "סיכום בלי הוראות פנימיות" : "פרטי הלקוח ומה לבצע"));
+    b.addEventListener("click", async () => {
+      const ok = await copyHtml(c.html, c.text);
+      log("text_copied", { k: c.k });
+      b.classList.add("done"); setTimeout(() => b.classList.remove("done"), 1600);
+      hooks.toast(ok ? `הועתק: ${c.label}. אפשר להדביק בכל מקום` : "ההעתקה נכשלה");
+    });
+    row.append(b);
+  }
+  box.append(row);
+}
+
+// בטלפון תמיד טקסט: אין שם Outlook שפותח קובץ טיוטה
 function mailFormat() {
+  if (isMobile()) return "text";
   const f = getPref("mailFormat");
   if (f === "table" || f === "text") return f;
-  return matchMedia("(pointer: coarse)").matches || innerWidth < 900 ? "text" : "table";
+  return "table";
 }
 
 let doneSum = null;
@@ -712,6 +736,7 @@ function renderDone() {
   paintBilling();
   paintCoord();
   paintRecipients();
+  paintCopies();
   paintMailButtons();
   const tabs = $("d-ptabs"), pv = $("d-prev");
   const paintPrev = (scope) => {
@@ -936,9 +961,13 @@ function bind() {
       return;
     }
     const m = buildSummary(spec).mails[scope];
-    let url = mailtoFor(spec, scope);
+    // בטלפון: נמענים עם פסיק, והגוף תמיד בתוך המייל (אפליקציות המייל בטלפון מקבלות קישור ארוך)
+    // במחשב: נקודה-פסיק ל-Outlook, וגוף ארוך מדי עובר דרך הלוח
+    const mobile = isMobile();
+    const sep = mobile ? "," : ";";
+    let url = mailtoFor(spec, scope, { sep });
     let copied = false;
-    if (url.length > MAX_URL) { copied = await copyText(m.body); url = mailtoFor(spec, scope, { body: false }); }
+    if (!mobile && url.length > MAX_URL) { copied = await copyText(m.body); url = mailtoFor(spec, scope, { body: false, sep }); }
     log("mail_opened", { scope, fmt, copied });
     window.location.href = url;
     if (copied) hooks.toast("המייל ארוך, אז הגוף הועתק. במייל שנפתח לחץ Ctrl+V", 9000);

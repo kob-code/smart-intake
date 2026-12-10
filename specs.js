@@ -374,12 +374,12 @@ export function buildSummary(spec, tOverride) {
     // כל נמען בתא משלו, בלי לערבב
     const secs = (k === "all" ? (t.showActions ? ["api", "impl", "coord"] : []) : [k])
       .filter((r) => rel[r] && LINES[r].length)
-      .map((r) => ({ head: who(r) || recipientFor(r, spec, t) || ROLE[r], items: LINES[r].map((x) => x.replace(/^-\s*/, "")) }));
+      .map((r) => ({ head: who(r) || ROLE[r], items: LINES[r].map((x) => x.replace(/^-\s*/, "")) }));
     const withFull = t.showFull && (k === "all" || k === "coord");
     const quiet = k === "coord" && !LINES.coord.length;   // למתאמת בלי תיאום: רק האפיון
     const blocks = [[greet, intro].filter((x) => x.trim()).join("\n")];
     blocks.push(info.map(([a, b]) => `${a}: ${b}`).join("\n"));
-    if (secs.length) blocks.push(secs.map((x) => [`▌ ${x.head}`, ...x.items.map((i) => `   • ${i}`)].join("\n")).join("\n\n"));
+    if (secs.length) blocks.push(secs.map((x) => [x.head, "-".repeat(Math.max(8, x.head.length)), ...x.items.map((i) => `• ${i}`)].join("\n")).join("\n\n"));
     else if (!quiet && (k !== "all" || t.showActions)) blocks.push(fillTpl(t.noActions, vv));
     if (withFull) blocks.push([fillTpl(t.fullTitle, vv), "", ...mailBody, ...shRow.map(([a, b]) => `${a}: ${b}`)].join("\n").trim());
     if (sig) blocks.push(sig);
@@ -390,17 +390,30 @@ export function buildSummary(spec, tOverride) {
       html: mailHtml({ greet, intro, info, secs, noActions: secs.length || quiet ? "" : (k !== "all" || t.showActions ? fillTpl(t.noActions, vv) : ""), full: withFull ? { title: fillTpl(t.fullTitle, vv), prods: prodData, extra: shRow } : null, sig }),
     };
   }
+  // טקסטים להעתקה מהירה: נקיים, בלי סימונים, כל אחד לנמען אחר
+  const infoText = info.map(([a, b]) => `${a}: ${b}`).join("\n");
+  const prodText = [...mailBody, ...shRow.map(([a, b]) => `${a}: ${b}`)].join("\n").trim();
+  const roleText = (r) => {
+    const name = who(r) || ROLE[r];
+    return [`אפיון התקנה: ${spec.customer.name}`, "", infoText, "", name, ...LINES[r].map((x) => `• ${x.replace(/^-\s*/, "")}`)].join("\n");
+  };
+  const copies = [
+    { k: "spec", label: "אפיון מלא", text: [`אפיון התקנה: ${spec.customer.name}`, "", infoText, "", prodText].join("\n") },
+    { k: "customer", label: "ללקוח", text: ["שלום,", `להלן סיכום האפיון שביצענו עבור ${spec.customer.name}:`, "", prodText, ...(sig ? ["", sig] : [])].join("\n") },
+    ...["api", "impl", "coord"].filter((r) => rel[r] && LINES[r].length).map((r) => ({ k: r, label: who(r) || ROLE[r], text: roleText(r) })),
+  ].map((c) => ({ ...c, text: rtlText(c.text), html: textHtml(c.text) }));
   return {
-    text: full, mails, groups: G, rel,
+    text: full, mails, groups: G, rel, copies,
     mailSubject: mails.all.subject, mailTo: mails.all.to, mailBody: mails.all.body, managerLines: m,
   };
 }
 
 // נמענים מופרדים ב-; (כך Outlook מקבל כמה נמענים)
-export function mailtoFor(spec, scope = "all", { body = true } = {}) {
+// מפריד נמענים: Outlook במחשב רוצה ; ואפליקציות מייל בטלפון רוצות ,
+export function mailtoFor(spec, scope = "all", { body = true, sep = ";" } = {}) {
   const m = buildSummary(spec).mails[scope] || buildSummary(spec).mails.all;
-  const to = m.to.split(/[,;]\s*/).filter(Boolean).join(";");
-  const base = `mailto:${encodeURIComponent(to).replace(/%40/g, "@").replace(/%3B/gi, ";")}?subject=${encodeURIComponent(m.subject)}`;
+  const to = m.to.split(/[,;]\s*/).filter(Boolean).join(sep);
+  const base = `mailto:${encodeURIComponent(to).replace(/%40/g, "@").replace(/%3B/gi, ";").replace(/%2C/gi, ",")}?subject=${encodeURIComponent(m.subject)}`;
   return body ? `${base}&body=${encodeURIComponent(m.body)}` : base;
 }
 
@@ -453,6 +466,18 @@ ${infoHtml}
 ${secHtml}${noActions ? `<p style="${F}font-size:14px;color:#5a6b85">${esc(noActions)}</p>` : ""}${fullHtml}
 ${sigHtml}
 </td></tr></table></td></tr></table></body></html>`;
+}
+
+// טקסט להעתקה גם כ-HTML: כותרות מודגשות, מימין לשמאל, נשמר יפה בהדבקה למייל
+function textHtml(t) {
+  const F = "font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1b2b45;";
+  return `<div dir="rtl" style="${F}line-height:1.6">` + String(t).split("\n").map((l) => {
+    if (!l.trim()) return "<div>&nbsp;</div>";
+    if (/^-{4,}$/.test(l)) return "";
+    if (l.startsWith("■ ")) return `<div style="font-weight:bold;color:#0b5f96;margin-top:6px">${esc(l.slice(2))}</div>`;
+    if (/^\s+-\s/.test(l)) return `<div style="padding-right:14px">&#8226; ${esc(l.replace(/^\s+-\s/, ""))}</div>`;
+    return `<div>${esc(l)}</div>`;
+  }).join("") + "</div>";
 }
 
 // טיוטת Outlook (קובץ eml עם X-Unsent): נפתחת כמייל חדש לעריכה, עם הטבלה המעוצבת

@@ -58,6 +58,7 @@ export function describe(ev) {
     case "mailfmt_set": return d.fmt === "table" ? "בחר מייל בטבלה" : d.fmt === "text" ? "בחר מייל בטקסט" : "בחר פורמט מייל אוטומטי";
     case "signature_set": return "עדכן חתימה";
     case "mail_copied": return "העתיק מייל מעוצב";
+    case "text_copied": return "העתיק טקסט מהמסך הסופי";
     case "billing_set": return "עדכן חיוב";
     case "recipient_set": return "בחר נמען";
     case "coord_set": return "ענה על שאלות התיאום";
