@@ -912,24 +912,35 @@ function bind() {
   $("sum-products").addEventListener("click", editProducts("summary"));
   $("q-products").addEventListener("click", editProducts("questions"));
 
-  // פתיחת המייל: תמיד דרך תוכנת המייל (Outlook). את הגוף המעוצב מעתיקים ללוח, ובמייל שנפתח מדביקים
-  // קישור מייל ארוך מדי (בעברית זה קורה מהר) Outlook לא פותח בכלל, ולכן גוף ארוך עובר דרך הלוח
+  // פתיחת המייל.
+  // טבלה (ברירת המחדל במחשב): קובץ טיוטה (eml עם X-Unsent). Outlook הקלאסי פותח אותו כמייל חדש
+  // עם הנמענים, הנושא והגוף המעוצב, מוכן לשליחה. קישור mailto לא יכול לשאת טבלה, ו-Windows שולח אותו
+  // לתוכנה שמוגדרת אצלו (לרוב Outlook החדש), ולכן לא משתמשים בו כאן.
+  // טקסט: קישור mailto. אם הוא ארוך מדי, Outlook לא נפתח, ולכן גוף ארוך מועתק ללוח.
   const MAX_URL = 1800;
+  const downloadEml = (scope) => {
+    const { blob, name } = emlFor(specSnapshot(), scope);
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  };
   const openMail = (scope) => async () => {
     const fmt = mailFormat();
     const spec = specSnapshot();
-    const m = buildSummary(spec).mails[scope];
     persistSpec(true);
+    if (fmt === "table") {
+      downloadEml(scope);
+      log("mail_opened", { scope, fmt: "eml" });
+      hooks.toast("המייל נוצר. לחץ על הקובץ שירד והוא ייפתח ב-Outlook מוכן לשליחה", 9000);
+      return;
+    }
+    const m = buildSummary(spec).mails[scope];
     let url = mailtoFor(spec, scope);
     let copied = false;
-    if (fmt === "table" || url.length > MAX_URL) {
-      copied = fmt === "table" ? await copyHtml(m.html, m.body) : await copyText(m.body);
-      url = mailtoFor(spec, scope, { body: false });
-    }
-    log("mail_opened", { scope, fmt, copied, len: url.length });
+    if (url.length > MAX_URL) { copied = await copyText(m.body); url = mailtoFor(spec, scope, { body: false }); }
+    log("mail_opened", { scope, fmt, copied });
     window.location.href = url;
-    if (copied) hooks.toast(fmt === "table" ? "המייל המעוצב הועתק. במייל שנפתח לחץ Ctrl+V בגוף ההודעה" : "המייל ארוך, אז הוא הועתק. במייל שנפתח לחץ Ctrl+V", 9000);
-    else if (fmt === "table" || mailtoFor(spec, scope).length > MAX_URL) hooks.toast("לא הצלחתי להעתיק. השתמש בכפתור העתקת המייל המעוצב והדבק", 9000);
+    if (copied) hooks.toast("המייל ארוך, אז הגוף הועתק. במייל שנפתח לחץ Ctrl+V", 9000);
   };
   $("d-mail").addEventListener("click", openMail("all"));
   $("d-mail-api").addEventListener("click", openMail("api"));
@@ -937,10 +948,7 @@ function bind() {
   $("d-mail-coord").addEventListener("click", openMail("coord"));
   $("d-eml")?.addEventListener("click", () => {
     const scope = $("d-ptabs").querySelector("button.on")?.dataset.k || "all";
-    const { blob, name } = emlFor(specSnapshot(), scope);
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+    downloadEml(scope);
     log("mail_eml", { scope });
     hooks.toast("הקובץ ירד. פתיחה שלו ב-Outlook במחשב פותחת מייל חדש מוכן לשליחה", 7000);
   });

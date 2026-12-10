@@ -76,12 +76,17 @@ async def main():
             await pg.evaluate("""()=>{ document.addEventListener('click',()=>{},true); }""")
             # במקום לנווט: עוקפים את location.href דרך מאזין beforeunload
             await pg.evaluate("""()=>{ window.addEventListener('beforeunload',e=>{},{}); }""")
-            async with pg.expect_event("request", timeout=3000) as ev:
-                await pg.click("#d-mail")
-            try: u=(await ev.value).url
-            except Exception as e: u=str(e)
-            clip=await pg.evaluate("navigator.clipboard.readText()")
-            print(fmt, "| mailto len:", len(u), "| has body:", "body=" in u, "| sep ; :", ";" in u, "| clip has table text:", "מנהל ה-API" in clip)
+            if fmt=="table":
+                async with pg.expect_download() as dl: await pg.click("#d-mail")
+                d=await dl.value; raw=open(await d.path(),'rb').read().decode()
+                import email; msg=email.message_from_string(raw)
+                html=[x for x in msg.walk() if x.get_content_type()=="text/html"][0].get_payload(decode=True).decode()
+                print("table -> eml:", d.suggested_filename, "| To:", msg["To"], "| X-Unsent:", msg["X-Unsent"], "| body has table:", "<table" in html and "מנהל ה-API" in html)
+            else:
+                async with pg.expect_event("request", timeout=3000) as ev:
+                    await pg.click("#d-mail")
+                u=(await ev.value).url
+                print("text -> mailto len:", len(u), "| body in url:", "body=" in u)
             print("  toast:", await pg.inner_text("#toast") if await pg.locator("#toast").count() else "")
         print("errs",pg.errs); await b.close()
 asyncio.run(main())
