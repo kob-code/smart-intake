@@ -396,49 +396,86 @@ export function mailtoFor(spec, scope = "all", { body = true } = {}) {
 /* ---------- מייל מעוצב: טבלה, תא לכל נמען ---------- */
 const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const br = (x) => esc(x).replace(/\n/g, "<br>");
-function mailHtml({ greet, intro, info, secs, noActions, full, sig }) {
+export const LOGO_URL = "https://smart-intake-cfe72.web.app/icons/logos/sps.png";
+// מייל לרוחב: פרטי הלקוח בשורה אחת, נמען בעמודה משלו זה לצד זה, והמוצרים בשתי עמודות
+function mailHtml({ greet, intro, info, secs, noActions, full, sig }, logo = LOGO_URL) {
   const F = "font-family:Arial,Helvetica,sans-serif;";
   const cell = "padding:8px 12px;border-bottom:1px solid #e3e9f3;";
-  const infoRows = info.map(([k, x]) => `<tr><td style="${F}${cell}color:#5a6b85;width:120px;font-size:13px">${esc(k)}</td><td style="${F}${cell}font-size:14px;font-weight:bold;color:#1b2b45">${esc(x)}</td></tr>`).join("");
-  const secHtml = secs.map((x) => `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 14px;border:1px solid #cfe0f1;border-radius:8px">
+  const W = 1000;
+  const infoHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 18px;border:1px solid #e3e9f3"><tr>
+${info.map(([k]) => `<td style="${F}background:#f3f7fc;color:#5a6b85;font-size:12px;padding:7px 12px;border-left:1px solid #e3e9f3">${esc(k)}</td>`).join("")}</tr><tr>
+${info.map(([, x]) => `<td style="${F}font-size:15px;font-weight:bold;color:#1b2b45;padding:9px 12px;border-left:1px solid #e3e9f3">${esc(x)}</td>`).join("")}</tr></table>`;
+  const secTable = (x) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #cfe0f1">
 <tr><td style="${F}background:#0b7ec4;color:#ffffff;font-size:15px;font-weight:bold;padding:10px 14px">${esc(x.head)}</td></tr>
 ${x.items.map((i, n) => `<tr><td style="${F}${cell}font-size:14px;color:#1b2b45;background:${n % 2 ? "#f6f9fd" : "#ffffff"}">&#8226;&nbsp; ${esc(i)}</td></tr>`).join("")}
-</table>`).join("");
-  const fullHtml = full ? `
-<p style="${F}font-size:15px;font-weight:bold;color:#0b5f96;margin:22px 0 8px">${esc(full.title.replace(/:$/, ""))}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #dde6f2">
-${full.prods.map((p) => `<tr><td colspan="2" style="${F}background:#eaf3fb;color:#0b5f96;font-weight:bold;font-size:14px;padding:9px 12px">${esc(p.title)}</td></tr>
-${p.rows.map(([k, x]) => `<tr><td style="${F}${cell}color:#5a6b85;font-size:13px;width:45%">${esc(k)}</td><td style="${F}${cell}font-size:13px;color:#1b2b45">${esc(x)}</td></tr>`).join("")}
-${p.notes.map((x) => `<tr><td colspan="2" style="${F}${cell}font-size:13px;color:#2c7a4b">&#10003; ${esc(x)}</td></tr>`).join("")}`).join("")}
-${full.extra.map(([k, x]) => `<tr><td style="${F}${cell}color:#5a6b85;font-size:13px">${esc(k)}</td><td style="${F}${cell}font-size:13px;font-weight:bold">${esc(x)}</td></tr>`).join("")}
-</table>` : "";
+</table>`;
+  const gap = `<td width="16" style="width:16px;min-width:16px;font-size:1px;line-height:1px">&nbsp;</td>`;
+  const pct = secs.length ? Math.floor(100 / secs.length) : 100;
+  const secHtml = secs.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin:0 0 6px"><tr>
+${secs.map((x) => `<td valign="top" width="${pct}%" style="width:${pct}%">${secTable(x)}</td>`).join(gap)}</tr></table>` : "";
+  const prodTable = (p) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #dde6f2;margin:0 0 14px">
+<tr><td colspan="2" style="${F}background:#eaf3fb;color:#0b5f96;font-weight:bold;font-size:14px;padding:9px 12px">${esc(p.title)}</td></tr>
+${p.rows.map(([k, x]) => `<tr><td style="${F}${cell}color:#5a6b85;font-size:13px;width:48%">${esc(k)}</td><td style="${F}${cell}font-size:13px;color:#1b2b45">${esc(x)}</td></tr>`).join("")}
+${p.notes.map((x) => `<tr><td colspan="2" style="${F}${cell}font-size:13px;color:#2c7a4b">&#10003; ${esc(x)}</td></tr>`).join("")}
+</table>`;
+  let fullHtml = "";
+  if (full) {
+    const items = [...full.prods.map(prodTable), ...(full.extra.length ? [prodTable({ title: "כללי", rows: full.extra, notes: [] })] : [])];
+    const rows = [];
+    for (let i = 0; i < items.length; i += 2) rows.push(`<tr><td valign="top" width="50%" style="width:50%">${items[i]}</td>${gap}<td valign="top" width="50%" style="width:50%">${items[i + 1] || "&nbsp;"}</td></tr>`);
+    fullHtml = `<p style="${F}font-size:15px;font-weight:bold;color:#0b5f96;margin:22px 0 10px">${esc(full.title.replace(/:$/, ""))}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate">${rows.join("")}</table>`;
+  }
+  const sigHtml = sig ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 0;border-collapse:collapse"><tr>
+<td valign="middle" style="${F}font-size:14px;color:#1b2b45;line-height:1.5;padding-left:16px">${br(sig)}</td>
+<td valign="middle" style="border-right:2px solid #0b7ec4;padding-right:16px"><img src="${logo}" width="110" height="62" alt="SPS" style="display:block;width:110px;height:auto;border:0"></td>
+</tr></table>` : "";
   return `<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"></head><body style="margin:0;padding:0;background:#f2f5fa">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f5fa"><tr><td align="center" style="padding:20px 10px">
-<table role="presentation" width="640" cellpadding="0" cellspacing="0" dir="rtl" style="max-width:640px;width:100%;background:#ffffff;border-radius:10px;border-collapse:separate">
-<tr><td style="${F}background:#0b7ec4;background-image:linear-gradient(90deg,#0b7ec4,#5b5bd6);color:#ffffff;padding:16px 20px;font-size:18px;font-weight:bold;border-radius:10px 10px 0 0">אפיון התקנה</td></tr>
-<tr><td style="padding:18px 20px" dir="rtl">
+<table role="presentation" width="${W}" cellpadding="0" cellspacing="0" dir="rtl" style="width:${W}px;max-width:100%;background:#ffffff;border-collapse:separate">
+<tr><td style="${F}background:#0b7ec4;background-image:linear-gradient(90deg,#0b7ec4,#5b5bd6);color:#ffffff;padding:16px 22px;font-size:19px;font-weight:bold">אפיון התקנה</td></tr>
+<tr><td style="padding:18px 22px" dir="rtl">
 <p style="${F}font-size:15px;color:#1b2b45;margin:0 0 6px">${br(greet)}</p>
 <p style="${F}font-size:14px;color:#1b2b45;margin:0 0 16px">${br(intro)}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 18px;border:1px solid #e3e9f3">${infoRows}</table>
+${infoHtml}
 ${secHtml}${noActions ? `<p style="${F}font-size:14px;color:#5a6b85">${esc(noActions)}</p>` : ""}${fullHtml}
-${sig ? `<p style="${F}font-size:14px;color:#1b2b45;margin:22px 0 0;line-height:1.5">${br(sig)}</p>` : ""}
+${sigHtml}
 </td></tr></table></td></tr></table></body></html>`;
 }
 
 // טיוטת Outlook (קובץ eml עם X-Unsent): נפתחת כמייל חדש לעריכה, עם הטבלה המעוצבת
 const b64 = (str) => { const bytes = new TextEncoder().encode(str); let bin = ""; for (const x of bytes) bin += String.fromCharCode(x); return btoa(bin).replace(/.{76}/g, "$&\r\n"); };
-export function emlFor(spec, scope = "all") {
+let logoB64 = null;
+async function logoData() {
+  if (logoB64) return logoB64;
+  try {
+    const buf = new Uint8Array(await (await fetch("icons/logos/sps.png")).arrayBuffer());
+    let bin = ""; for (const x of buf) bin += String.fromCharCode(x);
+    logoB64 = btoa(bin).replace(/.{76}/g, "$&\r\n");
+  } catch { logoB64 = ""; }
+  return logoB64;
+}
+// הלוגו מוטמע בקובץ עצמו (cid), כך ש-Outlook מציג אותו בלי לחסום תמונות מהרשת
+export async function emlFor(spec, scope = "all") {
   const m = buildSummary(spec).mails[scope] || buildSummary(spec).mails.all;
   const to = m.to.split(/[,;]\s*/).filter(Boolean).join(", ");
-  const bnd = "=_si_" + Date.now().toString(36);
+  const logo = await logoData();
+  const html = logo ? m.html.split(LOGO_URL).join("cid:spslogo") : m.html;
+  const alt = "=_a_" + Date.now().toString(36), rel = "=_r_" + Date.now().toString(36);
   const enc = (x) => `=?UTF-8?B?${b64(x).replace(/\r\n/g, "")}?=`;
+  const htmlPart = ["Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(html), ""];
+  const body = logo ? [
+    `Content-Type: multipart/related; boundary="${rel}"`, "",
+    `--${rel}`, ...htmlPart,
+    `--${rel}`, "Content-Type: image/png; name=\"sps.png\"", "Content-Transfer-Encoding: base64", "Content-ID: <spslogo>", "Content-Disposition: inline; filename=\"sps.png\"", "", logo, "",
+    `--${rel}--`, "",
+  ] : htmlPart;
   const eml = [
     `To: ${to}`, `Subject: ${enc(m.subject)}`, "X-Unsent: 1", "MIME-Version: 1.0",
-    `Content-Type: multipart/alternative; boundary="${bnd}"`, "",
-    `--${bnd}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(m.body), "",
-    `--${bnd}`, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(m.html), "",
-    `--${bnd}--`, "",
+    `Content-Type: multipart/alternative; boundary="${alt}"`, "",
+    `--${alt}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(m.body), "",
+    `--${alt}`, ...body,
+    `--${alt}--`, "",
   ].join("\r\n");
   return { blob: new Blob([eml], { type: "message/rfc822" }), name: `${m.subject.replace(/[\\/:*?"<>|]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80)}.eml`, mail: m };
 }

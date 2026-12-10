@@ -918,8 +918,8 @@ function bind() {
   // לתוכנה שמוגדרת אצלו (לרוב Outlook החדש), ולכן לא משתמשים בו כאן.
   // טקסט: קישור mailto. אם הוא ארוך מדי, Outlook לא נפתח, ולכן גוף ארוך מועתק ללוח.
   const MAX_URL = 1800;
-  const downloadEml = (scope) => {
-    const { blob, name } = emlFor(specSnapshot(), scope);
+  const downloadEml = async (scope) => {
+    const { blob, name } = await emlFor(specSnapshot(), scope);
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
@@ -929,7 +929,7 @@ function bind() {
     const spec = specSnapshot();
     persistSpec(true);
     if (fmt === "table") {
-      downloadEml(scope);
+      await downloadEml(scope);
       log("mail_opened", { scope, fmt: "eml" });
       hooks.toast("המייל נוצר. לחץ על הקובץ שירד והוא ייפתח ב-Outlook מוכן לשליחה", 9000);
       return;

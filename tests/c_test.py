@@ -81,6 +81,9 @@ async def main():
                 d=await dl.value; raw=open(await d.path(),'rb').read().decode()
                 import email; msg=email.message_from_string(raw)
                 html=[x for x in msg.walk() if x.get_content_type()=="text/html"][0].get_payload(decode=True).decode()
+                open("mail.html","w").write(html.replace("cid:spslogo","/home/claude/smart-intake/icons/logos/sps.png"))
+                imgs=[x for x in msg.walk() if x.get_content_type()=="image/png"]
+                print("logo embedded:", len(imgs)==1 and imgs[0]["Content-ID"]=="<spslogo>" and "cid:spslogo" in html)
                 print("table -> eml:", d.suggested_filename, "| To:", msg["To"], "| X-Unsent:", msg["X-Unsent"], "| body has table:", "<table" in html and "מנהל ה-API" in html)
             else:
                 async with pg.expect_event("request", timeout=3000) as ev:
