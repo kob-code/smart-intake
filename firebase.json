@@ -63,7 +63,24 @@
           ]
         }
       ],
-      "site": "smart-intake-cfe72"
+      "site": "smart-intake-cfe72",
+      "redirects": [
+        {
+          "source": "/leni",
+          "destination": "https://leni-anglit.web.app/",
+          "type": 301
+        },
+        {
+          "source": "/leni/",
+          "destination": "https://leni-anglit.web.app/",
+          "type": 301
+        },
+        {
+          "source": "/leni/index.html",
+          "destination": "https://leni-anglit.web.app/",
+          "type": 301
+        }
+      ]
     },
     {
       "site": "leni-anglit",
