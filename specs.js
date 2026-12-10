@@ -251,6 +251,14 @@ export const isUnsent = (s) => s.status === "completed" && !s.cancelled;
 
 /* ---------- בניית הסיכום ---------- */
 const bidi = (t) => `⁨${t}⁩`;
+// עברית ואנגלית באותה שורה: סימן כיוון (RLM) בתחילת השורה ולצד כל סוגר, כדי שהסוגריים לא יתהפכו
+const RLM = "\u200F";
+export const rtlLine = (x) => {
+  const t = String(x ?? "").replace(/[\u2066-\u2069]/g, "");
+  if (!t.trim()) return t;
+  return RLM + t.replace(/\(/g, RLM + "(").replace(/\)/g, ")" + RLM).replace(/([.,:])$/, "$1" + RLM);
+};
+const rtlText = (x) => String(x).split("\n").map(rtlLine).join("\n");
 
 export function ctxOf(spec) {
   return { type: spec.customer.type, erp: erpBase(spec.customer.erp), zoom: spec.customer.erp === "priorityzoom", erpLabel: erpLabel(spec.customer), products: new Set(spec.products), subs: spec.subs || {}, answers: spec.answers || {} };
@@ -337,7 +345,8 @@ export function buildSummary(spec, tOverride) {
   };
   const CL = coordLines(spec);
   G.api.push(...billingLines(spec));
-  const rel = { api: G.api.length > 0, impl: G.impl.length > 0, coord: spec.coord?.send === "yes" };
+  // המתאמת תמיד מקבלת את המייל של הכל יחד (היא מעבירה לכולם). פרטי תיאום רק אם ביקשו תיאום
+  const rel = { api: G.api.length > 0, impl: G.impl.length > 0, coord: true };
   const ROLE = { api: "מנהל ה-API", impl: "מנהל המיישמים", coord: "תיאום" };
   const LINES = { api: G.api, impl: G.impl, coord: CL };
   const who = (k) => contactName(recipientFor(k, spec, t));
@@ -366,17 +375,18 @@ export function buildSummary(spec, tOverride) {
       .filter((r) => rel[r] && LINES[r].length)
       .map((r) => ({ head: who(r) ? `${who(r)} · ${ROLE[r]}` : ROLE[r], items: LINES[r].map((x) => x.replace(/^-\s*/, "")) }));
     const withFull = t.showFull && (k === "all" || k === "coord");
+    const quiet = k === "coord" && !LINES.coord.length;   // למתאמת בלי תיאום: רק האפיון
     const blocks = [[greet, intro].filter((x) => x.trim()).join("\n")];
     blocks.push(info.map(([a, b]) => `${a}: ${b}`).join("\n"));
     if (secs.length) blocks.push(secs.map((x) => [`▌ ${x.head}`, ...x.items.map((i) => `   • ${i}`)].join("\n")).join("\n\n"));
-    else if (k !== "all" || t.showActions) blocks.push(fillTpl(t.noActions, vv));
+    else if (!quiet && (k !== "all" || t.showActions)) blocks.push(fillTpl(t.noActions, vv));
     if (withFull) blocks.push([fillTpl(t.fullTitle, vv), "", ...mailBody, ...shRow.map(([a, b]) => `${a}: ${b}`)].join("\n").trim());
     if (sig) blocks.push(sig);
     mails[k] = {
       to: (sc.to || "").trim(),
       subject: fillTpl(t.subject, vv) + (sc.label ? ` - ${sc.label}` : ""),
-      body: blocks.filter((x) => x.trim()).join("\n\n"),
-      html: mailHtml({ greet, intro, info, secs, noActions: secs.length ? "" : (k !== "all" || t.showActions ? fillTpl(t.noActions, vv) : ""), full: withFull ? { title: fillTpl(t.fullTitle, vv), prods: prodData, extra: shRow } : null, sig }),
+      body: rtlText(blocks.filter((x) => x.trim()).join("\n\n")),
+      html: mailHtml({ greet, intro, info, secs, noActions: secs.length || quiet ? "" : (k !== "all" || t.showActions ? fillTpl(t.noActions, vv) : ""), full: withFull ? { title: fillTpl(t.fullTitle, vv), prods: prodData, extra: shRow } : null, sig }),
     };
   }
   return {
@@ -394,8 +404,8 @@ export function mailtoFor(spec, scope = "all", { body = true } = {}) {
 }
 
 /* ---------- מייל מעוצב: טבלה, תא לכל נמען ---------- */
-const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const br = (x) => esc(x).replace(/\n/g, "<br>");
+const esc = (x) => rtlLine(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const br = (x) => String(x ?? "").split("\n").map(esc).join("<br>");
 export const LOGO_URL = "https://smart-intake-cfe72.web.app/icons/logos/sps.png";
 // מייל לרוחב: פרטי הלקוח בשורה אחת, נמען בעמודה משלו זה לצד זה, והמוצרים בשתי עמודות
 function mailHtml({ greet, intro, info, secs, noActions, full, sig }, logo = LOGO_URL) {
@@ -426,10 +436,12 @@ ${p.notes.map((x) => `<tr><td colspan="2" style="${F}${cell}font-size:13px;color
     fullHtml = `<p style="${F}font-size:15px;font-weight:bold;color:#0b5f96;margin:22px 0 10px">${esc(full.title.replace(/:$/, ""))}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate">${rows.join("")}</table>`;
   }
-  const sigHtml = sig ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 0;border-collapse:collapse"><tr>
-<td valign="middle" style="${F}font-size:14px;color:#1b2b45;line-height:1.5;padding-left:16px">${br(sig)}</td>
-<td valign="middle" style="border-right:2px solid #0b7ec4;padding-right:16px"><img src="${logo}" width="110" height="62" alt="SPS" style="display:block;width:110px;height:auto;border:0"></td>
-</tr></table>` : "";
+  // חתימה בצד שמאל של המייל: הטקסט ואחריו הלוגו
+  const sigHtml = sig ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0 0;border-collapse:collapse"><tr><td align="left" dir="ltr">
+<table role="presentation" align="left" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>
+<td valign="middle" style="padding-right:16px;border-right:2px solid #0b7ec4"><img src="${logo}" width="110" height="62" alt="SPS" style="display:block;width:110px;height:auto;border:0"></td>
+<td valign="middle" dir="rtl" align="right" style="${F}font-size:14px;color:#1b2b45;line-height:1.5;padding-left:16px;text-align:right">${br(sig)}</td>
+</tr></table></td></tr></table>` : "";
   return `<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"></head><body style="margin:0;padding:0;background:#f2f5fa">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f5fa"><tr><td align="center" style="padding:20px 10px">
 <table role="presentation" width="${W}" cellpadding="0" cellspacing="0" dir="rtl" style="width:${W}px;max-width:100%;background:#ffffff;border-collapse:separate">

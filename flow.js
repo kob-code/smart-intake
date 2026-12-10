@@ -691,10 +691,11 @@ function paintMailButtons() {
   ba.disabled = !hasApi || !billOk; bi.disabled = !hasImpl;
   ba.textContent = !hasApi ? "אין פעולות למנהל ה-API" : billOk ? "שלח למנהל ה-API" : "שלח למנהל ה-API (חסר אמצעי תשלום)";
   bi.textContent = hasImpl ? "שלח למנהל המיישמים" : "אין פעולות למנהל המיישמים";
+  // המתאמת תמיד יכולה לקבל את האפיון. אם ביקשו תיאום, צריך את פרטי התיאום
   const send = state.coord.send;
-  bc.classList.toggle("hidden", send === "no");
-  bc.disabled = !coordReady(spec);
-  bc.textContent = !send ? "שלח למתאמת (ענה על שאלות התיאום)" : coordReady(spec) ? "שלח למתאמת" : "שלח למתאמת (חסרים פרטי תיאום)";
+  bc.classList.remove("hidden");
+  bc.disabled = send === "yes" && !coordReady(spec);
+  bc.textContent = send === "yes" && !coordReady(spec) ? "שלח למתאמת (חסרים פרטי תיאום)" : "שלח למתאמת";
   $("d-mail").disabled = !billOk;
   $("d-mail").textContent = billOk ? "שלח הכל יחד" : "שלח הכל יחד (חסר אמצעי תשלום)";
 }
