@@ -91,6 +91,9 @@ async def main():
                 u=(await ev.value).url
                 print("text -> mailto len:", len(u), "| body in url:", "body=" in u)
             print("  toast:", await pg.inner_text("#toast") if await pg.locator("#toast").count() else "")
+        await pg.context.grant_permissions(["clipboard-read","clipboard-write"])
+        await pg.click("#d-copies .cp-link"); await pg.wait_for_timeout(400)
+        print("copied link:", await pg.evaluate("navigator.clipboard.readText()"))
         tok=await pg.evaluate("Object.keys(JSON.parse(localStorage.getItem('stub_shares')||'{}'))")
         print("share tokens:", tok)
         mail_html=html

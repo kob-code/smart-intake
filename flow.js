@@ -6,7 +6,7 @@ import { log, setCustomerGetter } from "./events.js";
 import { PRODUCTS, ERPS, productById, erpById, erpBase, erpLabel, subList, makeBadge, makeProductMark, TYPE_LABEL, supports, subLabel } from "./catalog.js";
 import { isComplete, selectedIds, screenFor, screenComplete, pruneAnswers, SH_QUESTION, needsSH, getAnswer, setAnswer } from "./questions.js";
 import { renderQuestions } from "./qui.js";
-import { getContacts, onContacts, CONTACT_ROLES, defaultRecipient, coordReady, billingReady, emlFor, getPref, publishShare, cancelSpecDoc, restoreSpecDoc, saveSpec, getSpec, newSpecId, buildSummary, productLines, mailtoFor, ctxOf, STATUS } from "./specs.js";
+import { getContacts, onContacts, CONTACT_ROLES, defaultRecipient, coordReady, billingReady, emlFor, getPref, publishShare, shareUrl, cancelSpecDoc, restoreSpecDoc, saveSpec, getSpec, newSpecId, buildSummary, productLines, mailtoFor, ctxOf, STATUS } from "./specs.js";
 
 const STORE = "si_flow";
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -685,6 +685,20 @@ function paintCopies() {
   const list = doneSum?.copies || [];
   box.replaceChildren(mkEl("div", "dc-t", "העתקה מהירה"));
   const row = mkEl("div", "cp-row");
+  // הקישור לאפיון: מעתיקים רק אותו ושולחים למי שצריך
+  const lb = mkEl("button", "cp-btn cp-link"); lb.type = "button";
+  lb.append(mkEl("b", "", "קישור לאפיון"), mkEl("small", "", "צפייה והעתקה בדפדפן, בלי האפליקציה"));
+  lb.addEventListener("click", async () => {
+    ensureToken();
+    let live = false;
+    try { live = await publishShare(specSnapshot()); } catch { /* ignore */ }
+    const url = shareUrl(specSnapshot());
+    const ok = await copyText(url);
+    log("link_copied", { live });
+    lb.classList.add("done"); setTimeout(() => lb.classList.remove("done"), 1600);
+    hooks.toast(!live ? "אין חיבור כרגע. הקישור יעבוד אחרי שליחה עם חיבור" : ok ? "הקישור הועתק. אפשר להדביק ולשלוח" : url, 6000);
+  });
+  row.append(lb);
   for (const c of list) {
     const b = mkEl("button", "cp-btn"); b.type = "button";
     b.append(mkEl("b", "", c.label), mkEl("small", "", c.k === "spec" ? "כל המוצרים והתשובות" : c.k === "customer" ? "סיכום בלי הוראות פנימיות" : "פרטי הלקוח ומה לבצע"));
