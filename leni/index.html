@@ -12,7 +12,13 @@
 <meta name="apple-mobile-web-app-title" content="לני">
 <script src="config.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com">
+<link rel="preconnect" href="https://generativelanguage.googleapis.com">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
 <style>
 /* VOICE: warm, encouraging, a little playful; tidy like a good app.
    IDEA: a one-to-one lesson with a real teacher on a video call; the teacher wears an earpiece.
@@ -50,6 +56,7 @@ body.noai .needai,body.nomic .needmic{display:none!important}
 <header class="top"><div class="wrap">
   <div class="logo"><img src="icon-192.png" alt="" width="34" height="34">לני</div>
   <div class="who">
+    <button class="chip hot" data-act="home" id="homeBtn" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" style="vertical-align:-3px;margin-inline-end:4px"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>בית</button>
     <button class="chip hot" data-act="install" id="instBtn" hidden>התקנת האפליקציה</button>
     <span class="chip" id="whoName" hidden></span>
     <button class="chip" data-act="pick" id="swBtn" hidden>החלפת תלמיד</button>
@@ -305,7 +312,14 @@ details.tr summary{cursor:pointer;font-weight:700;padding:6px 0}
 .kbd button.hit{background:var(--okbg);border-color:var(--ok)}.kbd button.miss{background:var(--nobg);border-color:var(--coral)}
 .balloons{display:flex;justify-content:center;gap:6px;margin:4px 0;flex-wrap:wrap}
 .balloons svg{width:30px;height:46px;transition:opacity .3s,transform .3s}.balloons svg.pop{opacity:.12;transform:scale(.7)}
-.choice.flash-ok{background:var(--okbg);border-color:var(--ok)}.choice.flash-no{background:var(--nobg);border-color:var(--coral)}
+.choice.flash-ok{background:var(--okbg);border-color:var(--ok)}
+#gmBody.arcBody{padding:0;overflow:hidden;border-radius:20px}
+.arcwrap{position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
+.arcwrap canvas{display:block;width:100%;cursor:crosshair}
+.arcTop{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.94);color:#14163a;border-radius:999px;padding:4px 6px 4px 18px;font-weight:800;font-size:clamp(20px,5.5vw,28px);box-shadow:0 6px 18px rgba(0,0,0,.25);white-space:nowrap;max-width:92%}
+.arcTop .say{width:40px;height:40px}
+.arcMsg{position:absolute;left:50%;top:64px;transform:translateX(-50%) scale(.8);opacity:0;transition:.2s;background:#14163a;color:#fff;border-radius:999px;padding:6px 14px;font-weight:700;pointer-events:none;white-space:nowrap}
+.arcMsg.show{opacity:1;transform:translateX(-50%) scale(1)}.arcMsg.ok{background:#0f8a5f}.arcMsg.no{background:#c8323a}.choice.flash-no{background:var(--nobg);border-color:var(--coral)}
 </style>
 <section class="view" id="v-games" hidden>
   <div class="row" style="justify-content:space-between;margin-bottom:14px"><h2 style="margin:0">משחקים</h2><button class="btn2" data-act="home">חזרה</button></div>
@@ -559,6 +573,9 @@ let authMode='local',fb=null,fbUser=null,isAdmin=false,TEACH={notes:[],tasks:[]}
 let aiCfg={key:'',model:'gemini-3.5-flash-lite',img:'gemini-3.1-flash-image',tts:'gemini-3.8-flash-tts',voice:'Kore',voiceOn:true,niqqud:true};
 const TEXT_FALLBACK=['gemini-3.5-flash-lite','gemini-flash-lite-latest','gemini-2.5-flash-lite','gemini-flash-latest'];
 const LSK='leni.v1';
+let PCACHE=[];try{PCACHE=JSON.parse(localStorage.getItem('leni.pcache')||'[]')||[]}catch(e){}
+let READYRES;const READY=new Promise(r=>READYRES=r);
+function cacheProfiles(){try{localStorage.setItem('leni.pcache',JSON.stringify(profiles.map(p=>({id:p.id,name:p.name,lvl:p.lvl,xp:p.xp}))))}catch(e){}}
 function okTag(p,t){if(t==='w')return p.age==='adult';return true}
 function pool(p,l){return W.filter(w=>w.lvl===Math.min(l,3)&&okTag(p,w.t))}
 function spool(p,l){return S.filter(s=>s.lvl===Math.min(l,3)&&okTag(p,s.t))}
@@ -638,7 +655,7 @@ const TTS_CHAIN=['gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts','gemini-3.1-
 let ttsCool={};try{ttsCool=JSON.parse(localStorage.getItem('leni.ttsCool')||'{}')||{}}catch(e){}
 function coolModel(m,ms){ttsCool[m]=Date.now()+ms;try{localStorage.setItem('leni.ttsCool',JSON.stringify(ttsCool))}catch(e){}}
 function ttsModels(){const all=[aiCfg.tts,...TTS_CHAIN.filter(m=>m!==aiCfg.tts)];const ok=all.filter(m=>!(ttsCool[m]>Date.now()));return ok}
-async function geminiAudio(text,rate,voice){const spoken=await withNiqqud(text);const models=ttsModels();if(!models.length)throw{code:'rate_limited',message:'כל מכסות הקול החינמיות נוצלו כרגע'};
+async function geminiAudio(text,rate,voice,pre){const spoken=pre||await withNiqqud(text);const models=ttsModels();if(!models.length)throw{code:'rate_limited',message:'כל מכסות הקול החינמיות נוצלו כרגע'};
   let last=null;
   for(const m of models){try{return await geminiAudioOne(m,text,spoken,rate,voice)}catch(e){last=e;
     if(e&&e.code==='rate_limited'){coolModel(m,/PerDay|per day|daily/i.test(e.detail||'')?6*3600e3:65e3);continue}
@@ -653,13 +670,13 @@ function pcmToBuffer(a){const bin=atob(a.b64),n=bin.length>>1,f=new Float32Array
   for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}
   const buf=audioCtx.createBuffer(1,n,a.rate);buf.copyToChannel(f,0);return buf}
 function playBuf(buf){return new Promise(res=>{const s=audioCtx.createBufferSource();s.buffer=buf;s.connect(audioCtx.destination);s.onended=res;curSrc=s;s.start()})}
-async function geminiSpeak(text,rate,my){unlockAudio();if(!audioCtx)throw new Error('no audio');const key=aiCfg.voice+'|'+rate+'|'+text;let buf=ttsCache.get(key);
-  if(!buf){buf=pcmToBuffer(await geminiAudio(text,rate));if(ttsCache.size>80)ttsCache.clear();ttsCache.set(key,buf)}
+async function geminiSpeak(text,rate,my,pre){unlockAudio();if(!audioCtx)throw new Error('no audio');const key=aiCfg.voice+'|'+text;let buf=ttsCache.get(key);
+  if(!buf){buf=pcmToBuffer(await geminiAudio(text,rate,undefined,pre));if(ttsCache.size>80)ttsCache.clear();ttsCache.set(key,buf)}
   if(my!==undefined&&my!==speakId)return;
   await playBuf(buf)}
 let lastSpoken={t:'',at:0};
-async function speak(text,rate=0.92){if(!text)return;const now=Date.now();if(text===lastSpoken.t&&now-lastSpoken.at<1500)return;lastSpoken={t:text,at:now};stopSpeak();const my=speakId;setSpeaking(true);
-  try{if(aiCfg.key&&aiCfg.voiceOn&&!ttsBroken&&Date.now()>ttsCoolUntil){try{await geminiSpeak(text,rate,my);return}catch(e){if(my!==speakId)return;
+async function speak(text,rate=0.92,opt){opt=opt||{};if(!text)return;const now=Date.now();if(text===lastSpoken.t&&now-lastSpoken.at<1500)return;lastSpoken={t:text,at:now};stopSpeak();const my=speakId;setSpeaking(true);
+  try{if(opt.real&&aiCfg.key&&aiCfg.voiceOn&&!ttsBroken&&Date.now()>ttsCoolUntil){try{await geminiSpeak(text,rate,my,opt.pre);return}catch(e){if(my!==speakId)return;
       if(e&&e.code==='rate_limited'){ttsCoolUntil=Date.now()+60000;if(!speak.warned||Date.now()-speak.warned>600000){speak.warned=Date.now();toast('המכסה החינמית של הקול הריאליסטי נוצלה לרגע. לני ממשיכה בקול של המכשיר.')}}else if(e&&(e.code==='busy'||e.code==='timeout')){ttsCoolUntil=Date.now()+20000}else{ttsBroken=true;toast('הקול הריאליסטי לא זמין כרגע. עוברת לקול של הדפדפן.')}}}
     if(my===speakId)await browserSpeak(text,rate,my)}finally{if(my===speakId)setSpeaking(false)}}
 
@@ -728,8 +745,10 @@ function goalTxt(g){return g.map(x=>({talk:'everyday conversation',work:'English
 
 /* ---------- views ---------- */
 const VIEWS=['pick','new','home','lesson','cards','pron','chat','prog','set','admin','games','game'];
-function show(v){if(v!=='chat'&&CALL.on)endCall();if(v!=='game')stopGame();VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$('#hero').hidden=!['pick','new','home'].includes(v);window.scrollTo(0,0)}
-function topBar(){const inn=authMode==='in';$('#outBtn').hidden=!inn;$('#admBtn').hidden=!(inn&&isAdmin);$('#setBtn').hidden=!(isAdmin||authMode==='local'||authMode==='out');
+let curView='pick',navPop=false;
+let lastShowAt=0;
+function show(v){if(v!==curView)lastShowAt=Date.now();if(v!==curView&&!navPop){try{history.pushState({v},'')}catch(e){}}curView=v;const hb=$('#homeBtn');if(hb)hb.hidden=!cur||v==='home';if(v!=='chat'&&CALL.on)endCall();if(v!=='game')stopGame();VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$('#hero').hidden=!['pick','new','home'].includes(v);window.scrollTo(0,0)}
+function topBar(){$('#homeBtn').hidden=!cur||curView==='home';const inn=authMode==='in';$('#outBtn').hidden=!inn;$('#admBtn').hidden=!(inn&&isAdmin);$('#setBtn').hidden=!(isAdmin||authMode==='local'||authMode==='out');
   $('#whoName').hidden=$('#swBtn').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall()}
 function renderHero(){const p=cur;topBar();
   if(!p){$('#heroTitle').textContent='היי, אני לני';$('#heroSay').textContent='אני המורה שלך לאנגלית. קודם כל, מי לומד איתי היום?';$('#heroStats').hidden=true;return}
@@ -746,18 +765,19 @@ function greet(p){const h=new Date().getHours(),n=p.name,st=streakNow(p),tx=toda
   if(!p.lessons)return p.age==='kid'?`היי ${n}! אני לני. בוא/י נתחיל בשיעור קצרצר, מבטיחה שיהיה כיף.`:`נעים מאוד, ${n}! נתחיל בשיעור קצר בקל, ואני אתאים את עצמי אלייך תוך כדי.`;
   return pick([`${hi}, ${n}! חמש דקות של אנגלית?`,`${hi}, ${n}! מוכנים להתקדם עוד קצת?`,`Welcome back, ${n}! ממשיכים מאיפה שהפסקנו.`])}
 function renderPick(){cur=null;TEACH={notes:[],tasks:[]};renderHero();
+  if(authMode==='loading'&&PCACHE.length){$('#pickList').innerHTML=PCACHE.map((p,i)=>`<button class="pcard" data-act="open" data-id="${esc(p.id)}"><span class="av" style="background:${AVC[i%AVC.length]}">${esc(String(p.name).slice(0,1))}</span><span><b>${esc(p.name)}</b><small>רמה ${LV[p.lvl]||'A1'} · ${p.xp||0} נק'</small></span></button>`).join('');$('#storeNote').textContent='';show('pick');return}
   if(authMode==='out'||authMode==='loading'){$('#pickList').innerHTML=authMode==='loading'?'<div class="card">טוענת...</div>':`<div class="card" style="grid-column:1/-1;max-width:520px"><b style="font-size:20px">נכנסים עם חשבון Google</b><p class="note" style="margin:6px 0 14px">ככה ההתקדמות של כל תלמיד נשמרת ומחכה בכל מכשיר.</p><button class="btn" data-act="login">כניסה עם Google</button></div>`;$('#storeNote').textContent='';show('pick');return}
   $('#pickList').innerHTML=profiles.map((p,i)=>`<button class="pcard" data-act="open" data-id="${esc(p.id)}"><span class="av" style="background:${AVC[i%AVC.length]}">${esc(p.name.slice(0,1))}</span><span><b>${esc(p.name)}</b><small>רמה ${LV[p.lvl]} · ${streakNow(p)} ימים ברצף · ${p.xp} נק'</small></span></button>`).join('')+`<button class="pcard add" data-act="new">+ תלמיד חדש</button>`;
   $('#storeNote').textContent=store==='db'?'הפרופילים נשמרים בחשבון הגוגל שלך, ומחכים לך בכל מכשיר.':'הפרופילים נשמרים בדפדפן הזה בלבד.';
   show('pick')}
-async function openProfile(id){cur=profiles.find(p=>p.id===id);if(!cur)return;if(cur.age!=='adult'&&cur.goals&&cur.goals.includes('work')){cur.goals=cur.goals.filter(g=>g!=='work');if(!cur.goals.length)cur.goals=['talk'];save(cur)}cur.stats=cur.stats||{ans:0,ok:0};cur.taskDone=cur.taskDone||{};await loadTeach(cur);renderHome()}
+async function openProfile(id){if(authMode==='loading'){toast('רגע, מתחברת...');await READY}cur=profiles.find(p=>p.id===id);if(!cur)return;if(cur.age!=='adult'&&cur.goals&&cur.goals.includes('work')){cur.goals=cur.goals.filter(g=>g!=='work');if(!cur.goals.length)cur.goals=['talk'];save(cur)}cur.stats=cur.stats||{ans:0,ok:0};cur.taskDone=cur.taskDone||{};await loadTeach(cur);renderHome()}
 function renderHome(){const p=cur;renderHero();$('#heroSay').textContent=greet(p);$('#heroTitle').textContent='היי, '+p.name;
   const d=due(p).length;$('#cardsSub').textContent=d?`${d} מילים מחכות לחזרה היום`:'אין חזרות היום. אפשר להוסיף מילים';
   $('#lessonSub').textContent=p.lessons<2?'שיעור היכרות: לני לומדת אותך':'6 תרגילים בדיוק ברמה שלך';
   const tk=openTasks(p),tb=$('#tasksBox');tb.hidden=!tk.length;
   tb.innerHTML=`<h3>משימות מהמורה</h3>`+tk.map(t=>`<div class="task"><span>${esc(t.text)}${t.due?` <span class="lab">· עד ${esc(heDate(t.due))}</span>`:''}</span><button class="btn" data-act="dotask" data-id="${esc(t.id)}">לתרגל עכשיו</button></div>`).join('');
   const tip=$('#homeTip');if(d>=5){tip.hidden=false;tip.textContent=`טיפ מלני: יש ${d} מילים בתור. חזרה קצרה עכשיו שווה יותר משעה בעוד שבוע.`}else tip.hidden=true;
-  show('home');showInstall()}
+  show('home');showInstall();setTimeout(prefetchLesson,1200)}
 
 /* ---------- lessons ---------- */
 let L=null;
@@ -798,10 +818,13 @@ Use the two new words again in later items. Return JSON only: {"items":[...]}`;
   return its.map(x=>x.type==='mcq'||x.type==='fill'?{...x,options:shuffle(x.options.map(String)),answer:String(x.answer)}:x)}
 let lessonBusy=false;
 async function startLesson(task){if(lessonBusy)return;lessonBusy=true;try{await startLesson2(task)}finally{lessonBusy=false}}
+let NEXTL=null;
+function prefetchLesson(){const p=cur;if(!smp||!p||(p.lessons||0)<2)return;if(NEXTL&&NEXTL.pid===p.id&&NEXTL.lvl===p.lvl)return;NEXTL={pid:p.id,lvl:p.lvl,pr:aiLesson(p).catch(()=>null)}}
 async function startLesson2(task){const p=cur;show('lesson');$('#lsDots').innerHTML='';$('#lsSrc').textContent='';
   $('#lsBody').innerHTML=leniSays(task?'מכינה שיעור לפי המשימה מהמורה...':'רגע, מכינה לך שיעור...');
   let items=null,src='bank';
-  if(smp&&(p.lessons>=2||task)){try{items=await aiLesson(p,task&&task.text);src='ai'}catch(e){}}
+  if(!task&&NEXTL&&NEXTL.pid===p.id&&NEXTL.lvl===p.lvl){const pr=NEXTL.pr;NEXTL=null;items=await pr;if(items)src='ai'}
+  if(!items&&smp&&(p.lessons>=2||task)){try{items=await aiLesson(p,task&&task.text);src='ai'}catch(e){}}
   if(!items)items=bankLesson(p);
   L={items,i:0,ok:0,tot:0,xp:0,src,answered:false,task:task||null};
   $('#lsSrc').textContent=task?'משימה מהמורה: '+task.text:src==='ai'?'שיעור שלני הכינה במיוחד בשבילך':(p.lessons<2?'שיעור היכרות מבנק המילים':'שיעור מבנק המילים');
@@ -810,7 +833,7 @@ function sayBtn(t,slow){return `<button class="say${slow?' slow':''}" data-say="
 function renderItem(){const it=L.items[L.i];L.answered=false;
   $('#lsDots').innerHTML=L.items.map((_,i)=>`<i class="${i<L.i?'on':i===L.i?'cur':''}"></i>`).join('');
   const b=$('#lsBody');
-  if(it.type==='intro'){b.innerHTML=`<span class="lab">מילה חדשה</span><div class="row" style="margin:8px 0"><span class="big en">${esc(it.en)}</span>${sayBtn(it.en)}${sayBtn(it.en,1)}</div><div class="q" style="font-size:24px">${esc(it.he)}</div>${it.ex?`<div class="row" style="margin-top:10px"><span class="en" style="font-size:18px">${esc(it.ex)}</span>${sayBtn(it.ex)}</div>`:''}<button class="btn next" data-act="intro-ok">הבנתי, הלאה</button>`;speak(it.en+'. '+it.he)}
+  if(it.type==='intro'){b.innerHTML=`<span class="lab">מילה חדשה</span><div class="row" style="margin:8px 0"><span class="big en">${esc(it.en)}</span>${sayBtn(it.en)}${sayBtn(it.en,1)}</div><div class="q" style="font-size:24px">${esc(it.he)}</div>${it.ex?`<div class="row" style="margin-top:10px"><span class="en" style="font-size:18px">${esc(it.ex)}</span>${sayBtn(it.ex)}</div>`:''}<button class="btn next" data-act="intro-ok">הבנתי, הלאה</button>`;speak(it.en)}
   else if(it.type==='mcq'){b.innerHTML=`<span class="lab">${esc(it.ask||'בחר/י את התשובה הנכונה')}</span><div class="row"><div class="q" dir="auto">${esc(it.q)}</div>${!isHe(it.q)?sayBtn(it.q):''}</div><div class="choices">${it.options.map(o=>`<button class="choice" dir="auto" data-ch="${esc(o)}">${esc(o)}</button>`).join('')}</div><div id="fb"></div>`}
   else if(it.type==='fill'){b.innerHTML=`<span class="lab">השלימו את המשפט</span><div class="q en">${esc(it.sentence).replace('____','<span class="blank">&nbsp;</span>')}</div>${it.he?`<div class="lab" style="font-size:16px">${esc(it.he)}</div>`:''}<div class="choices">${it.options.map(o=>`<button class="choice en" data-ch="${esc(o)}">${esc(o)}</button>`).join('')}</div><div id="fb"></div>`}
   else if(it.type==='tr'){b.innerHTML=`<span class="lab">תרגמו לאנגלית (אפשר להקליד או להגיד בקול)</span><div class="q">${esc(it.he)}</div><form class="tin" id="trForm"><button type="button" class="mic needmic" data-act="trmic" aria-label="דיבור">${MIC}</button><input id="trIn" placeholder="Type in English…" autocomplete="off" autocapitalize="off"><button class="btn" type="submit">בדיקה</button></form><div id="fb"></div>`;setTimeout(()=>$('#trIn')&&$('#trIn').focus(),50)}}
@@ -835,7 +858,7 @@ Student answer: ${ans}
 Decide if the student's answer is correct English with the same meaning (small natural variations are fine). Return JSON only: {"correct":true|false,"better":"the best corrected version of the student's sentence","explain":"one short encouraging sentence in Hebrew explaining the main mistake, or praise if correct"}`);
       if(r&&typeof r.correct==='boolean'){feedback(r.correct,String(r.better||it.en),String(r.explain||''),String(r.better||it.en));return}}catch(e){}}
   feedback(false,it.en,it.explain||'',it.en)}
-function finishLesson(){const p=cur;p.lessons=(p.lessons||0)+1;
+function finishLesson(){const p=cur;p.lessons=(p.lessons||0)+1;setTimeout(prefetchLesson,300);
   if(L.task){p.taskDone=p.taskDone||{};p.taskDone[L.task.id]=today()}
   save(p);
   const pct=L.tot?Math.round(L.ok/L.tot*100):100;
@@ -898,11 +921,11 @@ function startChat(){show('chat');paintAvatars();const tops=TOPICS.filter(([k])=
 function renderCallUI(){const b=$('#callBtn');b.textContent=CALL.on?'סיום שיחה':'שיחה קולית';b.className='cbtn '+(CALL.on?'end':'go');
   $('#callSub').textContent=CALL.on?'בשיחה':'מורה לאנגלית · מחוברת';
   if(!CALL.on)setStatus(dict?'לחצו "שיחה קולית" ודברו עם לני כמו בשיחת וידאו':'אפשר להקליד למטה. לשיחה קולית פתחו ב-Chrome, Edge או Safari.')}
-function renderMsgs(){$('#msgs').innerHTML=CH.msgs.map((m,i)=>m.r==='me'?`<div class="m me">${esc(m.t)}</div>`:`<div class="m le"><span class="reply" dir="auto">${esc(m.t)}</span>${m.fix?`<span class="fix">${esc(m.fix)}</span>`:''}${m.w?`<span class="fix">מילה חדשה: <b class="en">${esc(m.w.en)}</b> = ${esc(m.w.he)} <button class="btn2" style="min-height:34px;padding:4px 10px;font-size:14px" data-act="addw" data-i="${i}">${cur.words[m.w.en]?'נוספה לכרטיסיות':'+ לכרטיסיות'}</button></span>`:''}<div style="margin-top:6px">${sayBtn(m.say||m.t)}</div></div>`).join('')+(CH.busy?'<div class="m le">...</div>':'');
+function renderMsgs(){$('#msgs').innerHTML=CH.msgs.map((m,i)=>m.r==='me'?`<div class="m me">${esc(m.t)}</div>`:`<div class="m le"><span class="reply" dir="auto">${esc(m.t)}</span>${m.fix?`<span class="fix">${esc(m.fix)}</span>`:''}${m.w?`<span class="fix">מילה חדשה: <b class="en">${esc(m.w.en)}</b> = ${esc(m.w.he)} <button class="btn2" style="min-height:34px;padding:4px 10px;font-size:14px" data-act="addw" data-i="${i}">${cur.words[m.w.en]?'נוספה לכרטיסיות':'+ לכרטיסיות'}</button></span>`:''}<div style="margin-top:6px"><button class="say" data-say="${esc(m.say||m.t)}" data-real="1" data-pre="${esc(m.pre||'')}" aria-label="השמעה">${SPK}</button></div></div>`).join('')+(CH.busy?'<div class="m le">...</div>':'');
   const el=$('#msgs');el.scrollTop=el.scrollHeight}
-async function leniTalk(text){$('#capLeni').textContent=text;setStatus('לני מדברת…');await speak(text,0.95)}
+async function leniTalk(text,pre){$('#capLeni').textContent=text;setStatus('לני מדברת…');await speak(text,0.95,{real:true,pre})}
 async function startCall(){if(CALL.on)return;unlockAudio();CALL.on=true;CALL.tries=0;renderCallUI();const last=CH.msgs[CH.msgs.length-1];
-  if(last&&last.r==='le')await leniTalk(last.say||last.t);if(CALL.on)listenTurn()}
+  if(last&&last.r==='le')await leniTalk(last.say||last.t,last.pre);if(CALL.on)listenTurn()}
 function endCall(){CALL.on=false;stopSpeak();if(listening&&dict){dTarget=null;dict.stop()}$('#capMe').textContent='';renderCallUI()}
 function listenTurn(){if(!CALL.on)return;if(!dict){setStatus('אין זיהוי דיבור בדפדפן הזה. אפשר להקליד למטה.');return}
   setStatus('לני מקשיבה… דברו באנגלית');
@@ -921,15 +944,21 @@ If the student's last message has an English mistake, put the single most import
 "word": one useful new word or phrase from your reply that is at or slightly above the level, with its Hebrew meaning, or null.
 Conversation so far:
 ${hist}
-Return JSON only: {"reply":"...","correction":"...","word":{"en":"...","he":"..."} or null}`;
+"speak": exactly the same text as "reply", but with full, correct Hebrew niqqud on every Hebrew word (English unchanged), so a speech engine pronounces it perfectly.
+Return JSON only: {"reply":"...","speak":"...","correction":"...","word":{"en":"...","he":"..."} or null}`;
   try{const r=await smp.json(prompt);const reply=String(r&&r.reply||'Sorry, can you say that again?');
     const w=r&&r.word&&r.word.en&&r.word.he?{en:String(r.word.en),he:String(r.word.he)}:null;
-    CH.msgs.push({r:'le',t:reply,fix:r&&r.correction?String(r.correction):'',w});CH.busy=false;renderMsgs();addXP(5);adapt(!(r&&r.correction));
-    await leniTalk(reply);if(CALL.on)listenTurn();else setStatus('')}
+    const strip=x=>String(x).replace(/[\u0591-\u05C7]/g,'').replace(/\s+/g,' ').trim();const pre=r&&r.speak&&strip(r.speak)===strip(reply)?String(r.speak):(hasHe(reply)?undefined:reply);
+    CH.msgs.push({r:'le',t:reply,pre,fix:r&&r.correction?String(r.correction):'',w});CH.busy=false;renderMsgs();addXP(5);adapt(!(r&&r.correction));
+    await leniTalk(reply,pre);if(CALL.on)listenTurn();else setStatus('')}
   catch(e){CH.busy=false;CH.msgs.pop();renderMsgs();$('#chatIn').value=text;setStatus('');toast(e&&e.code==='rate_limited'?'לני צריכה דקה מנוחה. נסו שוב עוד רגע.':'משהו השתבש. נסו שוב.');if(CALL.on)endCall()}}
 
 /* ---------- games ---------- */
 const GAMES=[
+ {id:'archery',name:'קשת וחצים',desc:'שומעים מילה בעברית ויורים חץ במטרה עם המילה באנגלית. המטרות זזות!',color:'#ff5a5f',hot:1,
+  ic:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="#fff"/><path d="M21 3l-8 8M17 3h4v4"/></svg>'},
+ {id:'meteor',name:'גשם מטאורים',desc:'מטאורים עם מילים נופלים על כדור הארץ. יורים לייזר רק במילה הנכונה!',color:'#2b3cff',hot:1,
+  ic:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="15" cy="9" r="5"/><path d="M11 13L3 21M8 9L3 14M15 16l-5 5"/></svg>'},
  {id:'speed',name:'מירוץ 60 שניות',desc:'כמה מילים תתרגמו בדקה? רצף תשובות נכונות מכפיל את הנקודות.',color:'#ffd23f',
   ic:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#14163a" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 13V9M10 2h4M12 2v3"/></svg>'},
  {id:'memory',name:'זוגות',desc:'הופכים קלפים ומוצאים כל מילה באנגלית עם התרגום שלה.',color:'#8fd3ff',
@@ -941,7 +970,7 @@ const GAMES=[
  {id:'spell',name:'בלונים',desc:'מנחשים את האותיות של המילה לפני שכל הבלונים מתפוצצים.',color:'#ff8fb1',
   ic:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#14163a" stroke-width="2.4" stroke-linecap="round"><ellipse cx="12" cy="9" rx="6" ry="7"/><path d="M12 16l-1 2h2zM12 18c0 2-2 2-2 4"/></svg>'}];
 let G=null;
-function stopGame(){if(G&&G.timer)clearInterval(G.timer);if(G&&G.to)clearTimeout(G.to);G=null;$('#gmHud').textContent=''}
+function stopGame(){if(G&&G.raf)cancelAnimationFrame(G.raf);if(G)G.alive=false;if(G&&G.timer)clearInterval(G.timer);if(G&&G.to)clearTimeout(G.to);G=null;$('#gmHud').textContent=''}
 function gameWords(p,n,filter){const lv=Math.min(p.lvl,3);
   let cand=Object.entries(p.words).filter(([,w])=>w.he).map(([en,w])=>({en,he:w.he,ex:w.ex,weak:(w.x||0)>0}));
   for(let l=lv;l>=0;l--)cand.push(...pool(p,l).map(w=>({en:w.en,he:w.he,ex:w.ex})));
@@ -949,14 +978,14 @@ function gameWords(p,n,filter){const lv=Math.min(p.lvl,3);
   const weak=shuffle(cand.filter(w=>w.weak)).slice(0,Math.ceil(n/3));return[...weak,...shuffle(cand.filter(w=>!weak.includes(w)))].slice(0,n)}
 function learnFromGame(w,ok){if(cur.words[w.en])markWord(w.en,ok);else if(!ok)addWord(w.en,w.he,w.ex||'')}
 function renderGames(){const p=cur;p.games=p.games||{};show('games');
-  $('#gmList').innerHTML=GAMES.map(g=>{const b=p.games[g.id]&&p.games[g.id].best;return `<button class="tile" data-act="game" data-g="${g.id}"><div class="ic" style="background:${g.color}">${g.ic}</div><b>${g.name}</b><span>${g.desc}</span>${b!=null?`<span class="pill on">השיא שלך: ${b}${g.id==='memory'?' מהלכים':' נק\''}</span>`:''}</button>`}).join('')}
-function startGame(id){stopGame();const g=GAMES.find(x=>x.id===id);if(!g)return;show('game');$('#gmTitle').textContent=g.name;
-  ({speed:startSpeed,memory:startMemory,build:startBuild,listen:startListen,spell:startSpell})[id]()}
-function finishGame(id,score,line,extra){const p=cur;p.games=p.games||{};const st=p.games[id]||{};const lower=id==='memory';
+  $('#gmList').innerHTML=GAMES.map(g=>{const b=p.games[g.id]&&p.games[g.id].best;return `<button class="tile" data-act="game" data-g="${g.id}"><div class="ic" style="background:${g.color}">${g.ic}</div><b>${g.name}${g.hot?' <span class="pill off" style="font-size:12px">חדש</span>':''}</b><span>${g.desc}</span>${b!=null?`<span class="pill on">השיא שלך: ${b}${g.id==='memory'?' מהלכים':' נק\''}</span>`:''}</button>`}).join('')}
+function startGame(id){stopGame();$('#gmBody').classList.remove('arcBody');const g=GAMES.find(x=>x.id===id);if(!g)return;show('game');$('#gmTitle').textContent=g.name;
+  ({archery:startArchery,meteor:startMeteor,speed:startSpeed,memory:startMemory,build:startBuild,listen:startListen,spell:startSpell})[id]()}
+function finishGame(id,score,line,extra){if(G&&G.raf)cancelAnimationFrame(G.raf);$('#gmBody').classList.remove('arcBody');const p=cur;p.games=p.games||{};const st=p.games[id]||{};const lower=id==='memory';
   const rec=(lower||score>0)&&(st.best==null||(lower?score<st.best:score>st.best));if(rec)st.best=score;st.plays=(st.plays||0)+1;p.games[id]=st;
   const xp=Math.max(5,Math.min(40,lower?Math.round(60/Math.max(6,score)*20):Math.round(score/8)));addXP(xp);save(p);
   if(G&&G.timer)clearInterval(G.timer);G={id:'done'};$('#gmHud').textContent='';
-  $('#gmBody').innerHTML=`<div style="text-align:center"><span class="lab">סוף המשחק</span><div class="big" style="margin:8px 0">${score}${lower?' מהלכים':' נקודות'}</div>${rec?'<div class="pill on" style="font-size:15px">שיא חדש!</div>':`<div class="lab">השיא שלך: ${st.best}</div>`}<div class="lab" style="margin-top:6px">+${xp} נקודות XP</div></div>
+  $('#gmBody').innerHTML=`<div style="text-align:center"><span class="lab">סוף המשחק</span><div class="big" style="margin:8px 0">${score}${lower?' מהלכים':' נקודות'}</div>${rec?'<div class="pill on" style="font-size:15px">שיא חדש!</div>':(st.best!=null?`<div class="lab">השיא שלך: ${st.best}</div>`:'')}<div class="lab" style="margin-top:6px">+${xp} נקודות XP</div></div>
   <div style="margin-top:14px">${leniSays(line)}</div>${extra||''}
   <div class="row" style="margin-top:16px"><button class="btn" data-act="game" data-g="${id}">עוד סיבוב</button><button class="btn2" data-act="games">משחקים אחרים</button></div>`;
   if(rec)speak(id==='memory'?'Wow, a new record!':'Amazing! A new high score!')}
@@ -967,6 +996,106 @@ function gameClick(t){if(!G)return false;
   if(t.dataset.chip!==undefined){buildTap(t);return true}
   if(t.dataset.key!==undefined){spellGuess(t.dataset.key);return true}
   return false}
+
+/* ===== arcade engine ===== */
+function arcSetup(title){const body=$('#gmBody');body.classList.add('arcBody');
+  body.innerHTML=`<div class="arcwrap"><canvas id="arc"></canvas><div class="arcTop"><span id="arcHe"></span><button class="say" id="arcSay" data-say="" aria-label="השמעה">${SPK}</button></div><div class="arcMsg" id="arcMsg"></div></div>`;
+  const c=$('#arc'),w=body.clientWidth||360,h=Math.max(380,Math.min(window.innerHeight-150,620)),dpr=Math.min(2,window.devicePixelRatio||1);
+  c.width=w*dpr;c.height=h*dpr;c.style.height=h+'px';const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);
+  G.c=c;G.x=x;G.W=w;G.H=h;G.parts=[];G.floats=[];
+  c.addEventListener('pointerdown',e=>{e.preventDefault();if(!G||!G.alive||!G.tap)return;unlockAudio();const r=c.getBoundingClientRect();G.tap(e.clientX-r.left,e.clientY-r.top)});
+  c.addEventListener('pointermove',e=>{if(!G||!G.aimAt)return;const r=c.getBoundingClientRect();G.aimAt(e.clientX-r.left,e.clientY-r.top)})}
+function arcPrompt(he){$('#arcHe').textContent=he;$('#arcSay').dataset.say=he;speak(he,0.95)}
+function arcMsg(t,ok){const m=$('#arcMsg');if(!m)return;m.textContent=t;m.className='arcMsg show '+(ok?'ok':'no');clearTimeout(arcMsg.h);arcMsg.h=setTimeout(()=>{if(m)m.className='arcMsg'},1100)}
+function arcLoop(step,draw){G.alive=true;let last=performance.now();const me=G;
+  const f=now=>{if(G!==me||!me.alive)return;const dt=Math.min(0.05,(now-last)/1000);last=now;step(dt);if(G!==me||!me.alive)return;draw();me.raf=requestAnimationFrame(f)};me.raf=requestAnimationFrame(f)}
+function burst(x,y,cols,n){for(let i=0;i<(n||22);i++){const a=Math.random()*Math.PI*2,v=80+Math.random()*260;G.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:0.7+Math.random()*0.4,c:cols[i%cols.length],r:2+Math.random()*4})}}
+function floatText(x,y,t,c){G.floats.push({x,y,t,c,life:1})}
+function stepFx(dt){for(const p of G.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=380*dt;p.life-=dt}G.parts=G.parts.filter(p=>p.life>0);for(const f of G.floats){f.y-=40*dt;f.life-=dt}G.floats=G.floats.filter(f=>f.life>0)}
+function drawFx(x){for(const p of G.parts){x.globalAlpha=Math.max(0,Math.min(1,p.life*1.4));x.fillStyle=p.c;x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fill()}x.globalAlpha=1;
+  x.textAlign='center';x.font='800 22px Rubik,system-ui,sans-serif';for(const f of G.floats){x.globalAlpha=Math.max(0,f.life);x.lineWidth=4;x.strokeStyle='rgba(0,0,0,.35)';x.strokeText(f.t,f.x,f.y);x.fillStyle=f.c;x.fillText(f.t,f.x,f.y)}x.globalAlpha=1}
+function hearts(x,n,max,X,Y){for(let i=0;i<max;i++){const cx=X-i*26,cy=Y;x.fillStyle=i<n?'#ff5a5f':'rgba(255,255,255,.35)';x.beginPath();x.moveTo(cx,cy+7);x.bezierCurveTo(cx-14,cy-4,cx-6,cy-14,cx,cy-5);x.bezierCurveTo(cx+6,cy-14,cx+14,cy-4,cx,cy+7);x.fill()}}
+
+/* קשת וחצים */
+function startArchery(){const words=gameWords(cur,14);G={id:'archery',words,i:0,rounds:10,score:0,combo:0,lives:3,hits:0,miss:[],arrow:null,aim:-Math.PI/2,tgts:[],wait:0,missed:false};
+  arcSetup();G.tap=(x,y)=>archShoot(x,y);G.aimAt=(x,y)=>{G.aim=Math.min(-0.12,Math.max(-Math.PI+0.12,Math.atan2(y-(G.H-34),x-G.W/2)))};
+  archRound();arcLoop(archStep,archDraw);archHud()}
+function archHud(){$('#gmHud').textContent=`${Math.min(G.i+1,G.rounds)}/${G.rounds} · ${G.score} נק'${G.combo>1?' · רצף x'+G.combo:''}`}
+function archRound(){const w=G.words[G.i%G.words.length];G.cw=w;G.missed=false;const n=G.i<2?3:G.i<6?4:5;
+  const others=shuffle(G.words.filter(x=>x!==w&&x.en.toLowerCase()!==w.en.toLowerCase())).slice(0,n-1);const all=shuffle([w,...others]);
+  G.x.font='700 17px Rubik,system-ui,sans-serif';const top=78,bot=G.H-150,lane=(bot-top)/n;
+  G.tgts=all.map((o,k)=>{const r=Math.max(34,Math.min(58,G.x.measureText(o.en).width/2+16));const sp=(45+G.i*9+Math.random()*35)*(k%2?1:-1);
+    return{w:o,ok:o===w,r,x:r+Math.random()*Math.max(1,G.W-2*r),y:top+lane*k+lane/2,vx:sp,dead:false,shake:0}});
+  arcPrompt(w.he);archHud()}
+function archShoot(x,y){if(G.arrow||G.wait>0)return;const bx=G.W/2,by=G.H-34;let a=Math.atan2(y-by,x-bx);a=Math.min(-0.12,Math.max(-Math.PI+0.12,a));G.aim=a;
+  G.arrow={x:bx,y:by,vx:Math.cos(a)*1000,vy:Math.sin(a)*1000,a}}
+function archStep(dt){stepFx(dt);for(const t of G.tgts){if(t.dead)continue;t.x+=t.vx*dt;if(t.x<t.r){t.x=t.r;t.vx=Math.abs(t.vx)}if(t.x>G.W-t.r){t.x=G.W-t.r;t.vx=-Math.abs(t.vx)}t.shake=Math.max(0,t.shake-dt)}
+  if(G.wait>0){G.wait-=dt;if(G.wait<=0)archNext();return}
+  const ar=G.arrow;if(!ar)return;ar.x+=ar.vx*dt;ar.y+=ar.vy*dt;
+  for(const t of G.tgts){if(t.dead)continue;const tx=ar.x+Math.cos(ar.a)*18,ty=ar.y+Math.sin(ar.a)*18;if(Math.hypot(tx-t.x,ty-t.y)<t.r){G.arrow=null;
+    if(t.ok){t.dead=true;G.combo++;G.hits++;const pts=10+5*Math.min(4,G.combo-1);G.score+=pts;burst(t.x,t.y,['#ffd23f','#46d39a','#fff','#ff5a5f'],30);floatText(t.x,t.y-t.r,'+'+pts,'#ffd23f');
+      learnFromGame(G.cw,!G.missed);speak(G.cw.en,0.95);arcMsg(pick(['בול!','פגיעה!','Great shot!','מושלם!']),true);G.wait=0.9}
+    else{t.dead=true;G.combo=0;G.lives--;G.missed=true;burst(t.x,t.y,['#9aa3c4','#555a85'],14);floatText(t.x,t.y-t.r,t.w.he,'#ff8f8f');arcMsg('זו המילה '+t.w.he,false);
+      if(G.lives<=0)G.wait=1.1}
+    archHud();return}}
+  if(ar.x<-40||ar.x>G.W+40||ar.y<-40){G.arrow=null;G.combo=0;archHud()}}
+function archNext(){if(G.lives<=0||G.i+1>=G.rounds){archEnd();return}G.i++;archRound()}
+function archEnd(){if(G.missed||G.lives<=0)G.miss.push(G.cw);const s=G.score;finishGame('archery',s,s>=150?'צלף/ית אמיתי/ת! את/ה מבין/ה אנגלית מהר כמו חץ.':s>=70?'פגיעות יפות! עוד אימון ואת/ה אלוף/ה.':'החצים מתחממים. בסיבוב הבא זה יהיה הרבה יותר טוב.',missedHTML(G.miss))}
+function archDraw(){const x=G.x,W=G.W,H=G.H;const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#8fd3ff');g.addColorStop(0.75,'#e6f6ff');g.addColorStop(0.75,'#7ee0b0');g.addColorStop(1,'#46b98a');x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.fillStyle='rgba(255,255,255,.8)';for(const [cx,cy,s] of [[W*0.2,60,1],[W*0.75,110,0.8],[W*0.5,40,0.6]]){x.beginPath();x.ellipse(cx,cy,40*s,14*s,0,0,7);x.ellipse(cx+22*s,cy-8*s,26*s,14*s,0,0,7);x.fill()}
+  x.font='700 17px Rubik,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';
+  for(const t of G.tgts){if(t.dead)continue;const sx=t.x+(t.shake>0?Math.sin(t.shake*60)*4:0);
+    x.fillStyle='#8a5a2b';x.fillRect(sx-3,t.y+t.r-4,6,18);
+    const rings=['#ff5a5f','#fff','#ff5a5f','#fff'];rings.forEach((c,k)=>{x.fillStyle=c;x.beginPath();x.arc(sx,t.y,t.r*(1-k*0.12),0,7);x.fill()});
+    x.fillStyle='#fff';x.beginPath();x.arc(sx,t.y,t.r*0.6,0,7);x.fill();x.strokeStyle='rgba(20,22,58,.15)';x.lineWidth=2;x.stroke();
+    x.fillStyle='#14163a';x.fillText(t.w.en,sx,t.y+1)}
+  const bx=W/2,by=H-34;x.save();x.translate(bx,by);x.rotate(G.aim+Math.PI/2);
+  x.strokeStyle='#8a5a2b';x.lineWidth=7;x.lineCap='round';x.beginPath();x.arc(0,10,46,Math.PI*1.15,Math.PI*1.85);x.stroke();
+  x.strokeStyle='#eee';x.lineWidth=1.5;x.beginPath();x.moveTo(Math.cos(Math.PI*1.15)*46,10+Math.sin(Math.PI*1.15)*46);x.lineTo(0,G.arrow?10:22);x.lineTo(Math.cos(Math.PI*1.85)*46,10+Math.sin(Math.PI*1.85)*46);x.stroke();
+  if(!G.arrow&&G.wait<=0)arrowShape(x,0,22-12,-Math.PI/2);x.restore();
+  if(G.arrow){arrowShape(x,G.arrow.x,G.arrow.y,G.arrow.a)}
+  drawFx(x);hearts(x,G.lives,3,W-20,H-24)}
+function arrowShape(x,px,py,a){x.save();x.translate(px,py);x.rotate(a);x.strokeStyle='#5b3a1a';x.lineWidth=3;x.beginPath();x.moveTo(-30,0);x.lineTo(14,0);x.stroke();
+  x.fillStyle='#555a85';x.beginPath();x.moveTo(22,0);x.lineTo(12,-6);x.lineTo(12,6);x.fill();x.fillStyle='#ff5a5f';x.beginPath();x.moveTo(-30,0);x.lineTo(-38,-6);x.lineTo(-24,0);x.lineTo(-38,6);x.fill();x.restore()}
+
+/* גשם מטאורים */
+function startMeteor(){const words=gameWords(cur,30);G={id:'meteor',words,score:0,combo:0,lives:3,hits:0,miss:[],mets:[],beams:[],t:0,left:90,spawn:0.4,since:0,stars:[],flash:0,ended:false};
+  arcSetup();for(let i=0;i<60;i++)G.stars.push({x:Math.random()*G.W,y:Math.random()*G.H,s:Math.random()*1.6+0.4,p:Math.random()*6});
+  G.tap=(x,y)=>metShoot(x,y);metTarget();arcLoop(metStep,metDraw);metHud()}
+function metHud(){$('#gmHud').textContent=`${Math.ceil(G.left)} שניות · ${G.score} נק'${G.combo>1?' · רצף x'+G.combo:''}`}
+function metTarget(){const prev=G.tw;let w;do{w=pick(G.words)}while(G.words.length>1&&w===prev);G.tw=w;G.since=0;arcPrompt(w.he)}
+function metSpawn(){G.x.font='700 16px Rubik,system-ui,sans-serif';const onScreen=G.mets.some(m=>m.w===G.tw);
+  const w=(!onScreen&&(G.since>=2||Math.random()<0.45))?G.tw:pick(G.words.filter(x=>x!==G.tw));if(w===G.tw)G.since=0;else G.since++;
+  const r=Math.max(30,Math.min(56,G.x.measureText(w.en).width/2+14));
+  G.mets.push({w,r,x:r+Math.random()*(G.W-2*r),y:-r,vy:38+G.t*0.9+Math.random()*22,rot:Math.random()*6,vr:(Math.random()-0.5)*1.2})}
+function metShoot(x,y){let hit=null;for(const m of G.mets){if(Math.hypot(x-m.x,y-m.y)<m.r+8&&(!hit||m.y>hit.y))hit=m}
+  const sx=G.W/2,sy=G.H-46;G.beams.push({x1:sx,y1:sy,x2:hit?hit.x:x,y2:hit?hit.y:y,life:0.18});if(!hit)return;
+  G.mets=G.mets.filter(m=>m!==hit);
+  if(hit.w===G.tw){G.combo++;G.hits++;const pts=10+4*Math.min(5,G.combo-1);G.score+=pts;burst(hit.x,hit.y,['#ffd23f','#ff9f6b','#fff'],30);floatText(hit.x,hit.y,'+'+pts,'#ffd23f');
+    learnFromGame(G.tw,true);speak(G.tw.en,0.95);arcMsg(pick(['פגיעה!','בול!','Boom!','מעולה!']),true);metTarget()}
+  else{G.combo=0;G.lives--;G.flash=0.35;burst(hit.x,hit.y,['#9aa3c4','#fff'],14);floatText(hit.x,hit.y,hit.w.he,'#ff8f8f');arcMsg('אופס, זו המילה '+hit.w.he,false);
+    if(!G.miss.includes(G.tw))G.miss.push(G.tw);learnFromGame(G.tw,false);if(G.lives<=0)metEnd()}
+  metHud()}
+function metStep(dt){if(G.ended)return;stepFx(dt);G.t+=dt;G.left-=dt;G.flash=Math.max(0,G.flash-dt);for(const b of G.beams)b.life-=dt;G.beams=G.beams.filter(b=>b.life>0);
+  G.spawn-=dt;if(G.spawn<=0){metSpawn();G.spawn=Math.max(0.7,1.7-G.t*0.012)}
+  const ground=G.H-28;for(const m of G.mets){m.y+=m.vy*dt;m.rot+=m.vr*dt}
+  const landed=G.mets.filter(m=>m.y+m.r*0.4>ground);G.mets=G.mets.filter(m=>!landed.includes(m));
+  for(const m of landed){burst(m.x,ground,['#ff9f6b','#ffd23f','#555a85'],12);if(m.w===G.tw){G.lives--;G.combo=0;G.flash=0.35;if(!G.miss.includes(G.tw))G.miss.push(G.tw);learnFromGame(G.tw,false);arcMsg('המטאור '+m.w.en+' פגע בכדור הארץ!',false);metTarget();if(G.lives<=0){metEnd();return}}}
+  if(Math.floor(G.left)!==Math.floor(G.left+dt))metHud();if(G.left<=0)metEnd()}
+function metEnd(){if(G.ended)return;G.ended=true;const s=G.score;setTimeout(()=>{if(G&&G.id==='meteor')finishGame('meteor',s,s>=200?'הצלת את כדור הארץ! מגינה/מגן מילים אמיתי/ת.':s>=80?'הגנה טובה! עוד קצת ואף מטאור לא יעבור.':'המטאורים מהירים, אבל את/ה לומד/ת מהר יותר. עוד סיבוב?',missedHTML(G.miss))},700)}
+function metDraw(){const x=G.x,W=G.W,H=G.H;const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#05071c');g.addColorStop(1,'#1d27b8');x.fillStyle=g;x.fillRect(0,0,W,H);
+  for(const st of G.stars){x.globalAlpha=0.5+0.5*Math.sin(G.t*2+st.p);x.fillStyle='#fff';x.fillRect(st.x,st.y,st.s,st.s)}x.globalAlpha=1;
+  const ground=H-28;x.fillStyle='#1fbf75';x.beginPath();x.ellipse(W/2,H+W*0.9-28,W*1.2,W*0.9,0,0,7);x.fill();
+  x.font='700 16px Rubik,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';
+  for(const m of G.mets){x.fillStyle='rgba(255,159,107,.25)';x.beginPath();x.moveTo(m.x-m.r*0.7,m.y-m.r*0.4);x.lineTo(m.x,m.y-m.r*2.6);x.lineTo(m.x+m.r*0.7,m.y-m.r*0.4);x.fill();
+    x.save();x.translate(m.x,m.y);x.rotate(m.rot);x.fillStyle='#7a6a5d';x.beginPath();x.arc(0,0,m.r,0,7);x.fill();x.fillStyle='#5e5148';
+    for(const [a,d,s] of [[0.5,0.5,0.22],[2.4,0.55,0.16],[4.2,0.45,0.2]]){x.beginPath();x.arc(Math.cos(a)*m.r*d,Math.sin(a)*m.r*d,m.r*s,0,7);x.fill()}x.restore();
+    x.lineWidth=4;x.strokeStyle='rgba(0,0,0,.55)';x.strokeText(m.w.en,m.x,m.y);x.fillStyle='#fff';x.fillText(m.w.en,m.x,m.y)}
+  for(const b of G.beams){x.globalAlpha=b.life/0.18;x.strokeStyle='#ff5a5f';x.lineWidth=5;x.beginPath();x.moveTo(b.x1,b.y1);x.lineTo(b.x2,b.y2);x.stroke();x.strokeStyle='#fff';x.lineWidth=2;x.stroke()}x.globalAlpha=1;
+  const sx=W/2,sy=H-46;x.fillStyle='#ffd23f';x.beginPath();x.moveTo(sx,sy-22);x.lineTo(sx+18,sy+12);x.lineTo(sx,sy+5);x.lineTo(sx-18,sy+12);x.fill();x.fillStyle='#8fd3ff';x.beginPath();x.arc(sx,sy-4,5,0,7);x.fill();
+  drawFx(x);hearts(x,G.lives,3,W-20,H-14);
+  const tl=Math.max(0,G.left/90);x.fillStyle='rgba(255,255,255,.2)';x.fillRect(10,H-8,W-20,4);x.fillStyle='#ffd23f';x.fillRect(10,H-8,(W-20)*tl,4);
+  if(G.flash>0){x.fillStyle=`rgba(255,90,95,${G.flash})`;x.fillRect(0,0,W,H)}}
 
 /* מירוץ 60 שניות */
 function startSpeed(){const p=cur,words=gameWords(p,60);
@@ -1125,6 +1254,8 @@ function syncAgeGoals(){const age=(document.querySelector('#nAge [aria-pressed=t
   wb.hidden=age!=='adult';if(age!=='adult')wb.setAttribute('aria-pressed','false');
   if(!document.querySelector('#nGoals [aria-pressed=true]'))document.querySelector('#nGoals [data-v=talk]').setAttribute('aria-pressed','true')}
 
+window.addEventListener('popstate',()=>{navPop=true;try{if(curView==='game')renderGames();else if(!cur||curView==='home'||curView==='pick')renderPick();else renderHome()}finally{navPop=false}});
+
 /* ---------- install ---------- */
 let deferredPrompt=null;
 const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -1137,8 +1268,8 @@ async function doInstall(){if(deferredPrompt){deferredPrompt.prompt();try{await 
 
 /* ---------- events ---------- */
 let lastKey='',lastAt=0;
-document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click');if(!t)return;if(!t.closest('#nAge,#nGoals,#gmBody')){const key=t.dataset.ch!==undefined?'ch':(t.dataset.act||t.dataset.say||t.dataset.topic||t.id||t.textContent.trim());const now=Date.now();if(key===lastKey&&now-lastAt<700){e.preventDefault();return}lastKey=key;lastAt=now}
-  if(t.dataset.say!==undefined){speak(t.dataset.say,+(t.dataset.rate||0.92));return}
+document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click');if(!t)return;if(Date.now()-lastShowAt<450&&!t.closest('#nAge,#nGoals')){e.preventDefault();return}if(!t.closest('#nAge,#nGoals,#gmBody')){const key=t.dataset.ch!==undefined?'ch':(t.dataset.act||t.dataset.say||t.dataset.topic||t.id||t.textContent.trim());const now=Date.now();if(key===lastKey&&now-lastAt<700){e.preventDefault();return}lastKey=key;lastAt=now}
+  if(t.dataset.say!==undefined){speak(t.dataset.say,t.dataset.real?0.95:+(t.dataset.rate||0.92),{real:!!t.dataset.real,pre:t.dataset.pre||undefined});return}
   if(t.dataset.ch!==undefined&&L&&!L.answered){const it=L.items[L.i];const ok=t.dataset.ch===it.answer;
     document.querySelectorAll('.choice').forEach(c=>{c.disabled=true;if(c.dataset.ch===it.answer)c.classList.add('right')});if(!ok)t.classList.add('wrong');
     if(it.word)markWord(it.word,ok);
@@ -1226,8 +1357,8 @@ async function initFirebase(){
   const adapter={list:()=>F.getDocs(F.collection(fs,'leni_users',uid,'profiles')).then(s=>s.docs.map(d=>JSON.parse(JSON.stringify(d.data())))),doc:id=>({set:d=>F.setDoc(P(uid,id),d),delete:()=>F.deleteDoc(P(uid,id))})};
   Au.onAuthStateChanged(auth,async user=>{
     if(user){fbUser=user;uid=user.uid;db=adapter;isAdmin=!!user.email&&ADMINS.includes(user.email.toLowerCase());$('#outBtn').textContent='יציאה ('+(user.displayName||user.email||'').split(' ')[0]+')';
-      authMode='loading';renderPick();await Promise.all([loadProfiles(),fb.readCfg()]);authMode='in';renderPick()}
-    else{fbUser=null;uid=null;db=null;isAdmin=false;profiles=[];authMode='out';renderPick()}})}
+      authMode='loading';renderPick();await Promise.all([loadProfiles(),fb.readCfg()]);authMode='in';cacheProfiles();READYRES();if(!cur)renderPick()}
+    else{fbUser=null;uid=null;db=null;isAdmin=false;profiles=[];PCACHE=[];try{localStorage.removeItem('leni.pcache')}catch(e){}authMode='out';READYRES();renderPick()}})}
 
 /* ---------- boot ---------- */
 (async()=>{
@@ -1237,8 +1368,8 @@ async function initFirebase(){
   setAI(aiCfg);paintAvatars();
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
   if(CFG.firebase&&CFG.firebase.apiKey){authMode='loading';renderPick();
-    try{await initFirebase()}catch(e){authMode='local';toast('החיבור לשרת נכשל. עובדים במצב מקומי.');await loadProfiles();renderPick()}}
-  else{authMode='local';try{const a=localStorage.getItem('leni.avatar');if(okImg(a)){AVATAR=a;paintAvatars()}}catch(e){}await loadProfiles();renderPick()}
+    try{await initFirebase()}catch(e){authMode='local';READYRES();toast('החיבור לשרת נכשל. עובדים במצב מקומי.');await loadProfiles();renderPick()}}
+  else{authMode='local';READYRES();try{const a=localStorage.getItem('leni.avatar');if(okImg(a)){AVATAR=a;paintAvatars()}}catch(e){}await loadProfiles();renderPick()}
 })();
 }
 </script>

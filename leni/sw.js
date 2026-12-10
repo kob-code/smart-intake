@@ -1,5 +1,5 @@
-// Service Worker של לני (scope: התיקייה שבה הוא יושב). רשת קודם, ומטמון רק כגיבוי כשאין חיבור.
-const CACHE = "leni-v3";
+// Service Worker של לני: מגיש מהמטמון מיד (טעינה מהירה) ומעדכן ברקע מהרשת.
+const CACHE = "leni-v4";
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(SHELL.map((u) => fetch(new Request(u, { cache: "reload" })).then((r) => r.ok && c.put(u, r)).catch(() => {})))));
@@ -10,10 +10,13 @@ self.addEventListener("activate", (e) => {
   self.clients.claim();
 });
 self.addEventListener("fetch", (e) => {
-  const req = e.request, url = new URL(req.url);
+  const req = e.request;
   if (req.method !== "GET" || !req.url.startsWith(self.registration.scope)) return;
-  e.respondWith(fetch(req, { cache: "no-cache" }).then((res) => {
-    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-    return res;
-  }).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match("./"))));
+  e.respondWith(caches.open(CACHE).then(async (c) => {
+    const key = req.mode === "navigate" ? "./" : req;
+    const hit = await c.match(key, { ignoreSearch: true });
+    const net = fetch(req, { cache: "no-cache" }).then((res) => { if (res.ok) c.put(key, res.clone()); return res; });
+    if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
+    return net.catch(() => c.match("./"));
+  }));
 });
