@@ -141,7 +141,7 @@ function eventRow(ev, withAgent) {
   const body = el("span", "tx");
   if (withAgent) body.append(el("b", "", (ev.agent || ev.email || "?") + ": "));
   body.append(document.createTextNode(describe(ev)));
-  if (ev.hesitation) body.append(el("em", "", " · היסוס"));
+  if (ev.hesitation) body.append(el("em", "", " · נקודה חשובה"));
   row.append(body);
   return row;
 }
@@ -281,7 +281,7 @@ function render() {
     const t2 = el("div", "s2", who);
     const badges = el("div", "badges");
     badges.append(el("span", "bd", `${s.events.length} אירועים`));
-    if (s.hes) badges.append(el("span", "bd hes", `${s.hes} היסוסים`));
+    if (s.hes) badges.append(el("span", "bd hes", `${s.hes} נקודות חשובות`));
     if (s.err) badges.append(el("span", "bd err", `${s.err} שגיאות`));
     head.append(t1, t2, badges);
     head.addEventListener("click", () => {
@@ -315,15 +315,24 @@ function showAdmin(on) {
 }
 
 let wired = false;
+let curUser = null;
 export function setupAdmin(user) {
-  const btn = $("admin-open");
-  const admin = isAdmin(user);
-  btn.classList.toggle("hidden", !admin);
-  $("app-view").querySelector(".topbar").classList.toggle("has-admin", admin);
-  if (!admin) return;
+  curUser = user;
+  // הניהול מוסתר: נפתח רק בשלוש לחיצות על בס"ד, ורק למנהל
+  $("admin-open").classList.add("hidden");
+  if (!isAdmin(user)) return;
   if (wired) return;
   wired = true;
-  btn.addEventListener("click", () => showAdmin(true));
+  const bsd = document.querySelector(".sitebar .bsd");
+  let taps = [];
+  bsd?.addEventListener("click", () => {
+    const now = Date.now();
+    taps = [...taps.filter((t) => now - t < 1200), now];
+    if (taps.length >= 3) {
+      taps = [];
+      if (isAdmin(curUser)) showAdmin(true);   // בודקים שוב: אולי בינתיים התחבר משתמש אחר
+    }
+  });
   $("admin-back").addEventListener("click", () => showAdmin(false));
   document.querySelectorAll(".atab").forEach((b) => b.addEventListener("click", () => {
     tab = b.dataset.tab;
@@ -339,6 +348,7 @@ export function setupAdmin(user) {
 }
 
 export function teardownAdmin() {
+  curUser = null;
   stop?.(); stop = null; all = []; stopSpecs?.(); stopSpecs = null; allSpecs = [];
   $("admin-view").classList.add("hidden");
   $("admin-open").classList.add("hidden");

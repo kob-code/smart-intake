@@ -36,7 +36,7 @@ export function setCustomerGetter(fn) { getCustomer = fn; }
 
 export function newSession() { sessionId = newSessionId(); return sessionId; }
 
-// hesitation = true: שינוי, ביטול או חזרה אחורה שמעידים על היסוס
+// hesitation = true: שינוי, ביטול או חזרה אחורה שמסומנים כנקודה חשובה
 export function log(type, data = {}, { hesitation = false } = {}) {
   const ev = { type, data, hesitation, clientTs: Date.now(), sessionId, customer: safeCustomer() };
   if (!db || !user) { queue.push(ev); if (queue.length > 200) queue.shift(); return; }
