@@ -84,23 +84,7 @@
         const fr = el("iframe", "spec"); fr.title = "האפיון"; fr.setAttribute("sandbox", "allow-same-origin");
         fr.srcdoc = d.specHtml;
         fr.addEventListener("load", () => { try { fr.style.height = fr.contentDocument.documentElement.scrollHeight + 4 + "px"; } catch { fr.style.height = "1400px"; } });
-        main.append(top, fr, el("h2", "", "העתקה לפי נמען"));
-      }
-      main.append(el("p", "hint", "כל כפתור מעתיק את החלק שלו, מוכן להדבקה במייל, בוואטסאפ או בכל מקום אחר."));
-      for (const c of (d.copies || []).filter((x) => !(d.specHtml && x.k === "spec"))) {
-        const card = el("section", "card");
-        const h = el("div", "card-h");
-        const b = el("button", "copy", "העתקה"); b.type = "button";
-        b.setAttribute("aria-label", `העתקת ${c.label}`);
-        b.addEventListener("click", async () => {
-          const ok = await copy(c.html, c.text);
-          b.textContent = ok ? "הועתק" : "לא הצליח, סמן והעתק ידנית";
-          b.classList.toggle("done", ok);
-          setTimeout(() => { b.textContent = "העתקה"; b.classList.remove("done"); }, 2200);
-        });
-        h.append(el("b", "", c.label), b);
-        card.append(h, el("pre", "", c.text));
-        main.append(card);
+        main.append(top, fr);
       }
     } catch {
       fail("הקישור לא זמין", "ייתכן שפג תוקפו (90 יום) או שהוא שגוי. אפשר לבקש מהסוכן לשלוח שוב.");

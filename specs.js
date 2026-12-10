@@ -121,11 +121,13 @@ function recipients(t, scope, spec, rel) {
   const r = (role) => (pick[role] !== undefined ? pick[role] : defaultRecipient(role, t));
   const general = [...splitMails(t.to), ...contacts.filter((c) => c.role === "all").map((c) => c.email)];
   let out;
-  if (scope === "all") out = [...general, ...["api", "impl", "coord"].filter((k) => rel[k]).map(r)];
+  if (scope === "all") out = [...general, ...["api", "impl"].filter((k) => rel[k]).map(r)];
   else out = rel[scope] ? [r(scope)] : [];
   out = out.filter(Boolean);
   if (scope !== "all" && rel[scope] && !out.length) out = general;
-  return uniq(out).join(",");
+  // המתאמת מכותבת תמיד, בכל מייל
+  out.push(r("coord"), ...contacts.filter((c) => c.role === "all").map((c) => c.email));
+  return uniq(out.filter(Boolean)).join(",");
 }
 export function recipientFor(role, spec, t = getTemplate()) {
   const pick = spec.recips || {};
@@ -375,15 +377,17 @@ export function buildSummary(spec, tOverride) {
     const secs = (k === "all" ? (t.showActions ? ["api", "impl", "coord"] : []) : [k])
       .filter((r) => rel[r] && LINES[r].length)
       .map((r) => ({ head: who(r) || ROLE[r], items: LINES[r].map((x) => x.replace(/^-\s*/, "")) }));
-    const withFull = t.showFull && (k === "all" || k === "coord");
+    const link = shareUrl(spec);
+    // כשיש קישור לאפיון, האפיון המלא נמצא בקישור, והמייל נשאר קצר: מי עושה מה
+    const withFull = t.showFull && (k === "all" || k === "coord") && !link;
     const quiet = k === "coord" && !LINES.coord.length;   // למתאמת בלי תיאום: רק האפיון
+    const LINE = "━━━━━━━━━━━━━━━━━━━━";
     const blocks = [[greet, intro].filter((x) => x.trim()).join("\n")];
-    blocks.push(info.map(([a, b]) => `${a}: ${b}`).join("\n"));
-    if (secs.length) blocks.push(secs.map((x) => [x.head, "-".repeat(Math.max(8, x.head.length)), ...x.items.map((i) => `• ${i}`)].join("\n")).join("\n\n"));
+    blocks.push([LINE, ...info.map(([a, b]) => `${a}: ${b}`), LINE].join("\n"));
+    if (secs.length) blocks.push(secs.map((x) => [`▪ ${x.head}`, ...x.items.map((i) => `   • ${i}`)].join("\n")).join("\n\n"));
     else if (!quiet && (k !== "all" || t.showActions)) blocks.push(fillTpl(t.noActions, vv));
     if (withFull) blocks.push([fillTpl(t.fullTitle, vv), "", ...mailBody, ...shRow.map(([a, b]) => `${a}: ${b}`)].join("\n").trim());
-    const link = shareUrl(spec);
-    if (link) blocks.push(`קישור לאפיון (צפייה והעתקה):\n${link}`);
+    if (link) blocks.push([LINE, "האפיון המלא (מוצרים וכל הפרטים):", link, LINE].join("\n"));
     if (sig) blocks.push(sig);
     mails[k] = {
       to: (sc.to || "").trim(),
@@ -404,8 +408,9 @@ export function buildSummary(spec, tOverride) {
     { k: "customer", label: "ללקוח", text: ["שלום,", `להלן סיכום האפיון שביצענו עבור ${spec.customer.name}:`, "", mailBody.join("\n").trim(), ...(sig ? ["", sig] : [])].join("\n") },
     ...["api", "impl", "coord"].filter((r) => rel[r] && LINES[r].length).map((r) => ({ k: r, label: who(r) || ROLE[r], text: roleText(r) })),
   ].map((c) => ({ ...c, text: rtlText(c.text), html: textHtml(c.text) }));
+  const specPage = specPageHtml({ info, prods: prodData, extra: [...shRow, ...coordLines(spec).map((x) => x.replace(/^-\s*/, "")).map((x) => { const i = x.indexOf(":"); return i > 0 ? [x.slice(0, i), x.slice(i + 1).trim()] : ["תיאום", x]; })] });
   return {
-    agent: v.agent,
+    agent: v.agent, specPage,
     text: full, mails, groups: G, rel, copies,
     mailSubject: mails.all.subject, mailTo: mails.all.to, mailBody: mails.all.body, managerLines: m,
   };
@@ -431,11 +436,12 @@ export const shareUrl = (spec) => (spec.shareToken ? SHARE_BASE + spec.shareToke
 export async function publishShare(spec) {
   if (!db || !user || !spec.shareToken) return false;
   const sm = buildSummary(spec);
+  const full = sm.copies.find((c) => c.k === "spec");
   await setDoc(doc(db, "shares", spec.shareToken), {
     uid: user.uid, customer: spec.customer.name || "", agent: sm.agent || "",
-    copies: sm.copies.map(({ k, label, text, html }) => ({ k, label, text, html })),
-    // האפיון עצמו, מעוצב כמו במייל (בלי כפתור הקישור, כדי שלא יפנה לעצמו)
-    specHtml: buildSummary({ ...spec, shareToken: null }).mails.all.html,
+    // רק האפיון: פרטי הלקוח, המוצרים וכל הפרטים. בלי הוראות פנימיות ובלי חיוב
+    copies: full ? [{ k: "spec", label: full.label, text: full.text, html: full.html }] : [],
+    specHtml: sm.specPage,
     createdMs: Date.now(), expiresMs: Date.now() + SHARE_DAYS * 864e5,
   });
   return true;
@@ -486,6 +492,23 @@ ${secHtml}${noActions ? `<p style="${F}font-size:14px;color:#5a6b85">${esc(noAct
 ${link ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0 4px"><tr><td style="background:#0b7ec4;border-radius:8px"><a href="${link}" target="_blank" style="${F}display:inline-block;padding:11px 22px;color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none">&#128203; פתיחת האפיון</a></td><td style="${F}font-size:13px;color:#5a6b85;padding-right:12px">צפייה באפיון בדפדפן, עם כפתור העתקה לכל חלק</td></tr></table>` : ""}${fullHtml}
 ${sigHtml}
 </td></tr></table></td></tr></table></body></html>`;
+}
+
+// דף האפיון (בקישור מהמייל): פרטי הלקוח ומוצר בטבלה מסודרת, בלי ברכות ובלי הוראות
+function specPageHtml({ info, prods, extra }) {
+  const F = "font-family:Arial,Helvetica,sans-serif;";
+  const cell = "padding:9px 12px;border-bottom:1px solid #e3e9f3;";
+  const infoRows = info.map(([k, x], n) => `<tr><td width="34%" style="${F}${cell}color:#5a6b85;font-size:13px;background:${n % 2 ? "#fafcfe" : "#fff"}">${esc(k)}</td><td style="${F}${cell}font-size:14px;font-weight:bold;color:#1b2b45;background:${n % 2 ? "#fafcfe" : "#fff"}">${esc(x)}</td></tr>`).join("");
+  const table = (title, rows, notes = []) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #dde6f2;margin:0 0 14px;background:#fff">
+<tr><td colspan="2" style="${F}background:#0b7ec4;color:#fff;font-weight:bold;font-size:15px;padding:10px 12px">${esc(title)}</td></tr>
+${rows.map(([k, x], n) => `<tr><td width="34%" style="${F}${cell}color:#5a6b85;font-size:13px;background:${n % 2 ? "#fafcfe" : "#fff"}">${esc(k)}</td><td style="${F}${cell}font-size:14px;color:#1b2b45;font-weight:bold;background:${n % 2 ? "#fafcfe" : "#fff"}">${esc(x)}</td></tr>`).join("")}
+${notes.map((x) => `<tr><td colspan="2" style="${F}${cell}font-size:13px;color:#2c7a4b">&#10003; ${esc(x)}</td></tr>`).join("")}
+</table>`;
+  return `<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"></head><body style="margin:0;padding:0;background:#f2f5fa"><div dir="rtl" style="padding:2px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #dde6f2;margin:0 0 14px;background:#fff">${infoRows}</table>
+${prods.map((p) => table(p.title, p.rows, p.notes)).join("")}
+${extra.length ? table("כללי", extra) : ""}
+</div></body></html>`;
 }
 
 // טקסט להעתקה גם כ-HTML: כותרות מודגשות, מימין לשמאל, נשמר יפה בהדבקה למייל
