@@ -364,7 +364,8 @@ export function buildSummary(spec, tOverride) {
   };
   const sig = fillTpl(String(getPref("signature") ?? "").trim() || t.closing || "", v);
   const info = [["לקוח", spec.customer.name], ["קוד לקוח", spec.customer.code || ""], ["סוג לקוח", TYPE_LABEL[ctx.type] || ""], ["מערכת ERP", ctx.erpLabel || ""], ["סוכן", v.agent], ["תאריך", v.date]].filter(([, x]) => x);
-  const shRow = needsSH(ctx) && sh ? [["קבצי SH", sh === "tosend" ? "יש לשלוח ללקוח" : "כבר נשלחו ללקוח"]] : [];
+  // "יש לשלוח" כבר מופיע אצל מנהל המיישמים, אז לא חוזרים עליו בכללי
+  const shRow = needsSH(ctx) && sh && sh !== "tosend" ? [["קבצי SH", "כבר נשלחו ללקוח"]] : [];
   const mails = {};
   for (const [k, sc] of Object.entries(SCOPES)) {
     const vv = { ...v, scope: sc.label };
@@ -373,7 +374,7 @@ export function buildSummary(spec, tOverride) {
     // כל נמען בתא משלו, בלי לערבב
     const secs = (k === "all" ? (t.showActions ? ["api", "impl", "coord"] : []) : [k])
       .filter((r) => rel[r] && LINES[r].length)
-      .map((r) => ({ head: who(r) ? `${who(r)} · ${ROLE[r]}` : ROLE[r], items: LINES[r].map((x) => x.replace(/^-\s*/, "")) }));
+      .map((r) => ({ head: who(r) || recipientFor(r, spec, t) || ROLE[r], items: LINES[r].map((x) => x.replace(/^-\s*/, "")) }));
     const withFull = t.showFull && (k === "all" || k === "coord");
     const quiet = k === "coord" && !LINES.coord.length;   // למתאמת בלי תיאום: רק האפיון
     const blocks = [[greet, intro].filter((x) => x.trim()).join("\n")];
