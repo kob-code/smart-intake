@@ -422,6 +422,7 @@ html.arcLock main{padding-bottom:0}
 .sheet ol{padding-inline-start:20px;margin:10px 0}
 </style>
 <div class="toast" id="toast" hidden></div>
+<div class="sheet" id="exitSheet" hidden><div style="display:grid;gap:12px"><b style="font-size:19px">לצאת מלני במכשיר הזה?</b><p style="margin:0">היציאה מנתקת את המכשיר מהתלמיד לגמרי. ההתקדמות לא נמחקת, אבל כדי להיכנס שוב צריך לפתוח מחדש את הקישור מהמורה.</p><div class="row"><button class="btn" style="background:var(--coral)" data-act="exityes">כן, לצאת</button><button class="btn2" data-act="exitno">ביטול</button></div></div></div>
 <div class="tour" id="tour" hidden><div class="tourCard"><div id="tourTxt"></div><div class="row" style="justify-content:space-between"><span class="lab" id="tourN"></span><div class="row"><button class="btn2" data-act="tourskip" id="tourSkip">דלג</button><button class="btn" data-act="tournext" id="tourNext">הבנתי</button></div></div></div></div>
 <div class="sheet" id="iosSheet" hidden><div><b style="font-size:19px">התקנת לני באייפון</b><ol><li>פותחים את הקישור בדפדפן Safari.</li><li>לוחצים על כפתור השיתוף (ריבוע עם חץ למעלה).</li><li>בוחרים "הוספה למסך הבית" ולוחצים "הוסף".</li></ol><button class="btn" data-act="closesheet" style="width:100%">הבנתי</button></div></div>
 
@@ -777,7 +778,7 @@ const VIEWS=['pick','new','home','lesson','cards','pron','chat','prog','set','ad
 let curView='pick',navPop=false;
 let lastShowAt=0;
 function show(v){if(curView==='chat'&&v!=='chat')summarizeChat();if(TOUR&&v!=='home')endTour();if(v!==curView)lastShowAt=Date.now();if(v!==curView&&!navPop){try{history.pushState({v},'')}catch(e){}}curView=v;const hb=$('#homeBtn');if(hb)hb.hidden=!cur||v==='home';if(v!=='chat'&&CALL.on)endCall();if(v!=='game')stopGame();VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$('#hero').hidden=!['pick','home'].includes(v);window.scrollTo(0,0)}
-function topBar(){$('#homeBtn').hidden=!cur||curView==='home';if(authMode==='gate'){['#admBtn','#setBtn','#swBtn','#whoName','#homeBtn'].forEach(q=>$(q).hidden=true);$('#outBtn').hidden=false;showInstall();return}if(authMode==='student'){['#outBtn','#admBtn','#setBtn','#swBtn'].forEach(q=>$(q).hidden=true);$('#whoName').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall();return}const inn=authMode==='in';$('#outBtn').hidden=!inn;$('#admBtn').hidden=!inn;$('#admBtn').textContent=isAdmin?'ניהול':'התלמידים שלי';$('#setBtn').hidden=!(isAdmin||authMode==='local'||authMode==='out');
+function topBar(){$('#homeBtn').hidden=!cur||curView==='home';if(authMode==='gate'){['#admBtn','#setBtn','#swBtn','#whoName','#homeBtn'].forEach(q=>$(q).hidden=true);$('#outBtn').hidden=false;showInstall();return}if(authMode==='student'){['#admBtn','#setBtn','#swBtn'].forEach(q=>$(q).hidden=true);$('#outBtn').hidden=false;$('#outBtn').textContent='יציאה';$('#whoName').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall();return}const inn=authMode==='in';$('#outBtn').hidden=!inn;$('#admBtn').hidden=!inn;$('#admBtn').textContent=isAdmin?'ניהול':'התלמידים שלי';$('#setBtn').hidden=!(isAdmin||authMode==='local'||authMode==='out');
   $('#whoName').hidden=$('#swBtn').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall()}
 function renderHero(){const p=cur;topBar();
   if(!p){$('#heroTitle').textContent='היי, אני לני';$('#heroSay').textContent='אני המורה שלך לאנגלית. קודם כל, מי לומד איתי היום?';$('#heroStats').hidden=true;return}
@@ -1508,6 +1509,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   else if(a==='del')$('#delRow').innerHTML=`<span>למחוק את ${esc(cur.name)} וכל ההתקדמות? אי אפשר לבטל.</span><button class="btn" style="background:var(--coral)" data-act="delyes">כן, למחוק</button><button class="btn2" data-act="prog">ביטול</button>`;
   else if(a==='delyes')delProfile(cur).then(renderPick);
   else if(a==='login'&&fb)fb.login();
+  else if(a==='logout'&&authMode==='student')$('#exitSheet').hidden=false;
+  else if(a==='exitno')$('#exitSheet').hidden=true;
+  else if(a==='exityes')exitDevice();
   else if(a==='logout'&&fb)fb.logout();
   else if(a==='settings'){if(authMode==='out'){toast('קודם נכנסים עם Google (עם חשבון המנהל), ואז ההגדרות נפתחות.');if(fb)fb.login()}else openSettings()}
   else if(a==='settest')testAI();
@@ -1626,6 +1630,12 @@ function renderGate(me){topBar();const b=$('#gateBody');const n=(fbUser&&fbUser.
 async function gateSubmit(){const d={name:$('#gName').value.trim(),phone:$('#gPhone').value.trim(),org:$('#gOrg').value.trim(),note:$('#gNote').value.trim()};if(!d.name)return;
   try{await fb.requestTeacher(d);renderGate({...d,status:'pending'})}catch(e){toast('השליחה נכשלה: '+((e&&e.code)||''))}}
 async function gateCheck(){let me=null;try{me=await fb.getMe()}catch(e){}if(me&&me.status==='approved'){toast('אושרת! ברוך/ה הבא/ה');await window.enterTeacher()}else{toast('עוד לא אושרת. אפשר לבדוק שוב מאוחר יותר.');renderGate(me)}}
+
+async function exitDevice(){try{if(curView==='chat')await summarizeChat()}catch(e){}
+  try{Object.keys(localStorage).filter(k=>k.startsWith('leni.')).forEach(k=>localStorage.removeItem(k))}catch(e){}
+  try{const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('leni-')).map(k=>caches.delete(k)))}catch(e){}
+  try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}catch(e){}
+  location.replace(location.pathname+'?teacher')}
 
 /* ---------- student link mode (no Google account) ---------- */
 const SID=(()=>{try{const q=new URLSearchParams(location.search);if(q.has('teacher')){localStorage.removeItem('leni.sid');history.replaceState(null,'',location.pathname);return null}
