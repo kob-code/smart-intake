@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="לני">
 <script>if(location.pathname.indexOf("/leni")===0)location.replace("https://leni-anglit.web.app/"+location.search)</script>
 <script src="config.js"></script>
+<script src="qr.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -241,6 +242,10 @@ body.th-teacher #v-admin>.row:first-child h2{display:flex;align-items:center;gap
 .stp>div{flex:1}.subopts{margin-top:10px;padding:12px;border-radius:14px;background:var(--bg);border:2px dashed var(--line)}
 .tourOn{position:relative;z-index:61;box-shadow:0 0 0 4px var(--sun),0 0 0 100vmax rgba(5,8,25,.6)!important;border-radius:22px}
 body.tourDim::before{content:"";position:fixed;inset:0;background:rgba(5,8,25,.6);z-index:60}
+
+.qrwrap{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--bg);border-radius:14px;padding:12px}
+.qrimg{background:#fff;padding:6px;border-radius:12px;line-height:0;flex:none}
+#qrSheet{z-index:96}
 #swHint{position:fixed;top:50%;z-index:90;width:54px;height:54px;margin-top:-27px;border-radius:50%;display:grid;place-items:center;font-size:26px;font-weight:800;color:#fff;background:#6a3cff;box-shadow:0 6px 18px rgba(20,10,80,.35);opacity:0;pointer-events:none;transition:opacity .15s;transform:scale(calc(.6 + .4*var(--p,0)))}
 #swHint.on{opacity:calc(.35 + .65*var(--p,0))}#swHint.back{right:10px}#swHint.next{left:10px}
 .tour{position:fixed;inset-inline:0;bottom:0;z-index:80;padding:14px;display:flex;justify-content:center}
@@ -1666,7 +1671,15 @@ function studentURL(sid){return new URL('./?s='+sid,location.href).href}
 function linkBox(sid,name){const u=studentURL(sid),msg=`היי ${name}! זה הקישור האישי שלך ללמוד אנגלית עם לני: ${u}`;
   return `<div class="card" style="display:grid;gap:10px;border-color:var(--sun)"><b>הקישור האישי של ${esc(name)}</b><div class="en" style="background:var(--bg);border-radius:12px;padding:10px;word-break:break-all;font-size:14px">${esc(u)}</div>
   <div class="row"><button class="btn" data-act="copylink" data-u="${esc(u)}">העתקת הקישור</button><a class="btn2" style="display:inline-grid;place-items:center;min-height:44px;border-radius:14px;padding:0 16px;text-decoration:none;color:inherit" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">שליחה בוואטסאפ</a></div>
-  <p class="note" style="margin:0">מי שפותח את הקישור נכנס ישר ללני, בלי חשבון Google. הקישור הוא המפתח, אז שולחים אותו רק לתלמיד.</p></div>`}
+  <div class="qrwrap"><div class="qrimg">${qrSVG(u,170)}</div><div style="display:grid;gap:8px;align-content:center"><b style="font-size:15px">או סורקים במצלמה</b><span class="note" style="margin:0">התלמיד מכוון את מצלמת הטלפון לקוד ונכנס ישר. בלי וואטסאפ.</span><div class="row" style="gap:8px"><button class="btn2" data-act="qrbig" data-u="${esc(u)}" data-n="${esc(name)}">הגדלה לסריקה</button><button class="btn2" data-act="qrsave" data-u="${esc(u)}" data-n="${esc(name)}">שמירת תמונה</button></div></div></div>
+  <p class="note" style="margin:0">מי שפותח את הקישור או סורק את הקוד נכנס ישר ללני, בלי חשבון Google. הקישור הוא המפתח, אז נותנים אותו רק לתלמיד.</p></div>`}
+function qrSVG(u,px){try{return window.LeniQRsvg?window.LeniQRsvg(u,px):''}catch(e){return ''}}
+function qrBig(u,n){let sh=$('#qrSheet');if(!sh){sh=document.createElement('div');sh.id='qrSheet';sh.className='sheet';document.body.appendChild(sh)}
+  sh.innerHTML=`<div class="card" style="max-width:420px;width:100%;text-align:center;display:grid;gap:12px;justify-items:center"><b style="font-size:20px">הקוד של ${esc(n)}</b><div style="background:#fff;padding:10px;border-radius:16px;width:min(320px,80vw)">${qrSVG(u,300).replace(/width="300" height="300"/,'width="100%" height="auto"')}</div><span class="note">מכוונים את מצלמת הטלפון לקוד ולוחצים על הקישור שמופיע.</span><button class="btn" data-act="qrclose">סגירה</button></div>`;sh.hidden=false}
+function qrSave(u,n){try{const svg=window.LeniQRsvg(u,600),img=new Image(),c=document.createElement('canvas');c.width=600;c.height=680;const x=c.getContext('2d');
+  img.onload=()=>{x.fillStyle='#fff';x.fillRect(0,0,600,680);x.drawImage(img,0,0,600,600);x.fillStyle='#14163a';x.font='bold 30px Rubik, Arial';x.textAlign='center';x.direction='rtl';x.fillText('לני – '+n,300,650);
+    c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='leni-qr-'+(n||'student').replace(/[^\w\u0590-\u05ff-]+/g,'_')+'.png';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)},'image/png')};
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}catch(e){toast('לא הצלחתי לשמור את התמונה')}}
 function renderAdminNew(){ADM.sel=null;$('#admTitle').textContent='תלמיד חדש עם קישור';
   $('#admBody').innerHTML=`<form class="form" id="admNewForm">
    <div><label class="t" for="aName">שם התלמיד</label><input type="text" id="aName" maxlength="24" autocomplete="off" required></div>
@@ -1920,6 +1933,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   else if(a==='treject')setTStatus(t.dataset.u,'blocked');
   else if(a==='admteacher'){ADM.tf=t.dataset.u;renderAdminList()}
   else if(a==='admtfclear'){ADM.tf=null;ADM.tab='teachers';renderAdminList()}
+  else if(a==='qrbig')qrBig(t.dataset.u,t.dataset.n);
+  else if(a==='qrclose'){const sh=$('#qrSheet');if(sh)sh.hidden=true}
+  else if(a==='qrsave')qrSave(t.dataset.u,t.dataset.n);
   else if(a==='copylink'){const u=t.dataset.u;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('הקישור הועתק')).catch(()=>toast('לא הצלחתי להעתיק. אפשר לסמן את הקישור ולהעתיק ידנית.'))}
   else if(a==='savefeat'){const al=featRead('eFeat');if(!al.length){toast('צריך לבחור לפחות דבר אחד');return}let ag=al.includes('games')?featRead('eGames'):[];if(al.includes('games')&&!ag.length){toast('צריך לבחור לפחות משחק אחד');return}fb.setAllow(ADM.sel.sid,al,ag).then(()=>{ADM.sel.p.allow=al;ADM.sel.p.allowGames=ag;toast('נשמר. התלמיד יראה את השינוי בפתיחה הבאה.')}).catch(e=>toast('השמירה נכשלה: '+((e&&e.code)||'')))}
   else if(a==='sdel')$('#sdelRow').innerHTML=`<span>למחוק את ${esc(ADM.sel.p.name)}? הקישור יפסיק לעבוד וכל ההתקדמות תימחק.</span><button class="btn" style="background:var(--coral)" data-act="sdelyes">כן, למחוק</button><button class="btn2" data-act="admopen" data-i="${ADM.list.indexOf(ADM.sel)}">ביטול</button>`;
