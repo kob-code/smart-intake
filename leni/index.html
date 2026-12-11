@@ -659,7 +659,85 @@ figure out|להבין / לפענח|I need to figure out what went wrong.|3|d
 look forward to|לצפות ל-|I look forward to meeting you.|3|w
 in charge of|אחראי על|Who is in charge of the project?|3|w
 take care of|לטפל ב-|I'll take care of it.|3|d
-significant|משמעותי|There was a significant improvement.|3|d`.split('\n').map(l=>{const[en,he,ex,lv,t]=l.split('|');return{en,he,ex,lvl:+lv,t}});
+significant|משמעותי|There was a significant improvement.|3|d
+apple|תפוח|I eat an apple.|0|k
+banana|בננה|The banana is yellow.|0|k
+milk|חלב|I drink milk in the morning.|0|d
+egg|ביצה|I eat an egg for breakfast.|0|d
+green|ירוק|The tree is green.|0|d
+yellow|צהוב|The sun is yellow.|0|k
+black|שחור|My cat is black.|0|d
+white|לבן|The snow is white.|0|d
+one|אחת / אחד|I have one brother.|0|d
+two|שתיים / שניים|I have two hands.|0|d
+three|שלוש / שלושה|We have three cats.|0|d
+ball|כדור|Kick the ball!|0|k
+car|מכונית|The car is fast.|0|d
+sun|שמש|The sun is hot.|0|k
+tree|עץ|The bird is in the tree.|0|k
+bird|ציפור|The bird can fly.|0|k
+fish|דג|The fish is in the water.|0|k
+hand|יד|Raise your hand.|0|d
+eye|עין|I have blue eyes.|0|d
+boy|ילד|The boy is tall.|0|d
+girl|ילדה|The girl is reading.|0|d
+teacher|מורה|My teacher is nice.|0|d
+run|לרוץ|I run in the park.|0|k
+go|ללכת / לנסוע|We go home now.|0|d
+see|לראות|I see a big dog.|0|d
+like|לאהוב / לחבב|I like pizza.|0|d
+yes|כן|Yes, please!|0|d
+no|לא|No, thank you.|0|d
+good|טוב|This is a good idea.|0|d
+bad|רע|The weather is bad today.|0|d
+hot|חם|The tea is hot.|0|d
+cold|קר|The water is cold.|0|d
+door|דלת|Close the door, please.|0|d
+table|שולחן|The book is on the table.|0|d
+chair|כיסא|Sit on the chair.|0|d
+pen|עט|I need a pen.|0|d
+toy|צעצוע|This is my favorite toy.|0|k
+cousin|בן דוד / בת דודה|My cousin lives in Haifa.|1|d
+library|ספרייה|I read books at the library.|1|d
+hospital|בית חולים|My aunt works in a hospital.|1|d
+supermarket|סופרמרקט|We buy food at the supermarket.|1|d
+present|מתנה|I got a present for my birthday.|1|d
+always|תמיד|I always brush my teeth.|1|d
+never|אף פעם|I never drink coffee.|1|d
+sometimes|לפעמים|Sometimes I play outside.|1|d
+fast|מהר / מהיר|The train is fast.|1|d
+slow|איטי|The turtle is slow.|1|k
+funny|מצחיק|That movie is funny.|1|d
+scared|מפחד|I am scared of the dark.|1|k
+angry|כועס|Why are you angry?|1|d
+clean|נקי / לנקות|Please clean your room.|1|d
+dirty|מלוכלך|My shoes are dirty.|1|d
+buy|לקנות|I want to buy a new bag.|1|d
+sell|למכור|They sell fresh fruit.|1|d
+open|לפתוח / פתוח|Open the window, please.|1|d
+close|לסגור|Close your eyes.|1|d
+wait|לחכות|Wait for me!|1|d
+help|לעזור / עזרה|Can you help me?|1|d
+ask|לשאול|Can I ask a question?|1|d
+game|משחק|Let's play a game.|1|k
+beach|חוף ים|We swim at the beach.|1|d
+summer|קיץ|Summer in Israel is hot.|1|d
+winter|חורף|It rains in winter.|1|d
+decide|להחליט|I can't decide what to eat.|2|d
+healthy|בריא|Vegetables are healthy.|2|d
+dangerous|מסוכן|That road is dangerous.|2|d
+favorite|אהוב / מועדף|Blue is my favorite color.|2|k
+invite|להזמין (אורחים)|I want to invite you to my party.|2|d
+interesting|מעניין|This book is interesting.|2|d
+neighborhood|שכונה|Our neighborhood is quiet.|2|d
+patient|סבלני|Be patient, it takes time.|2|d
+proud|גאה|I am proud of you.|2|d
+although|למרות ש|Although it rained, we went out.|3|d
+appreciate|להעריך|I appreciate your help.|3|d
+opportunity|הזדמנות|This is a great opportunity.|3|d
+consider|לשקול|Please consider my offer.|3|d
+afford|להרשות לעצמו (כלכלית)|I can't afford a new car.|3|d
+responsible|אחראי|He is responsible for the project.|3|d`.split('\n').map(l=>{const[en,he,ex,lv,t]=l.split('|');return{en,he,ex,lvl:+lv,t}});
 
 const S=`אני אוהב מים|I like water|0|d
 זה הכלב שלי|This is my dog|0|k
@@ -697,7 +775,27 @@ const S=`אני אוהב מים|I like water|0|d
 אני אטפל בזה עד סוף היום|I will take care of it by the end of the day|3|d
 תודה על המשוב, הוא עזר לי|Thanks for the feedback, it helped me|3|d
 ניסינו להבין מה גרם לתקלה|We tried to figure out what caused the issue|3|w
-עקביות היא הדרך להשתפר|Being consistent is the way to improve|3|d`.split('\n').map(l=>{const[he,en,lv,t]=l.split('|');return{he,en,lvl:+lv,t}});
+עקביות היא הדרך להשתפר|Being consistent is the way to improve|3|d
+יש לי כלב קטן|I have a small dog|0|k
+השמש חמה היום|The sun is hot today|0|d
+אני רואה ציפור|I see a bird|0|k
+הספר על השולחן|The book is on the table|0|d
+אני אוהבת תפוחים|I like apples|0|k
+סגור את הדלת בבקשה|Close the door please|0|d
+המורה שלי נחמדה|My teacher is nice|0|d
+אני הולך הביתה|I go home|0|d
+אני תמיד מצחצח שיניים|I always brush my teeth|1|d
+אני מחכה לך|I am waiting for you|1|d
+אתה יכול לעזור לי|Can you help me|1|d
+בקיץ אנחנו הולכים לחוף|In summer we go to the beach|1|d
+סיימתי את שיעורי הבית|I finished my homework|1|k
+אני קם מוקדם בבוקר|I wake up early in the morning|1|d
+אל תשכח את המפתחות|Do not forget your keys|2|d
+אני גאה בך|I am proud of you|2|d
+הצבע האהוב עליי הוא כחול|My favorite color is blue|2|k
+ירקות הם בריאים|Vegetables are healthy|2|d
+אני מעריך את העזרה שלך|I appreciate your help|3|d
+זו הזדמנות מצוינת|This is a great opportunity|3|d`.split('\n').map(l=>{const[he,en,lv,t]=l.split('|');return{he,en,lvl:+lv,t}});
 
 /* ---------- state ---------- */
 const CFG=window.LENI_CONFIG||{};
@@ -949,22 +1047,31 @@ function startTeacherTour(){if(curView!=='pick'||authMode!=='in')return;TOUR={i:
 /* ---------- lessons ---------- */
 let L=null;
 function leniSays(t){return `<div class="lsay"><span class="face">${avatarHTML()}</span><p>${esc(t)}</p></div>`}
+/* word choice: new words first from the current level, then the next levels; practice = weak + due + not yet mastered */
+function freshWords(p,n){const out=[];for(let l=p.lvl;l<=3&&out.length<n;l++){const u=shuffle(pool(p,l).filter(w=>!p.words[w.en]&&!out.includes(w)));out.push(...u.slice(0,n-out.length))}return out}
+function practiceWords(p,n){const t=today(),byEn=en=>W.find(w=>w.en===en)||{en,he:p.words[en].he,ex:p.words[en].ex||''};
+  const ws=Object.entries(p.words).filter(([,w])=>w.he);
+  const score=([,w])=>(w.x||0)*3+(w.d<=t?4:0)+(5-(w.b||1))+Math.random()*2-(w.b>=4&&w.d>t?20:0);
+  return ws.sort((a,b)=>score(b)-score(a)).slice(0,n).map(([en])=>byEn(en))}
+function pickSent(p,lv){p.sUsed=p.sUsed||[];let c=spool(p,lv);if(c.length<3)c=c.concat(spool(p,Math.max(0,lv-1)));const nu=c.filter(s=>!p.sUsed.includes(s.en));const s=pick(nu.length?nu:c);if(s){p.sUsed.push(s.en);p.sUsed=p.sUsed.slice(-14)}return s}
 function bankLesson(p){const lv=p.lvl,P=pool(p,lv),all=W.filter(w=>okTag(p,w.t));
-  const unseen=P.filter(w=>!p.words[w.en]);const fresh=shuffle(unseen.length>=2?unseen:P).slice(0,2);
-  const weak=Object.entries(p.words).filter(([,w])=>w.x>=1).map(([en])=>W.find(w=>w.en===en)).filter(Boolean);
-  const qs=shuffle([...fresh,...shuffle(weak).slice(0,2),...shuffle(P).slice(0,3)]).filter((w,i,a)=>a.indexOf(w)===i).slice(0,3);
-  const dis=(w,k)=>shuffle((P.length>=4?P:all).filter(x=>x!==w)).slice(0,3).map(x=>x[k]);
+  const fresh=freshWords(p,2);
+  const qs=[...practiceWords(p,3),...fresh].filter((w,i,a)=>a.findIndex(x=>x.en===w.en)===i);
+  while(qs.length<3){const w=pick(P.length?P:all);if(!qs.find(x=>x.en===w.en))qs.push(w)}
+  const near=lv2=>all.filter(x=>Math.abs(x.lvl-lv2)<=1);
+  const dis=(w,k)=>shuffle(near(w.lvl!=null?w.lvl:lv).filter(x=>x.en!==w.en&&x[k]!==w[k])).slice(0,3).map(x=>x[k]);
   const items=fresh.map(w=>({type:'intro',en:w.en,he:w.he,ex:w.ex}));
-  qs.slice(0,2).forEach(w=>items.push({type:'mcq',ask:'איך אומרים באנגלית?',q:w.he,options:shuffle([w.en,...dis(w,'en')]),answer:w.en,word:w.en,explain:w.ex}));
-  if(qs[2])items.push({type:'mcq',ask:'מה הפירוש?',q:qs[2].en,options:shuffle([qs[2].he,...dis(qs[2],'he')]),answer:qs[2].he,word:qs[2].en,explain:qs[2].ex});
-  const SS=shuffle(spool(p,lv));const s1=SS[0],s2=SS[1]||SS[0];
+  const q3=shuffle(qs).slice(0,3);
+  q3.slice(0,2).forEach(w=>items.push({type:'mcq',ask:'איך אומרים באנגלית?',q:w.he,options:shuffle([w.en,...dis(w,'en')]),answer:w.en,word:w.en,explain:w.ex}));
+  if(q3[2])items.push({type:'mcq',ask:'מה הפירוש?',q:q3[2].en,options:shuffle([q3[2].he,...dis(q3[2],'he')]),answer:q3[2].he,word:q3[2].en,explain:q3[2].ex});
+  const s2=pickSent(p,lv),s1=pickSent(p,lv)||s2;
   if(s2){const toks=s2.en.split(' ');const cand=toks.map((t,i)=>[t.replace(/[^A-Za-z']/g,''),i]).filter(([t])=>t.length>=4);const [bw,bi]=pick(cand.length?cand:[[toks[0].replace(/[^A-Za-z']/g,''),0]]);
-    const opts=shuffle([bw,...shuffle(P.map(x=>x.en).filter(x=>!x.includes(' ')&&x.toLowerCase()!==bw.toLowerCase())).slice(0,3)]);
+    const opts=shuffle([bw,...shuffle(near(lv).map(x=>x.en).filter(x=>!x.includes(' ')&&x.toLowerCase()!==bw.toLowerCase())).slice(0,3)]);
     items.push({type:'fill',sentence:toks.map((t,i)=>i===bi?t.replace(bw,'____'):t).join(' '),he:s2.he,options:opts,answer:bw,full:s2.en,explain:''})}
   if(s1)items.push({type:'tr',he:s1.he,en:s1.en,explain:''});
   return items}
 async function aiLesson(p,focus){
-  const known=Object.keys(p.words).slice(-60).join(', ')||'none';
+  const known=Object.keys(p.words).slice(-120).join(', ')||'none';
   const weak=Object.entries(p.words).filter(([,w])=>w.x>=1||w.b===1).map(([e])=>e).slice(0,8).join(', ');
   const prompt=`You are Leni, a warm, focused, slightly funny English teacher for Hebrew speakers.
 Create one short lesson of exactly 6 items for this student: ${ageTxt(p.age)}; CEFR level ${LV[p.lvl]}; goals: ${goalTxt(p.goals)}.
@@ -978,7 +1085,7 @@ Items in this order:
 3-4: {"type":"mcq","ask":"short Hebrew instruction","q":"the question (Hebrew word to translate, or English sentence)","options":["4 English options"],"answer":"exactly one of the options","explain":"why"}
 5: {"type":"fill","sentence":"English sentence with ____ for one missing word","he":"Hebrew translation of the full sentence","options":["4 options"],"answer":"exactly one of the options","explain":"why"}
 6: {"type":"tr","he":"Hebrew sentence to translate to English","en":"natural English translation","explain":"tip in Hebrew"}
-Use the two new words again in later items. Return JSON only: {"items":[...]}`;
+The two intro words MUST be new for this student (not in the known list). Use them again in later items. Vary topics and sentences from lesson to lesson. Return JSON only: {"items":[...]}`;
   const r=await smp.json(prompt);
   const its=(r&&Array.isArray(r.items)?r.items:[]).filter(x=>x&&(
     (x.type==='intro'&&x.en&&x.he)||((x.type==='mcq'||x.type==='fill')&&Array.isArray(x.options)&&x.options.length>=2&&x.options.includes(x.answer)&&(x.q||x.sentence))||(x.type==='tr'&&x.he&&x.en)));
@@ -987,12 +1094,12 @@ Use the two new words again in later items. Return JSON only: {"items":[...]}`;
 let lessonBusy=false;
 async function startLesson(task){if(lessonBusy)return;lessonBusy=true;try{await startLesson2(task)}finally{lessonBusy=false}}
 let NEXTL=null;
-function prefetchLesson(){const p=cur;if(!smp||!p||(p.lessons||0)<2)return;if(NEXTL&&NEXTL.pid===p.id&&NEXTL.lvl===p.lvl)return;NEXTL={pid:p.id,lvl:p.lvl,pr:aiLesson(p).catch(()=>null)}}
+function prefetchLesson(){const p=cur;if(!smp||!p||(p.lessons||0)<1)return;if(NEXTL&&NEXTL.pid===p.id&&NEXTL.lvl===p.lvl)return;NEXTL={pid:p.id,lvl:p.lvl,pr:aiLesson(p).catch(()=>null)}}
 async function startLesson2(task){const p=cur;show('lesson');$('#lsDots').innerHTML='';$('#lsSrc').textContent='';
   $('#lsBody').innerHTML=leniSays(task?'מכינה שיעור לפי המשימה מהמורה...':'רגע, מכינה לך שיעור...');
   let items=null,src='bank';
   if(!task&&NEXTL&&NEXTL.pid===p.id&&NEXTL.lvl===p.lvl){const pr=NEXTL.pr;NEXTL=null;items=await pr;if(items)src='ai'}
-  if(!items&&smp&&(p.lessons>=2||task)){try{items=await aiLesson(p,task&&task.text);src='ai'}catch(e){}}
+  if(!items&&smp&&(p.lessons>=1||task)){try{items=await aiLesson(p,task&&task.text);src='ai'}catch(e){}}
   if(!items)items=bankLesson(p);
   L={items,i:0,ok:0,tot:0,xp:0,src,answered:false,task:task||null};
   $('#lsSrc').textContent=task?'משימה מהמורה: '+task.text:src==='ai'?'שיעור שלני הכינה במיוחד בשבילך':(p.lessons<2?'שיעור היכרות מבנק המילים':'שיעור מבנק המילים');
@@ -1167,11 +1274,13 @@ const GAMES=[
   ic:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#14163a" stroke-width="2.4" stroke-linecap="round"><ellipse cx="12" cy="9" rx="6" ry="7"/><path d="M12 16l-1 2h2zM12 18c0 2-2 2-2 4"/></svg>'}];
 let G=null;
 function stopGame(){document.documentElement.classList.remove('arcLock');if(G&&G.raf)cancelAnimationFrame(G.raf);if(G)G.alive=false;if(G&&G.timer)clearInterval(G.timer);if(G&&G.to)clearTimeout(G.to);G=null;$('#gmHud').textContent=''}
-function gameWords(p,n,filter){const lv=Math.min(p.lvl,3);
-  let cand=Object.entries(p.words).filter(([,w])=>w.he).map(([en,w])=>({en,he:w.he,ex:w.ex,weak:(w.x||0)>0}));
-  for(let l=lv;l>=0;l--)cand.push(...pool(p,l).map(w=>({en:w.en,he:w.he,ex:w.ex})));
-  const seen=new Set();cand=cand.filter(w=>{const k=w.en.toLowerCase();if(seen.has(k)||(filter&&!filter(w)))return false;seen.add(k);return true});
-  const weak=shuffle(cand.filter(w=>w.weak)).slice(0,Math.ceil(n/3));return[...weak,...shuffle(cand.filter(w=>!weak.includes(w)))].slice(0,n)}
+function gameWords(p,n,filter){const t=today(),seen=new Set(),ok=w=>{const k=w.en.toLowerCase();if(seen.has(k)||(filter&&!filter(w)))return false;seen.add(k);return true};
+  const known=Object.entries(p.words).filter(([,w])=>w.he).map(([en,w])=>({en,he:w.he,ex:w.ex,weak:(w.x||0)>0||w.b<=2,due:w.d<=t,done:w.b>=4&&w.d>t}));
+  const pr=shuffle(known.filter(w=>(w.weak||w.due)&&!w.done)),mid=shuffle(known.filter(w=>!w.weak&&!w.due&&!w.done)),done=shuffle(known.filter(w=>w.done));
+  const fr=[];for(let l=Math.min(p.lvl,3);l<=3&&fr.length<n;l++)fr.push(...shuffle(pool(p,l).filter(w=>!p.words[w.en])).map(w=>({en:w.en,he:w.he,ex:w.ex})));
+  const half=Math.ceil(n/2);const out=[...pr.filter(ok).slice(0,half)];
+  for(const src of [fr,mid,done,shuffle(W.filter(w=>okTag(p,w.t)&&w.lvl<=p.lvl))])for(const w of src){if(out.length>=n)break;if(ok(w))out.push(w)}
+  return shuffle(out)}
 function learnFromGame(w,ok){if(cur.words[w.en])markWord(w.en,ok);else if(!ok)addWord(w.en,w.he,w.ex||'')}
 function renderGames(){const p=cur;p.games=p.games||{};show('games');
   $('#gmList').innerHTML=GAMES.filter(g=>!(p.allowGames&&p.allowGames.length)||p.allowGames.includes(g.id)).map(g=>{const b=p.games[g.id]&&p.games[g.id].best;return `<button class="tile" data-act="game" data-g="${g.id}"><div class="ic" style="background:${g.color}">${g.ic}</div><b>${g.name}${g.hot?' <span class="pill off" style="font-size:12px">חדש</span>':''}</b><span>${g.desc}</span>${b!=null?`<span class="pill on">השיא שלך: ${b}${g.id==='memory'?' מהלכים':' נק\''}</span>`:''}</button>`}).join('')}
@@ -1411,6 +1520,7 @@ function statsHTML(p){const ws=Object.entries(p.words||{});
   const days=[];for(let i=13;i>=0;i--){const d=addDays(today(),-i);const e=(p.log||[]).find(x=>x.d===d);days.push(e?e.xp:0)}const mx=Math.max(GOAL,...days);
   const acc=p.stats&&p.stats.ans?Math.round(p.stats.ok/p.stats.ans*100)+'%':'—';
   return `<div class="card"><b>רמה ${LV[p.lvl]}: ${LVN[p.lvl]}</b><div class="lvbar">${LV.map((_,i)=>`<div><i style="width:${i<p.lvl?100:i===p.lvl?Math.max(0,Math.min(100,p.prog)):0}%"></i></div>`).join('')}</div><div class="lvn">${LV.map((l,i)=>`<span>${l} ${LVN[i]}</span>`).join('')}</div></div>
+  <div class="card howp"><b>איך מתקדמים?</b><div>כל שיעור מלמד <b>2 מילים חדשות</b> ומתרגל מילים שעוד לא נקלטו. תשובה נכונה מקדמת את פס הרמה, וכשהוא מגיע לסוף עולים רמה ומקבלים מילים קשות יותר. מילה שעונים עליה נכון כמה פעמים נחשבת "נקלטה" וחוזרת רק מדי פעם.</div><div style="margin-top:6px">נשארו ברמה הזו: <b>${pool(p,p.lvl).filter(w=>!(p.words||{})[w.en]).length}</b> מילים חדשות · ${Math.max(0,Math.ceil((100-(p.prog||0))/8))} תשובות נכונות בערך עד הרמה הבאה</div></div>
   <div class="kpis"><div class="kpi"><b>${acc}</b><span>תשובות נכונות</span></div><div class="kpi"><b>${ws.length}</b><span>מילים בכרטיסיות</span></div><div class="kpi"><b>${mastered}</b><span>מילים שנקלטו</span></div><div class="kpi"><b>${streakNow(p)}</b><span>ימים ברצף</span></div><div class="kpi"><b>${p.xp}</b><span>נקודות בסך הכול</span></div><div class="kpi"><b>${p.lessons||0}</b><span>שיעורים</span></div></div>
   <div class="card"><b>נקודות ב-14 הימים האחרונים</b><div class="days">${days.map(v=>`<div style="height:${Math.round(v/mx*100)}%;${v>=GOAL?'background:var(--sun)':''}" title="${v}"></div>`).join('')}</div></div>
   <div class="card" style="margin-top:14px"><b>מילים שכדאי לחזק</b>${weak.length?`<div class="wl">${weak.map(([en,w])=>`<span><b class="en">${esc(en)}</b> · ${esc(w.he)}</span>`).join('')}</div>`:'<p class="note" style="margin:6px 0 0">עוד אין. כל מילה שמתבלבלים בה תופיע כאן.</p>'}</div>`}
