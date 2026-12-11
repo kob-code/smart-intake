@@ -776,7 +776,7 @@ function goalTxt(g){return g.map(x=>({talk:'everyday conversation',work:'English
 const VIEWS=['pick','new','home','lesson','cards','pron','chat','prog','set','admin','games','game','gate'];
 let curView='pick',navPop=false;
 let lastShowAt=0;
-function show(v){if(TOUR&&v!=='home')endTour();if(v!==curView)lastShowAt=Date.now();if(v!==curView&&!navPop){try{history.pushState({v},'')}catch(e){}}curView=v;const hb=$('#homeBtn');if(hb)hb.hidden=!cur||v==='home';if(v!=='chat'&&CALL.on)endCall();if(v!=='game')stopGame();VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$('#hero').hidden=!['pick','home'].includes(v);window.scrollTo(0,0)}
+function show(v){if(curView==='chat'&&v!=='chat')summarizeChat();if(TOUR&&v!=='home')endTour();if(v!==curView)lastShowAt=Date.now();if(v!==curView&&!navPop){try{history.pushState({v},'')}catch(e){}}curView=v;const hb=$('#homeBtn');if(hb)hb.hidden=!cur||v==='home';if(v!=='chat'&&CALL.on)endCall();if(v!=='game')stopGame();VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$('#hero').hidden=!['pick','home'].includes(v);window.scrollTo(0,0)}
 function topBar(){$('#homeBtn').hidden=!cur||curView==='home';if(authMode==='gate'){['#admBtn','#setBtn','#swBtn','#whoName','#homeBtn'].forEach(q=>$(q).hidden=true);$('#outBtn').hidden=false;showInstall();return}if(authMode==='student'){['#outBtn','#admBtn','#setBtn','#swBtn'].forEach(q=>$(q).hidden=true);$('#whoName').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall();return}const inn=authMode==='in';$('#outBtn').hidden=!inn;$('#admBtn').hidden=!inn;$('#admBtn').textContent=isAdmin?'ניהול':'התלמידים שלי';$('#setBtn').hidden=!(isAdmin||authMode==='local'||authMode==='out');
   $('#whoName').hidden=$('#swBtn').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall()}
 function renderHero(){const p=cur;topBar();
@@ -844,6 +844,7 @@ async function aiLesson(p,focus){
   const prompt=`You are Leni, a warm, focused, slightly funny English teacher for Hebrew speakers.
 Create one short lesson of exactly 6 items for this student: ${ageTxt(p.age)}; CEFR level ${LV[p.lvl]}; goals: ${goalTxt(p.goals)}.
 ${focus?'IMPORTANT: build the whole lesson around this task from the human teacher: '+focus+'.':teacherTxt(p)}
+${p.memory&&p.memory.interests&&p.memory.interests.length?'Student interests (use them in examples and sentences): '+p.memory.interests.join(', ')+'.':''}${p.memory&&p.memory.mistakes&&p.memory.mistakes.length?' Recurring mistakes to practice: '+p.memory.mistakes.join(', ')+'.':''}
 Words the student already knows (do not introduce them as new): ${known}.
 ${weak?'Weak words to practice inside the questions: '+weak+'.':''}
 ${hebMix(p.lvl)} Keep every "explain" to one short sentence, written in Hebrew unless told otherwise. Age-appropriate content only.
@@ -955,10 +956,36 @@ function pronDone(heard){const s=PR.list[PR.i%PR.list.length];if(!heard){$('#prR
 const TOPICS=[['free','שיחה חופשית'],['meet','היכרות'],['work','בעבודה: שיחה עם לקוח'],['food','במסעדה'],['travel','בשדה התעופה'],['kids','חיות ומשחקים']];
 let CH={topic:'meet',msgs:[],busy:false,pid:null};const CALL={on:false,tries:0};
 function setStatus(t){$('#callStatus').textContent=t}
+/* ---------- Leni's memory of each student ---------- */
+function cleanMem(r){const L=(a,n)=>(Array.isArray(a)?a:[]).map(x=>String(x).trim().slice(0,80)).filter(Boolean).slice(0,n);return{about:L(r.about,8),interests:L(r.interests,8),mistakes:L(r.mistakes,8),next:String(r.next||'').slice(0,160),topic:String(r.topic||'').slice(0,80),updated:today()}}
+function memTxt(p){const m=p&&p.memory;if(!m)return'';const parts=[m.about&&m.about.length?'About the student: '+m.about.join('; '):'',m.interests&&m.interests.length?'Interests: '+m.interests.join('; '):'',m.mistakes&&m.mistakes.length?'Recurring mistakes to gently work on: '+m.mistakes.join('; '):'',m.next?'Your plan for this time: '+m.next:'',m.topic?'Last time you talked about: '+m.topic:''].filter(Boolean);
+  return parts.length?'What you remember about this student from previous conversations (use it naturally, like a teacher who knows them well; never read it out as a list): '+parts.join(' | ')+'.':''}
+let memBusy=false;
+async function summarizeChat(){const p=cur;if(!smp||!p||memBusy||!CH||CH.pid!==p.id)return;const mine=CH.msgs.filter(m=>m.r==='me').length;if(mine<(CH.memAt||0)+2)return;memBusy=true;
+  const hist=CH.msgs.slice(-30).map(m=>(m.r==='me'?'Student: ':'Leni: ')+(m.say||m.t)).join('\n');
+  try{const r=await smp.json(`You are Leni, an English teacher. Update your private notes about this student after today's conversation, so next time you can continue like a teacher who knows them.
+Student: ${p.name}, ${ageTxt(p.age)}, level ${LV[p.lvl]}.
+Your notes so far (JSON): ${JSON.stringify(p.memory||{})}
+Today's conversation:
+${hist}
+Rules: keep what is still true, add what is new, drop what is outdated. Write every item in short Hebrew. Never store addresses, phone numbers, school or workplace names, last names of other people, health details, or anything private or sensitive; keep only friendly facts useful for teaching (family members by first name, pets, hobbies, favorite things, what they like to talk about).
+Return JSON only: {"about":["up to 8 short facts about the student"],"interests":["up to 8 interests"],"mistakes":["up to 8 recurring English mistakes, e.g. מבלבל/ת בין he ל-she"],"next":"one sentence: what to practice next time","topic":"what you talked about today, a few words"}`);
+    if(r&&typeof r==='object'){p.memory=cleanMem(r);save(p);CH.memAt=mine}}catch(e){}finally{memBusy=false}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&curView==='chat')summarizeChat()});
+async function personalOpening(p){if(!smp||!p.memory)return;const pid=p.id;
+  try{const r=await smp.json(`You are Leni ("לני"), a warm, funny English teacher for Hebrew speakers, starting today's voice conversation with ${p.name} (${ageTxt(p.age)}, level ${LV[p.lvl]}).
+${memTxt(p)}
+${teacherTxt(p)}
+${hebMix(p.lvl)}
+Write your opening: greet ${p.name} by name, mention one thing you remember about them, and ask one simple question at their level. 1-2 short spoken sentences, no emojis.
+"speak" = the same text with full correct niqqud on every Hebrew word.
+Return JSON only: {"reply":"...","speak":"..."}`);
+    const t=r&&String(r.reply||'').trim();if(!t||!CH||CH.pid!==pid||CH.msgs.some(m=>m.r==='me')||CALL.on)return;
+    const strip=x=>String(x).replace(/[֑-ׇ]/g,'').replace(/\s+/g,' ').trim();CH.msgs[0]={r:'le',t,say:t,pre:r.speak&&strip(r.speak)===strip(t)?String(r.speak):undefined};renderMsgs()}catch(e){}}
 function startChat(){show('chat');paintAvatars();const tops=TOPICS.filter(([k])=>cur.age==='adult'?k!=='kids':k!=='work');
   $('#topics').innerHTML=tops.map(([k,t])=>`<button class="opt" data-topic="${k}" aria-pressed="${k===CH.topic}">${t}</button>`).join('');
   if(!CH.msgs.length||CH.pid!==cur.id){CH={topic:CH.topic,msgs:[],busy:false,pid:cur.id};const tk=openTasks(cur)[0];
-    const g=cur.age==='kid'||cur.age==='teen'?'':'';const open=cur.lvl===0?`היי ${cur.name}, אני לני! בואו נתחיל בקטנה. באנגלית שואלים מה שלומך כך: How are you? נסו לענות לי: I am good.`:cur.lvl===1?`היי ${cur.name}! Nice to see you. How are you today? אפשר לענות במשפט קצר.`:`Hi ${cur.name}! I'm Leni. How's your day going?`;CH.msgs.push({r:'le',t:open,say:open});if(tk)CH.msgs.push({r:'le',t:'המורה ביקש שנתרגל היום: '+tk.text+'. בואו נתחיל!',say:'המורה ביקש שנתרגל היום משהו מיוחד. בואו נתחיל!'})}
+    const g=cur.age==='kid'||cur.age==='teen'?'':'';const open=cur.lvl===0?`היי ${cur.name}, אני לני! בואו נתחיל בקטנה. באנגלית שואלים מה שלומך כך: How are you? נסו לענות לי: I am good.`:cur.lvl===1?`היי ${cur.name}! Nice to see you. How are you today? אפשר לענות במשפט קצר.`:`Hi ${cur.name}! I'm Leni. How's your day going?`;CH.msgs.push({r:'le',t:open,say:open});if(tk)CH.msgs.push({r:'le',t:'המורה ביקש שנתרגל היום: '+tk.text+'. בואו נתחיל!',say:'המורה ביקש שנתרגל היום משהו מיוחד. בואו נתחיל!'});personalOpening(cur)}
   $('#capLeni').textContent='';$('#capMe').textContent='';renderMsgs();renderCallUI()}
 function renderCallUI(){const b=$('#callBtn');b.textContent=CALL.on?'סיום שיחה':'שיחה קולית';b.className='cbtn '+(CALL.on?'end':'go');
   $('#callSub').textContent=CALL.on?'בשיחה':'מורה לאנגלית · מחוברת';
@@ -979,6 +1006,7 @@ async function sendChat(text){text=text.trim();if(!text||CH.busy||!smp)return;CH
   const prompt=`You are Leni ("לני", from "Learn"), a real-feeling English teacher for Hebrew speakers, talking with a student on a voice call. Personality: warm and encouraging, focused, with light humor. Sound like a real person, not a robot.
 Student: ${cur.name}, ${ageTxt(cur.age)}, CEFR level ${LV[cur.lvl]}, goals: ${goalTxt(cur.goals)}.
 ${teacherTxt(cur)}
+${memTxt(cur)}
 Conversation topic (Hebrew label): ${topic}. If it is a role-play topic, play the other side (customer, waiter, airport clerk) while still teaching.
 ${hebMix(cur.lvl)}
 Rules: "reply" is exactly what you SAY out loud: 1-3 short, natural spoken sentences, following the language mix above (Hebrew must be natural, correct, native-sounding Israeli Hebrew), no emojis, lists or brackets, always ending with a question or a small task. English at the student's level. Age-appropriate content only. If the student answered in Hebrew, that is fine: help them say it in English.
@@ -992,6 +1020,7 @@ Return JSON only: {"reply":"...","speak":"...","correction":"...","word":{"en":"
     const w=r&&r.word&&r.word.en&&r.word.he?{en:String(r.word.en),he:String(r.word.he)}:null;
     const strip=x=>String(x).replace(/[\u0591-\u05C7]/g,'').replace(/\s+/g,' ').trim();const pre=r&&r.speak&&strip(r.speak)===strip(reply)?String(r.speak):(hasHe(reply)?undefined:reply);
     CH.msgs.push({r:'le',t:reply,pre,fix:r&&r.correction?String(r.correction):'',w});CH.busy=false;renderMsgs();addXP(5);adapt(!(r&&r.correction));
+    if(CH.msgs.filter(m=>m.r==='me').length%8===0)summarizeChat();
     await leniTalk(reply,pre);if(CALL.on)listenTurn();else setStatus('')}
   catch(e){CH.busy=false;CH.msgs.pop();renderMsgs();$('#chatIn').value=text;setStatus('');toast(e&&e.code==='rate_limited'?'לני צריכה דקה מנוחה. נסו שוב עוד רגע.':'משהו השתבש. נסו שוב.');if(CALL.on)endCall()}}
 
@@ -1367,7 +1396,9 @@ function renderStudent(){const x=ADM.sel,p=x.p,t=ADM.t,done=p.taskDone||{};
    <div class="card"><b style="font-size:18px">חוות דעת וציון</b>
     <form class="form" id="noteForm" style="gap:10px;margin-top:10px"><textarea id="nText" rows="3" placeholder="מה הולך טוב, ועל מה כדאי לעבוד" required></textarea><div class="row"><label class="lab" for="nGrade">ציון (0-100, לא חובה)</label><input type="number" id="nGrade" min="0" max="100" style="width:110px"></div><button class="btn" type="submit">שמירה</button></form>
     ${gradeLine(t.notes)}<div style="margin-top:12px">${notesHTML(t.notes)}</div></div>
-  </div>${x.kind==='link'?`<div class="row" style="margin-top:22px" id="sdelRow"><button class="btn2" data-act="sdel">מחיקת התלמיד והקישור</button></div>`:''}`}
+  </div>${memCard(x)}${x.kind==='link'?`<div class="row" style="margin-top:22px" id="sdelRow"><button class="btn2" data-act="sdel">מחיקת התלמיד והקישור</button></div>`:''}`}
+function memCard(x){const m=x.p.memory;const L=(t,a)=>a&&a.length?`<div><span class="lab">${t}</span><div class="wl" style="margin-top:6px">${a.map(v=>`<span>${esc(v)}</span>`).join('')}</div></div>`:'';
+  return `<div class="card" style="margin-top:14px;display:grid;gap:12px"><b style="font-size:18px">מה לני זוכרת על ${esc(x.p.name)}</b>${m?`${L('עליו/ה',m.about)}${L('תחומי עניין',m.interests)}${L('טעויות שחוזרות',m.mistakes)}${m.next?`<div><span class="lab">מה לתרגל בפעם הבאה</span><div>${esc(m.next)}</div></div>`:''}${m.topic?`<div class="lab">שיחה אחרונה: ${esc(m.topic)} · ${esc(heDate(m.updated))}</div>`:''}${x.kind==='link'||x.uid===uid?'<div class="row"><button class="btn2" data-act="memclear">מחיקת הזיכרון</button></div>':''}`:'<p class="note" style="margin:0">עוד אין. אחרי השיחה הראשונה עם לני יופיע כאן מה היא למדה על התלמיד.</p>'}</div>`}
 async function saveTeacher(){try{await fb.setTeacherX(ADM.sel,ADM.t);if(ADM.tdocs)ADM.tdocs[tkey(ADM.sel)]=JSON.parse(JSON.stringify(ADM.t));toast('נשמר');renderStudent()}catch(e){toast('השמירה נכשלה: '+((e&&e.code)||''))}}
 
 /* ---------- settings ---------- */
@@ -1517,6 +1548,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   else if(a==='edelno'){if(EDIT)renderEdit(EDIT.p,EDIT.from)}
   else if(a==='edelyes'){if(EDIT)deleteEdit()}
   else if(a==='gatecheck')gateCheck();
+  else if(a==='memclear'){const x=ADM.sel;if(!x)return;x.p.memory=null;(x.kind==='link'?fb.saveStudent(x.sid,JSON.parse(JSON.stringify(x.p))):Promise.resolve(save(x.p))).then(()=>{toast('הזיכרון נמחק');renderStudent()}).catch(e=>toast('המחיקה נכשלה: '+((e&&e.code)||'')))}
   else if(a==='install')doInstall();
   else if(a==='closesheet')$('#iosSheet').hidden=true;
 });
