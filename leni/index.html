@@ -1683,8 +1683,20 @@ async function createLinkStudent(){const name=$('#aName').value.trim();if(!name)
   const x={kind:'link',sid,p};ADM.list.push(x);ADM.sel=x;ADM.t={notes:[],tasks:[]};$('#admTitle').textContent=p.name;renderStudent();toast('נוצר! עכשיו שולחים לו את הקישור')}
 async function openStudent(i){const x=ADM.list[i];if(!x)return;ADM.sel=x;$('#admTitle').textContent=x.p.name;$('#admBody').innerHTML='<div class="card">טוענת...</div>';
   let t=null;try{t=await fb.getTeacherX(x)}catch(e){}ADM.t={notes:(t&&t.notes)||[],tasks:(t&&t.tasks)||[]};renderStudent()}
+function mkLinkCard(n){return `<div class="card" style="margin-bottom:14px;border-color:var(--sun);display:grid;gap:8px"><b>ל${esc(n)} עדיין אין קישור אישי</b><p class="note" style="margin:0">${esc(n)} נוצר/ה בגרסה הקודמת, ולכן צריך/ה להתחבר עם Google. לחיצה כאן יוצרת קישור אישי: כל ההתקדמות, המשימות וההערות עוברות אליו, ומאז נכנסים ישר בלי Google.</p><div class="row"><button class="btn" data-act="mklink">יצירת קישור אישי</button></div></div>`}
+let mkBusy=false;
+async function makeLink(x){if(mkBusy)return;mkBusy=true;const p=x.p;
+  try{const a=new Uint8Array(24);crypto.getRandomValues(a);const ch='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';const sid=[...a].map(b=>ch[b%ch.length]).join('');
+    const q=JSON.parse(JSON.stringify(p));q.id=sid;q.kind='link';q.allow=q.allow||FEATURES.map(f=>f[0]).filter(k=>k!=='tots'||q.age==='tot');q.allowGames=q.allowGames&&q.allowGames.length?q.allowGames:GAMES.map(g=>g.id);
+    const tch=(ADM.teachers||[]).find(t=>t.uid===x.uid&&t.status==='approved');const owner=x.uid===uid||!isAdmin?uid:(tch?x.uid:uid);
+    q.createdBy=owner;q.teacher=tch?{name:tch.name||'',email:tch.email||''}:{name:(fbUser&&(fbUser.displayName||fbUser.email))||'',email:(fbUser&&fbUser.email)||''};
+    await fb.createStudent(sid,q);
+    try{const t=await fb.getTeacherX(x);if(t)await fb.setTeacherX({kind:'link',sid},t)}catch(e){}
+    try{await fb.deleteGoogleProfile(x.uid,p.id)}catch(e){}
+    mkBusy=false;toast('נוצר קישור אישי ל'+p.name);return {kind:'link',sid,p:q}}
+  catch(e){mkBusy=false;toast('לא הצלחתי ליצור קישור: '+((e&&e.code)||''));return null}}
 function renderStudent(){const x=ADM.sel,p=x.p,t=ADM.t,done=p.taskDone||{};
-  $('#admBody').innerHTML=`${x.kind==='link'||x.uid===uid?'<div class="row" style="margin-bottom:10px"><button class="btn" data-act="admedit">עריכה או מחיקה</button></div>':''}<p class="note" style="margin:0 0 12px">${esc(p.age==='tot'?'גן (3-6)':isKid(p)?'ילד/ה':p.age==='teen'?'נוער':'מבוגר/ת')} · ${esc((p.goals||[]).map(g=>({talk:'שיחה יומיומית',work:'אנגלית לעבודה',write:'קריאה, כתיבה ודקדוק'})[g]||g).join(', '))} · ${x.kind==='link'?'תלמיד עם קישור אישי':'חשבון: '+esc((p.owner&&(p.owner.e||p.owner.n))||'—')}</p>${x.kind==='link'?linkBox(x.sid,p.name)+`<div class="card" style="margin-top:14px;display:grid;gap:10px"><b>מה ${esc(p.name)} מקבל באפליקציה</b>${featOpts(p.allow||FEATURES.map(f=>f[0]),'eFeat')}<div class="subopts" id="eGamesWrap" ${(p.allow||['games']).includes('games')?'':'hidden'}><span class="lab">אילו משחקים</span><div style="margin-top:8px">${gameOpts(p.allowGames&&p.allowGames.length?p.allowGames:GAMES.map(g=>g.id),'eGames')}</div></div><div class="row"><button class="btn" data-act="savefeat">שמירה</button></div></div><div style="height:14px"></div>`:''}${statsHTML(p)}
+  $('#admBody').innerHTML=`${x.kind==='link'||x.uid===uid?'<div class="row" style="margin-bottom:10px"><button class="btn" data-act="admedit">עריכה או מחיקה</button></div>':''}<p class="note" style="margin:0 0 12px">${esc(p.age==='tot'?'גן (3-6)':isKid(p)?'ילד/ה':p.age==='teen'?'נוער':'מבוגר/ת')} · ${esc((p.goals||[]).map(g=>({talk:'שיחה יומיומית',work:'אנגלית לעבודה',write:'קריאה, כתיבה ודקדוק'})[g]||g).join(', '))} · ${x.kind==='link'?'תלמיד עם קישור אישי':'חשבון: '+esc((p.owner&&(p.owner.e||p.owner.n))||'—')}</p>${x.kind!=='link'?mkLinkCard(p.name):''}${x.kind==='link'?linkBox(x.sid,p.name)+`<div class="card" style="margin-top:14px;display:grid;gap:10px"><b>מה ${esc(p.name)} מקבל באפליקציה</b>${featOpts(p.allow||FEATURES.map(f=>f[0]),'eFeat')}<div class="subopts" id="eGamesWrap" ${(p.allow||['games']).includes('games')?'':'hidden'}><span class="lab">אילו משחקים</span><div style="margin-top:8px">${gameOpts(p.allowGames&&p.allowGames.length?p.allowGames:GAMES.map(g=>g.id),'eGames')}</div></div><div class="row"><button class="btn" data-act="savefeat">שמירה</button></div></div><div style="height:14px"></div>`:''}${statsHTML(p)}
   <div class="two">
    <div class="card"><b style="font-size:18px">משימות ללני</b><p class="note" style="margin:4px 0 10px">כתבו ללני מה לתרגל עם התלמיד. היא תבנה על זה שיעורים ושיחות.</p>
     <form class="form" id="taskForm" style="gap:10px"><textarea id="tText" rows="2" placeholder="למשל: לתרגל זמן עבר עם פעלים יומיומיים" required></textarea><div class="row"><label class="lab" for="tDue">עד תאריך (לא חובה)</label><input type="date" id="tDue" style="border:2px solid var(--line);border-radius:12px;padding:8px;background:var(--card)"></div><button class="btn" type="submit">הוספת משימה</button></form>
@@ -1808,7 +1820,7 @@ function renderEdit(p,from){const link=p.kind==='link';EDIT={p,from};$('#newTitl
   $('#nStep4').hidden=!link;const al=p.allow||FEATURES.map(f=>f[0]);$('#nFeatBox').innerHTML=featOpts(al,'nFeat');
   $('#nGamesBox').innerHTML=gameOpts(p.allowGames&&p.allowGames.length?p.allowGames:GAMES.map(g=>g.id),'nGames');$('#nGamesWrap').hidden=!al.includes('games');
   $('#nSubmit').textContent='שמירת שינויים';
-  const ex=$('#editExtra');ex.hidden=false;ex.innerHTML=`${link?`<div style="margin-top:22px">${linkBox(p.id,p.name)}</div>`:''}<div class="card" style="margin-top:22px;border-color:var(--coral)" id="edelRow"><b>מחיקת התלמיד</b><p class="note" style="margin:6px 0 12px">כל ההתקדמות תימחק${link?' והקישור יפסיק לעבוד':''}. אי אפשר לבטל.</p><button class="btn2" style="border-color:var(--coral);color:var(--coral)" data-act="edel">מחיקת ${esc(p.name)}</button></div>`;
+  const ex=$('#editExtra');ex.hidden=false;ex.innerHTML=`${link?`<div style="margin-top:22px">${linkBox(p.id,p.name)}</div>`:`<div style="margin-top:22px">${mkLinkCard(p.name)}</div>`}<div class="card" style="margin-top:22px;border-color:var(--coral)" id="edelRow"><b>מחיקת התלמיד</b><p class="note" style="margin:6px 0 12px">כל ההתקדמות תימחק${link?' והקישור יפסיק לעבוד':''}. אי אפשר לבטל.</p><button class="btn2" style="border-color:var(--coral);color:var(--coral)" data-act="edel">מחיקת ${esc(p.name)}</button></div>`;
   show('new');window.scrollTo(0,0)}
 function editBack(){const f=EDIT&&EDIT.from;EDIT=null;if(f==='admin')openAdmin();else renderPick()}
 async function saveEdit(){const p=EDIT.p,link=p.kind==='link';const name=$('#nName').value.trim();if(!name)return;
@@ -1929,6 +1941,10 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   else if(a==='newcancel'){if(EDIT)editBack();else renderPick()}
   else if(a==='edit'){const p=profiles.find(x=>x.id===t.dataset.id);if(p)renderEdit(p,'pick')}
   else if(a==='admedit'){if(ADM.sel)renderEdit(ADM.sel.p,'admin')}
+  else if(a==='mklink'){const fromAdm=curView==='admin'&&ADM.sel;const x=fromAdm?ADM.sel:(EDIT&&EDIT.from==='admin'&&ADM.sel?ADM.sel:{kind:'google',uid,p:EDIT&&EDIT.p});if(!x||!x.p)return;
+    t.disabled=true;t.textContent='יוצרת...';makeLink(x).then(nx=>{if(!nx){t.disabled=false;t.textContent='יצירת קישור אישי';return}
+      const i=ADM.list.indexOf(x);if(i>=0)ADM.list[i]=nx;const j=profiles.findIndex(q=>q.id===x.p.id);if(j>=0){profiles[j]=nx.p;cacheProfiles()}if(cur&&cur.id===x.p.id)cur=nx.p;
+      if(fromAdm||(EDIT&&EDIT.from==='admin')){ADM.sel=nx;show('admin');$('#admTitle').textContent=nx.p.name;renderStudent()}else renderEdit(nx.p,EDIT.from)})}
   else if(a==='edel')$('#edelRow').innerHTML=`<b>למחוק את ${esc(EDIT.p.name)}?</b><p class="note" style="margin:6px 0 12px">אי אפשר לבטל.</p><div class="row"><button class="btn" style="background:var(--coral)" data-act="edelyes">כן, למחוק</button><button class="btn2" data-act="edelno">ביטול</button></div>`;
   else if(a==='edelno'){if(EDIT)renderEdit(EDIT.p,EDIT.from)}
   else if(a==='edelyes'){if(EDIT)deleteEdit()}
