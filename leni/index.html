@@ -53,6 +53,7 @@ body.noai .needai,body.nomic .needmic{display:none!important}
 .who{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .chip{background:rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:6px 14px;min-height:38px;font-size:14px}
 .chip.hot{background:var(--sun);color:#14163a;font-weight:700}
+.nbadge{background:var(--coral);color:#fff;border-radius:999px;min-width:22px;height:22px;padding:0 6px;font-size:13px;font-weight:800;display:inline-grid;place-items:center;margin-inline-start:-14px;margin-top:-22px;box-shadow:0 0 0 2px var(--deep)}
 </style>
 <header class="top"><div class="wrap">
   <div class="logo"><img src="icon-192.png" alt="" width="34" height="34">לני<span class="role" id="roleTag"></span></div>
@@ -61,7 +62,8 @@ body.noai .needai,body.nomic .needmic{display:none!important}
     <button class="chip hot" data-act="install" id="instBtn" hidden>התקנת האפליקציה</button>
     <span class="chip" id="whoName" hidden></span>
     <button class="chip" data-act="pick" id="swBtn" hidden>החלפת תלמיד</button>
-    <button class="chip" data-act="admin" id="admBtn" hidden>ניהול</button>
+    <button class="chip" data-act="admin" id="admBtn" hidden>ניהול</button><span class="nbadge" id="admBadge" hidden></span>
+    <button class="chip" data-act="help" id="helpBtn" hidden>מדריך</button>
     <button class="chip" data-act="settings" id="setBtn" hidden>הגדרות</button>
     <button class="chip" data-act="logout" id="outBtn" hidden>יציאה</button>
   </div>
@@ -843,8 +845,8 @@ function setTheme(v){const th=authMode==='student'||STU_VIEWS.includes(v)?'stude
   document.body.classList.remove('th-student','th-teacher','th-admin');document.body.classList.add('th-'+th);
   const tag=$('#roleTag');if(tag){tag.textContent=th==='student'?(authMode==='student'?'תלמיד/ה':'מצב תלמיד'):th==='admin'?'מנהל':(authMode==='local'?'':'מורה');tag.hidden=!tag.textContent}}
 let lastShowAt=0;
-function show(v){if(curView==='chat'&&v!=='chat')summarizeChat();if(TOUR&&v!=='home')endTour();if(v!==curView)lastShowAt=Date.now();if(v!==curView&&!navPop){try{history.pushState({v},'')}catch(e){}}curView=v;const hb=$('#homeBtn');if(hb)hb.hidden=!cur||v==='home';if(v!=='chat'&&CALL.on)endCall();if(v!=='game')stopGame();VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);setTheme(v);$('#hero').hidden=!['pick','home'].includes(v);window.scrollTo(0,0)}
-function topBar(){$('#homeBtn').hidden=!cur||curView==='home';if(authMode==='gate'){['#admBtn','#setBtn','#swBtn','#whoName','#homeBtn'].forEach(q=>$(q).hidden=true);$('#outBtn').hidden=false;showInstall();return}if(authMode==='student'){['#admBtn','#setBtn','#swBtn'].forEach(q=>$(q).hidden=true);$('#outBtn').hidden=false;$('#outBtn').textContent='יציאה';$('#whoName').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall();return}const inn=authMode==='in';$('#outBtn').hidden=!inn;$('#admBtn').hidden=!inn;$('#admBtn').textContent=isAdmin?'ניהול':'התלמידים שלי';$('#setBtn').hidden=!(isAdmin||authMode==='local'||authMode==='out');
+function show(v){if(curView==='chat'&&v!=='chat')summarizeChat();if(TOUR&&v!==TOUR.view)endTour();if(v!==curView)lastShowAt=Date.now();if(v!==curView&&!navPop){try{history.pushState({v},'')}catch(e){}}curView=v;const hb=$('#homeBtn');if(hb)hb.hidden=!cur||v==='home';if(v!=='chat'&&CALL.on)endCall();if(v!=='game')stopGame();VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);setTheme(v);$('#hero').hidden=!['pick','home'].includes(v);window.scrollTo(0,0)}
+function topBar(){{const hb=$('#helpBtn');if(hb)hb.hidden=!(authMode==='in'&&!cur)}$('#homeBtn').hidden=!cur||curView==='home';if(authMode==='gate'){['#admBtn','#setBtn','#swBtn','#whoName','#homeBtn'].forEach(q=>$(q).hidden=true);$('#outBtn').hidden=false;showInstall();return}if(authMode==='student'){['#admBtn','#setBtn','#swBtn'].forEach(q=>$(q).hidden=true);$('#outBtn').hidden=false;$('#outBtn').textContent='יציאה';$('#whoName').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall();return}const inn=authMode==='in';$('#outBtn').hidden=!inn;$('#admBtn').hidden=!inn;$('#admBtn').textContent=isAdmin?'ניהול':'התלמידים שלי';$('#setBtn').hidden=!(isAdmin||authMode==='local'||authMode==='out');
   $('#whoName').hidden=$('#swBtn').hidden=!cur;if(cur)$('#whoName').textContent=cur.name+' · '+LV[cur.lvl];showInstall()}
 function renderHero(){const p=cur;topBar();
   if(!p){const fn=((fbUser&&fbUser.displayName)||'').split(' ')[0];if(authMode==='in'&&fbUser){$('#heroTitle').textContent='שלום'+(fn?', '+fn:'')+'!';$('#heroSay').textContent=isAdmin?'כאן מנהלים את כל לני: מורים, תלמידים והתקדמות. התלמידים שלך מחכים למטה.':'כאן יוצרים תלמידים, שולחים להם קישור אישי ועוקבים אחרי ההתקדמות שלהם. אני אדאג לשאר.'}
@@ -884,11 +886,22 @@ const TOURTXT={lesson:'שיעור קצר של כמה דקות. לני בונה �
 function tourSteps(p){const st=[{sel:'.heroPic',t:'נעים מאוד! אני לני, המורה שלך לאנגלית. אני מדברת איתך, מסבירה ומעודדת.'},{sel:'#heroStats',t:'כאן רואים כמה נקודות צברת היום, כמה ימים ברצף למדת ומה הרמה שלך.'}];
   (p.allow||FEATURES.map(f=>f[0])).forEach(k=>{const el=document.querySelector('#v-home .tile[data-act='+k+']');if(el&&!el.hidden&&TOURTXT[k])st.push({sel:'#v-home .tile[data-act='+k+']',t:TOURTXT[k]})});
   st.push({sel:null,t:'זהו, אפשר להתחיל! טיפ קטן: כל יום כמה דקות עדיף על הרבה פעם בשבוע. בהצלחה!',last:true});return st}
-function startTour(){if(!cur||curView!=='home')return;TOUR={i:0,steps:tourSteps(cur)};$('#tour').hidden=false;drawTour()}
+function startTour(){if(!cur||curView!=='home')return;TOUR={i:0,steps:tourSteps(cur),view:'home',onEnd:()=>{if(cur){cur.tour=true;save(cur)}}};$('#tour').hidden=false;drawTour()}
 function drawTour(){document.querySelectorAll('.tourOn').forEach(e=>e.classList.remove('tourOn'));const s=TOUR.steps[TOUR.i];const el=s.sel&&document.querySelector(s.sel);
   document.body.classList.toggle('tourDim',!el);if(el){el.classList.add('tourOn');el.scrollIntoView({block:'center',behavior:'smooth'})}
   $('#tourTxt').innerHTML=leniSays(s.t);$('#tourN').textContent=(TOUR.i+1)+' מתוך '+TOUR.steps.length;$('#tourNext').textContent=s.last?'יאללה, מתחילים!':'הבנתי';$('#tourSkip').hidden=!!s.last}
-function endTour(){document.querySelectorAll('.tourOn').forEach(e=>e.classList.remove('tourOn'));document.body.classList.remove('tourDim');$('#tour').hidden=true;TOUR=null;if(cur){cur.tour=true;save(cur)}window.scrollTo({top:0,behavior:'smooth'})}
+function endTour(){document.querySelectorAll('.tourOn').forEach(e=>e.classList.remove('tourOn'));document.body.classList.remove('tourDim');$('#tour').hidden=true;const t=TOUR;TOUR=null;if(t&&t.onEnd)t.onEnd();window.scrollTo({top:0,behavior:'smooth'})}
+function teacherTourSteps(){const fn=((fbUser&&fbUser.displayName)||'').split(' ')[0];const st=[
+  {sel:'.heroPic',t:`שלום${fn?' '+fn:''}! אני לני. אני מלמדת את התלמידים שלך אנגלית: שיעורים, שיחה בקול, הגייה, כרטיסיות ומשחקים. את/ה מחליט/ה מה כל תלמיד מקבל.`},
+  {sel:'#pickList .pcard.add',t:'כאן יוצרים תלמיד חדש: שם, גיל, מה ללמוד ומה הוא יקבל באפליקציה. בסוף מקבלים קישור אישי, ושולחים לו אותו בוואטסאפ. הוא לא צריך חשבון Google.'}];
+  if(document.querySelector('#pickList [data-act=edit]'))st.push({sel:'#pickList [data-act=edit]',t:'"עריכה וקישור": משנים פרטים, שולחים שוב את הקישור, או מוחקים תלמיד.'});
+  st.push({sel:'#pickList .pcard[data-act=open]',t:'לחיצה על תלמיד מראה בדיוק מה הוא רואה, ככה אפשר לנסות הכול בעצמך.',opt:1});
+  st.push({sel:'#admBtn',t:isAdmin?'"ניהול": לוח הבקרה שלך. כאן מאשרים מורים חדשים, רואים את כל המורים והתלמידים בגרפים, נותנים משימות וציונים.':'"התלמידים שלי": רואים את ההתקדמות של כל תלמיד, נותנים משימות ללני, וכותבים חוות דעת וציונים.'});
+  if(isAdmin)st.push({sel:'#setBtn',t:'"הגדרות": מפתח ה-AI, התמונה והקול של לני.'});
+  st.push({sel:'#helpBtn',t:'אפשר לראות את המדריך הזה שוב בכל רגע, בכפתור "מדריך".'});
+  st.push({sel:null,t:'זהו! מתחילים ביצירת התלמיד הראשון. אני כאן לכל השאר.',last:true});
+  return st.filter(x=>!x.sel||document.querySelector(x.sel))}
+function startTeacherTour(){if(curView!=='pick'||authMode!=='in')return;TOUR={i:0,steps:teacherTourSteps(),view:'pick',onEnd:()=>{if(fb&&fb.markTour)fb.markTour().catch(()=>{})}};$('#tour').hidden=false;drawTour()}
 
 /* ---------- lessons ---------- */
 let L=null;
@@ -1380,7 +1393,8 @@ function renderDash(){ADM.view='dash';$('#admTitle').textContent='ניהול';co
   for(const x of ADM.list){const i=sInfo(x);tt+=i.tasks;td+=i.done}
   const perT=appr.map(t=>({t,avg:avgOf(t.studs.map(sInfo).filter(i=>i.avg!=null).map(i=>i.avg))}));
   const req=ADM.teachers.filter(t=>t.status==='pending');
-  $('#admBody').innerHTML=`${req.length?`<div class="card reqcard" style="display:grid;gap:12px;margin-bottom:14px"><b style="font-size:18px">ממתינים לאישור (${req.length})</b>${req.map(t=>`<div class="task"><div><b>${esc(t.name||'ללא שם')}</b> <span class="lab en">${esc(t.email||'')}</span><div class="lab">${[t.phone,t.org,t.note].filter(Boolean).map(esc).join(' · ')}${t.requested?' · ביקש/ה ב-'+esc(heDate(t.requested)):''}</div></div><div class="row"><button class="btn" data-act="tapprove" data-u="${esc(t.uid)}">אישור</button><button class="btn2" data-act="treject" data-u="${esc(t.uid)}">דחייה</button></div></div>`).join('')}</div>`:''}
+  const askN='Notification' in window&&Notification.permission==='default'?`<div class="tip" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>רוצה התראה במכשיר כשמורה חדש מבקש להצטרף?</span><button class="btn" data-act="notify">הפעלת התראות</button></div>`:'';
+  $('#admBody').innerHTML=askN+`${req.length?`<div class="card reqcard" style="display:grid;gap:12px;margin-bottom:14px"><b style="font-size:18px">ממתינים לאישור (${req.length})</b>${req.map(t=>`<div class="task"><div><b>${esc(t.name||'ללא שם')}</b> <span class="lab en">${esc(t.email||'')}</span><div class="lab">${[t.phone,t.org,t.note].filter(Boolean).map(esc).join(' · ')}${t.requested?' · ביקש/ה ב-'+esc(heDate(t.requested)):''}</div></div><div class="row"><button class="btn" data-act="tapprove" data-u="${esc(t.uid)}">אישור</button><button class="btn2" data-act="treject" data-u="${esc(t.uid)}">דחייה</button></div></div>`).join('')}</div>`:''}
   <div class="kpis" style="margin-top:0"><div class="kpi"><b>${appr.length}</b><span>מורים פעילים</span></div><div class="kpi"><b>${ADM.list.length}</b><span>תלמידים</span></div><div class="kpi"><b>${active}</b><span>תלמידים פעילים השבוע</span></div><div class="kpi"><b>${tt?Math.round(td/tt*100)+'%':'—'}</b><span>משימות שבוצעו</span></div></div>
   <div class="dgrid"><div class="card"><b>תלמידים לכל מורה</b><div style="margin-top:12px">${donutHTML(appr.map(t=>({l:t.name||'ללא שם',v:t.studs.length})))}</div></div>
   <div class="card"><b>ממוצע ציונים לפי מורה</b><div style="margin-top:12px">${barsHTML(perT.filter(x=>x.avg!=null).map(x=>({l:x.t.name||'ללא שם',v:x.avg})),100)}</div></div>
@@ -1604,6 +1618,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   else if(a==='admdash'){ADM.view='dash';ADM.tf=null;renderDash()}
   else if(a==='admall'){ADM.view='students';ADM.tf=null;renderAdminList()}
   else if(a==='tview')renderTeacher(t.dataset.u);
+  else if(a==='notify')askNotify();
   else if(a==='tremove')removeBox(t.dataset.u);
   else if(a==='tremno'){document.querySelectorAll('[id^=trm-]').forEach(e=>e.innerHTML='')}
   else if(a==='tremyes')setTStatus(t.dataset.u,'blocked',t.dataset.del==='1');
@@ -1621,6 +1636,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   else if(a==='games')renderGames();
   else if(a==='game')startGame(t.dataset.g);
   else if(a==='gnext'&&G&&G.next){const n=G.next;G.next=null;n()}
+  else if(a==='help'){if(curView!=='pick')renderPick();setTimeout(startTeacherTour,300)}
   else if(a==='tournext'){if(!TOUR)return;if(TOUR.steps[TOUR.i].last)endTour();else{TOUR.i++;drawTour()}}
   else if(a==='tourskip')endTour();
   else if(a==='newcancel'){if(EDIT)editBack();else renderPick()}
@@ -1669,6 +1685,8 @@ async function initFirebase(){
     getTeacher:async(u,id)=>{const d=await F.getDoc(T(u,id));return d.exists()?d.data():null},
     setTeacher:(u,id,data)=>F.setDoc(T(u,id),JSON.parse(JSON.stringify(data))),
     touchTeacher:()=>F.setDoc(F.doc(fs,'leni_teachers',uid),isAdmin?{uid,name:fbUser.displayName||'',email:fbUser.email||'',last:today(),status:'approved'}:{uid,name:fbUser.displayName||'',email:fbUser.email||'',last:today()},{merge:true}),
+    markTour:()=>F.setDoc(F.doc(fs,'leni_teachers',uid),{tourT:true},{merge:true}),
+    watchPending:cb=>F.onSnapshot(F.query(F.collection(fs,'leni_teachers'),F.where('status','==','pending')),s=>cb(s.docs.map(d=>({...d.data(),uid:d.id}))),()=>{}),
     getMe:async()=>{const d=await F.getDoc(F.doc(fs,'leni_teachers',uid));return d.exists()?d.data():null},
     requestTeacher:d=>F.setDoc(F.doc(fs,'leni_teachers',uid),{...d,uid,email:fbUser.email||'',status:'pending',requested:today(),last:today()},{merge:true}),
     setTeacherStatus:(u,st)=>F.setDoc(F.doc(fs,'leni_teachers',u),{uid:u,status:st},{merge:true}),
@@ -1689,12 +1707,25 @@ async function initFirebase(){
   const adapter={list:async()=>{const [a,b]=await Promise.all([F.getDocs(F.collection(fs,'leni_users',uid,'profiles')),F.getDocs(F.query(F.collection(fs,'leni_students'),F.where('createdBy','==',uid))).catch(()=>({docs:[]}))]);
       return[...a.docs.map(d=>JSON.parse(JSON.stringify(d.data()))),...b.docs.map(d=>({...JSON.parse(JSON.stringify(d.data())),id:d.id,kind:'link'}))]},
     doc:id=>({set:d=>isLink(id)?F.setDoc(LS(id),d):F.setDoc(P(uid,id),d),delete:()=>isLink(id)?F.deleteDoc(LS(id)):F.deleteDoc(P(uid,id))})};
-  window.enterTeacher=async()=>{authMode='loading';renderPick();await Promise.all([loadProfiles(),fb.readCfg()]);authMode='in';cacheProfiles();READYRES();if(isAdmin)fb.syncPublic().catch(()=>{});fb.touchTeacher().catch(()=>{});if(!cur)renderPick()};
+  window.enterTeacher=async()=>{authMode='loading';renderPick();await Promise.all([loadProfiles(),fb.readCfg()]);authMode='in';cacheProfiles();READYRES();if(isAdmin)fb.syncPublic().catch(()=>{});fb.touchTeacher().catch(()=>{});if(!cur)renderPick();
+    try{const me=await fb.getMe();if(!me||!me.tourT)setTimeout(startTeacherTour,900)}catch(e){}
+    if(isAdmin)watchRequests()};
   Au.onAuthStateChanged(auth,async user=>{
     if(user){fbUser=user;uid=user.uid;db=adapter;isAdmin=!!user.email&&ADMINS.includes(user.email.toLowerCase());$('#outBtn').textContent='יציאה ('+(user.displayName||user.email||'').split(' ')[0]+')';
       authMode='loading';renderPick();if(!isAdmin){let me=null;try{me=await fb.getMe()}catch(e){}if(!me||me.status!=='approved'){authMode='gate';READYRES();renderGate(me);return}}
       await window.enterTeacher()}
     else{fbUser=null;uid=null;db=null;isAdmin=false;profiles=[];PCACHE=[];try{localStorage.removeItem('leni.pcache')}catch(e){}authMode='out';READYRES();renderPick()}})}
+
+/* ---------- admin: alerts for new teacher requests ---------- */
+let PENDING=null,unwatchReq=null;
+function watchRequests(){if(unwatchReq||!fb||!fb.watchPending)return;unwatchReq=fb.watchPending(list=>{const ids=list.map(t=>t.uid);
+  const fresh=PENDING?list.filter(t=>!PENDING.includes(t.uid)):[];PENDING=ids;
+  const b=$('#admBadge');b.textContent=list.length;b.hidden=!list.length;try{list.length?navigator.setAppBadge&&navigator.setAppBadge(list.length):navigator.clearAppBadge&&navigator.clearAppBadge()}catch(e){}
+  if(list.length&&!fresh.length&&!watchRequests.told){watchRequests.told=1;toast(list.length===1?'מורה אחד/ת ממתין/ה לאישור שלך':list.length+' מורים ממתינים לאישור שלך')}
+  for(const t of fresh){const msg=(t.name||'מורה חדש/ה')+' ביקש/ה להצטרף ללני כמורה';toast(msg);try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}
+    try{if('Notification' in window&&Notification.permission==='granted'){navigator.serviceWorker&&navigator.serviceWorker.getRegistration?navigator.serviceWorker.getRegistration().then(r=>r?r.showNotification('לני: בקשת הצטרפות',{body:msg,icon:'icon-192.png',tag:'req-'+t.uid}):new Notification('לני: בקשת הצטרפות',{body:msg})):new Notification('לני: בקשת הצטרפות',{body:msg})}}catch(e){}}
+  if(curView==='admin'&&ADM.view==='dash'&&fresh.length){for(const t of fresh)if(!ADM.teachers.find(x=>x.uid===t.uid))ADM.teachers.push(t);renderDash()}})}
+async function askNotify(){try{const r=await Notification.requestPermission();toast(r==='granted'?'מעולה! תקבל/י התראה כשמורה חדש מבקש להצטרף (כשלני פתוחה במכשיר).':'ההתראות לא אושרו בדפדפן.');renderDash()}catch(e){toast('הדפדפן הזה לא תומך בהתראות')}}
 
 /* ---------- teacher approval gate ---------- */
 function renderGate(me){topBar();const b=$('#gateBody');const n=(fbUser&&fbUser.displayName)||'';
