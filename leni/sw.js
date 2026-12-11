@@ -1,5 +1,5 @@
 // Service Worker של לני: מגיש מהמטמון מיד (טעינה מהירה) ומעדכן ברקע מהרשת.
-const CACHE = "leni-v5";
+const CACHE = "leni-v6";
 // הכתובת הישנה (/leni/ באתר של אפיון בקליק): מסירים את עצמנו ושולחים לכתובת החדשה.
 const OLD = self.location.pathname.indexOf("/leni/") === 0;
 if (OLD) {
@@ -20,8 +20,20 @@ if (!OLD) self.addEventListener("activate", (e) => {
 if (!OLD) self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || !req.url.startsWith(self.registration.scope)) return;
+  // הדף עצמו: קודם רשת (עד 2.5 שניות) כדי שעדכונים יופיעו מיד, ואם אין רשת – מהמטמון.
+  if (req.mode === "navigate") {
+    e.respondWith(caches.open(CACHE).then(async (c) => {
+      const net = fetch(req, { cache: "no-cache" }).then((res) => { if (res.ok) c.put("./", res.clone()); return res; });
+      const slow = new Promise((r) => setTimeout(() => r(null), 2500));
+      const first = await Promise.race([net.catch(() => null), slow]);
+      if (first) return first;
+      const hit = await c.match("./", { ignoreSearch: true });
+      return hit || net;
+    }));
+    return;
+  }
   e.respondWith(caches.open(CACHE).then(async (c) => {
-    const key = req.mode === "navigate" ? "./" : req;
+    const key = req;
     const hit = await c.match(key, { ignoreSearch: true });
     const net = fetch(req, { cache: "no-cache" }).then((res) => { if (res.ok) c.put(key, res.clone()); return res; });
     if (hit) { e.waitUntil(net.catch(() => {})); return hit; }

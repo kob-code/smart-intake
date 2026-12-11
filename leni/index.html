@@ -1606,7 +1606,7 @@ async function initFirebase(){
     setTeacherStatus:(u,st)=>F.setDoc(F.doc(fs,'leni_teachers',u),{uid:u,status:st},{merge:true}),
     deleteTeacherDoc:u=>F.deleteDoc(F.doc(fs,'leni_teachers',u)),
     deleteGoogleProfile:(u,pid)=>F.deleteDoc(P(u,pid)),
-    listTeachers:async()=>(await F.getDocs(F.collection(fs,'leni_teachers'))).docs.map(d=>d.data()),
+    listTeachers:async()=>(await F.getDocs(F.collection(fs,'leni_teachers'))).docs.map(d=>({...d.data(),uid:d.id})),
     listAll:async()=>{if(!isAdmin){const ps=await adapter.list();return ps.map(p=>p.kind==='link'?{kind:'link',sid:p.id,p}:{kind:'google',uid,p})}
       const [s,l]=await Promise.all([F.getDocs(F.collectionGroup(fs,'profiles')),F.getDocs(F.collection(fs,'leni_students')).catch(()=>({docs:[]}))]);
       return[...s.docs.filter(d=>d.ref.path.startsWith('leni_users/')).map(d=>({kind:'google',uid:d.ref.parent.parent.id,p:d.data()})),...l.docs.map(d=>({kind:'link',sid:d.id,p:d.data()}))]},
