@@ -1,5 +1,5 @@
 // Service Worker של לני: מגיש מהמטמון מיד (טעינה מהירה) ומעדכן ברקע מהרשת.
-const CACHE = "leni-v11";
+const CACHE = "leni-v12";
 // הכתובת הישנה (/leni/ באתר של אפיון בקליק): מסירים את עצמנו ושולחים לכתובת החדשה.
 const OLD = self.location.pathname.indexOf("/leni/") === 0;
 if (OLD) {
