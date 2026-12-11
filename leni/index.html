@@ -1295,8 +1295,9 @@ function statsHTML(p){const ws=Object.entries(p.words||{});
 let ADM={list:[],sel:null,t:null,tab:'students',tf:null,teachers:[]};
 async function openAdmin(){show('admin');$('#admTitle').textContent=isAdmin?'ניהול':'התלמידים שלי';$('#admBody').innerHTML='<div class="card">טוענת...</div>';ADM.sel=null;
   try{ADM.list=await fb.listAll();ADM.teachers=isAdmin&&fb.listTeachers?await fb.listTeachers().catch(()=>[]):[]}catch(e){$('#admBody').innerHTML='<div class="card">לא הצלחתי לטעון את רשימת התלמידים. ייתכן שכללי האבטחה עוד לא התעדכנו. נסו שוב בעוד דקה.</div>';return}
-  if(isAdmin){ADM.view='dash';ADM.tf=null;await loadTDocs();renderDash()}else renderAdminList()}
-function teacherOf(x){return x.kind==='link'?(x.p.createdBy||'—'):x.uid}
+  if(isAdmin){const orphans=ADM.list.filter(x=>x.kind==='link'&&!x.p.createdBy);for(const x of orphans){x.p.createdBy=uid;x.p.teacher={name:(fbUser&&fbUser.displayName)||'',email:(fbUser&&fbUser.email)||''};fb.saveStudent(x.sid,JSON.parse(JSON.stringify(x.p))).catch(()=>{})}
+    ADM.view='dash';ADM.tf=null;await loadTDocs();renderDash()}else renderAdminList()}
+function teacherOf(x){return x.kind==='link'?(x.p.createdBy||uid):x.uid}
 ADM.tdocs={};
 const tkey=x=>x.kind==='link'?'L'+x.sid:'G'+x.uid+'/'+x.p.id;
 async function loadTDocs(){ADM.tdocs={};await Promise.all(ADM.list.map(async x=>{try{ADM.tdocs[tkey(x)]=(await fb.getTeacherX(x))||{notes:[],tasks:[]}}catch(e){ADM.tdocs[tkey(x)]={notes:[],tasks:[]}}}))}
@@ -1322,23 +1323,30 @@ function renderDash(){ADM.view='dash';$('#admTitle').textContent='ניהול';co
 function teacherCard(t){const avg=avgOf(t.studs.map(sInfo).filter(i=>i.avg!=null).map(i=>i.avg));
   return `<div class="card tcard"><div class="row"><b style="font-size:18px">${esc(t.name||'ללא שם')}</b>${t.uid===uid?'<span class="pill on">את/ה</span>':t.st==='blocked'?'<span class="pill off">הוסר/ה</span>':''}</div><span class="lab en">${esc(t.email||'')}</span>
   <div class="row" style="justify-content:flex-start;gap:16px"><span><b>${t.studs.length}</b> <span class="lab">תלמידים</span></span><span><b>${t.active}</b> <span class="lab">פעילים</span></span><span><b>${avg==null?'—':avg}</b> <span class="lab">ממוצע</span></span></div>
-  <div class="row" style="justify-content:flex-start"><button class="btn" data-act="tview" data-u="${esc(t.uid)}">פתיחה</button>${t.uid===uid?'':t.st==='blocked'?`<button class="btn2" data-act="tapprove" data-u="${esc(t.uid)}">החזרה</button>`:`<button class="btn2" style="border-color:var(--coral);color:var(--coral)" data-act="tremove" data-u="${esc(t.uid)}">הסרה</button>`}</div><div id="trm-${esc(t.uid)}"></div></div>`}
+  <div class="row" style="justify-content:flex-start"><button class="btn" data-act="tview" data-u="${esc(t.uid)}">פתיחה</button>${t.uid===uid?'':t.st==='blocked'?`<button class="btn2" data-act="tapprove" data-u="${esc(t.uid)}">החזרה</button><button class="btn2" style="border-color:#8a1f26;color:#8a1f26" data-act="tpurge" data-u="${esc(t.uid)}">מחיקה לצמיתות</button>`:`<button class="btn2" style="border-color:var(--coral);color:var(--coral)" data-act="tremove" data-u="${esc(t.uid)}">הסרה</button>`}</div><div id="trm-${esc(t.uid)}"></div></div>`}
 function renderTeacher(u){ADM.view='teacher';ADM.tv=u;const t=teacherRows().find(x=>x.uid===u);if(!t){renderDash();return}const doc=ADM.teachers.find(x=>x.uid===u)||{};
   $('#admTitle').textContent=t.name||'מורה';const rows=t.studs.map(x=>({x,i:sInfo(x)}));const td=rows.reduce((a,r)=>a+r.i.done,0),tt=rows.reduce((a,r)=>a+r.i.tasks,0);
   const avg=avgOf(rows.filter(r=>r.i.avg!=null).map(r=>r.i.avg));const st=tStatus(t);
-  $('#admBody').innerHTML=`<div class="row" style="margin-bottom:10px"><button class="btn2" data-act="admdash">חזרה ללוח הבקרה</button>${u===uid?'':st==='blocked'?`<button class="btn2" data-act="tapprove" data-u="${esc(u)}">החזרת המורה</button>`:`<button class="btn2" style="border-color:var(--coral);color:var(--coral)" data-act="tremove" data-u="${esc(u)}">הסרת המורה</button>`}</div><div id="trm-${esc(u)}"></div>
+  $('#admBody').innerHTML=`<div class="row" style="margin-bottom:10px"><button class="btn2" data-act="admdash">חזרה ללוח הבקרה</button>${u===uid?'':st==='blocked'?`<button class="btn2" data-act="tapprove" data-u="${esc(u)}">החזרת המורה</button><button class="btn2" style="border-color:#8a1f26;color:#8a1f26" data-act="tpurge" data-u="${esc(u)}">מחיקה לצמיתות</button>`:`<button class="btn2" style="border-color:var(--coral);color:var(--coral)" data-act="tremove" data-u="${esc(u)}">הסרת המורה</button>`}</div><div id="trm-${esc(u)}"></div>
   <p class="note" style="margin:0 0 12px"><span class="en">${esc(t.email||'')}</span>${[doc.phone,doc.org].filter(Boolean).map(v=>' · '+esc(v)).join('')}${st==='blocked'?' · <span class="pill off">הוסר/ה</span>':''}</p>
   <div class="kpis" style="margin-top:0"><div class="kpi"><b>${t.studs.length}</b><span>תלמידים</span></div><div class="kpi"><b>${t.active}</b><span>פעילים השבוע</span></div><div class="kpi"><b>${avg==null?'—':avg}</b><span>ממוצע ציונים</span></div><div class="kpi"><b>${td}/${tt}</b><span>משימות שבוצעו</span></div></div>
   <div class="dgrid"><div class="card"><b>ציון ממוצע לכל תלמיד</b><div style="margin-top:12px">${barsHTML(rows.filter(r=>r.i.avg!=null).map(r=>({l:r.x.p.name,v:r.i.avg})),100)}</div></div>
   <div class="card"><b>משימות</b><div style="margin-top:12px">${donutHTML([{l:'בוצעו',v:td,c:'#1fbf75'},{l:'פתוחות',v:tt-td,c:'#ffd23f'}],tt)}</div></div></div>
   <div class="card" style="margin-top:14px"><b>התלמידים של ${esc(t.name||'המורה')}</b>${rows.length?`<table class="tbl stack" style="margin-top:8px"><thead><tr><th>תלמיד</th><th>רמה</th><th>משימות</th><th>משימה פתוחה</th><th>ציון אחרון</th><th>ממוצע</th><th>פעילות</th></tr></thead><tbody>${rows.map(r=>`<tr class="click" data-act="admopen" data-i="${ADM.list.indexOf(r.x)}" tabindex="0"><td><b>${esc(r.x.p.name)}</b></td><td class="n en">${LV[r.x.p.lvl]||'A1'}</td><td class="n">${r.i.done}/${r.i.tasks}</td><td>${esc(r.i.openT[0]||'—')}</td><td class="n">${r.i.last==null?'—':r.i.last}</td><td class="n">${r.i.avg==null?'—':r.i.avg}</td><td class="n">${esc(heDate(r.x.p.last))}</td></tr>`).join('')}</tbody></table>`:'<p class="note">אין עדיין תלמידים.</p>'}</div>`}
+function purgeBox(u){const t=teacherRows().find(x=>x.uid===u)||{studs:[],name:''};const el=document.getElementById('trm-'+u);if(!el)return;
+  el.innerHTML=`<div class="card" style="border-color:#8a1f26;margin-top:10px;display:grid;gap:10px"><b>למחוק את ${esc(t.name||'המורה')} לצמיתות?</b><span class="lab">המורה ייעלם מהרשימה${t.studs.length?`, וגם ${t.studs.length} התלמידים שלו והקישורים שלהם יימחקו`:''}. אי אפשר לבטל. אם ייכנס שוב, יצטרך לבקש אישור מחדש.</span>
+  <div class="row"><button class="btn" style="background:#8a1f26" data-act="tpurgeyes" data-u="${esc(u)}">כן, למחוק לצמיתות</button><button class="btn2" data-act="tremno">ביטול</button></div></div>`}
+async function purgeTeacher(u){const studs=ADM.list.filter(x=>teacherOf(x)===u);
+  try{await Promise.all(studs.map(x=>x.kind==='link'?fb.deleteStudent(x.sid):fb.deleteGoogleProfile(x.uid,x.p.id)));await fb.deleteTeacherDoc(u).catch(()=>{});
+    ADM.list=ADM.list.filter(x=>!studs.includes(x));ADM.teachers=ADM.teachers.filter(x=>x.uid!==u);toast('המורה נמחק/ה');renderDash()}
+  catch(e){toast('המחיקה נכשלה: '+((e&&e.code)||e&&e.message||''))}}
 function removeBox(u){const t=teacherRows().find(x=>x.uid===u)||{studs:[],name:''};const el=document.getElementById('trm-'+u);if(!el)return;
   el.innerHTML=`<div class="card" style="border-color:var(--coral);margin-top:10px;display:grid;gap:10px"><b>להסיר את ${esc(t.name||'המורה')}?</b><span class="lab">המורה לא יוכל/תוכל יותר ליצור ולנהל תלמידים. אפשר להחזיר בכל רגע.</span>
   <div class="row"><button class="btn" style="background:var(--coral)" data-act="tremyes" data-u="${esc(u)}" data-del="0">הסרה, התלמידים ממשיכים ללמוד</button>${t.studs.length?`<button class="btn" style="background:#8a1f26" data-act="tremyes" data-u="${esc(u)}" data-del="1">הסרה ומחיקת ${t.studs.length} התלמידים</button>`:''}<button class="btn2" data-act="tremno">ביטול</button></div></div>`}
 async function setTStatus(u,st,delStuds){try{await fb.setTeacherStatus(u,st);
     if(delStuds){const studs=ADM.list.filter(x=>x.kind==='link'&&x.p.createdBy===u);await Promise.all(studs.map(x=>fb.deleteStudent(x.sid)));ADM.list=ADM.list.filter(x=>!studs.includes(x))}
     const d=ADM.teachers.find(x=>x.uid===u);if(d)d.status=st;else ADM.teachers.push({uid:u,status:st});
-    toast(st==='approved'?'המורה אושר/ה':'המורה הוסר/ה');ADM.view==='teacher'?renderTeacher(u):renderDash()}catch(e){toast('הפעולה נכשלה: '+((e&&e.code)||''))}}
+    toast(st==='approved'?'המורה אושר/ה':'המורה הוסר/ה. אפשר להחזיר או למחוק לצמיתות ברשימת "מורים שהוסרו".');ADM.view==='teacher'?renderTeacher(u):renderDash()}catch(e){toast('הפעולה נכשלה: '+((e&&e.code)||e&&e.message||''))}}
 function labelStack(){document.querySelectorAll('#admBody .stack').forEach(t=>{const h=[...t.querySelectorAll('thead th')].map(x=>x.textContent);t.querySelectorAll('tbody tr').forEach(r=>[...r.cells].forEach((c,i)=>c.dataset.l=h[i]||''))})}
 new MutationObserver(labelStack).observe(document.getElementById('admBody'),{childList:true});
 function teacherRows(){const m=new Map();
@@ -1532,6 +1540,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click'
   else if(a==='tremno'){document.querySelectorAll('[id^=trm-]').forEach(e=>e.innerHTML='')}
   else if(a==='tremyes')setTStatus(t.dataset.u,'blocked',t.dataset.del==='1');
   else if(a==='tapprove')setTStatus(t.dataset.u,'approved');
+  else if(a==='tpurge')purgeBox(t.dataset.u);
+  else if(a==='tpurgeyes')purgeTeacher(t.dataset.u);
   else if(a==='treject')setTStatus(t.dataset.u,'blocked');
   else if(a==='admteacher'){ADM.tf=t.dataset.u;renderAdminList()}
   else if(a==='admtfclear'){ADM.tf=null;ADM.tab='teachers';renderAdminList()}
@@ -1593,7 +1603,9 @@ async function initFirebase(){
     touchTeacher:()=>F.setDoc(F.doc(fs,'leni_teachers',uid),isAdmin?{uid,name:fbUser.displayName||'',email:fbUser.email||'',last:today(),status:'approved'}:{uid,name:fbUser.displayName||'',email:fbUser.email||'',last:today()},{merge:true}),
     getMe:async()=>{const d=await F.getDoc(F.doc(fs,'leni_teachers',uid));return d.exists()?d.data():null},
     requestTeacher:d=>F.setDoc(F.doc(fs,'leni_teachers',uid),{...d,uid,email:fbUser.email||'',status:'pending',requested:today(),last:today()},{merge:true}),
-    setTeacherStatus:(u,st)=>F.setDoc(F.doc(fs,'leni_teachers',u),{status:st},{merge:true}),
+    setTeacherStatus:(u,st)=>F.setDoc(F.doc(fs,'leni_teachers',u),{uid:u,status:st},{merge:true}),
+    deleteTeacherDoc:u=>F.deleteDoc(F.doc(fs,'leni_teachers',u)),
+    deleteGoogleProfile:(u,pid)=>F.deleteDoc(P(u,pid)),
     listTeachers:async()=>(await F.getDocs(F.collection(fs,'leni_teachers'))).docs.map(d=>d.data()),
     listAll:async()=>{if(!isAdmin){const ps=await adapter.list();return ps.map(p=>p.kind==='link'?{kind:'link',sid:p.id,p}:{kind:'google',uid,p})}
       const [s,l]=await Promise.all([F.getDocs(F.collectionGroup(fs,'profiles')),F.getDocs(F.collection(fs,'leni_students')).catch(()=>({docs:[]}))]);

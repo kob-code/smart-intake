@@ -77,6 +77,10 @@ service cloud.firestore {
     // פרופילים: כל משתמש רואה ועורך רק את שלו.
     match /leni_users/{uid}/profiles/{pid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+      // המנהל יכול למחוק תלמידים של מורה שנמחק
+      allow delete: if (request.auth != null
+                        && request.auth.token.email_verified == true
+                        && request.auth.token.email in ['kobi6855@gmail.com']);
     }
     // משימות וחוות דעת מהמורה: התלמיד קורא את שלו, רק המנהל כותב.
     match /leni_users/{uid}/teacher/{pid} {
@@ -143,8 +147,11 @@ service cloud.firestore {
       allow get: if (request.auth != null && request.auth.uid == tuid) || (request.auth != null
                     && request.auth.token.email_verified == true
                     && request.auth.token.email in ['kobi6855@gmail.com']);
-      allow create: if request.auth != null && request.auth.uid == tuid
-                    && request.resource.data.get('status', null) in [null, 'pending'];
+      allow create: if (request.auth != null && request.auth.uid == tuid
+                    && request.resource.data.get('status', null) in [null, 'pending'])
+                    || (request.auth != null
+                        && request.auth.token.email_verified == true
+                        && request.auth.token.email in ['kobi6855@gmail.com']);
       allow update: if (request.auth != null && request.auth.uid == tuid
                         && (request.resource.data.get('status', null) == resource.data.get('status', null)
                             || (resource.data.get('status', null) == null && request.resource.data.get('status', null) == 'pending')))
