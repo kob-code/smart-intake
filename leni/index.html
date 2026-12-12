@@ -939,13 +939,14 @@ async function withNiqqud(text){if(!aiCfg.niqqud||!hasHe(text)||!smp)return text
 Text: ${text}
 Return JSON only: {"text":"..."}`);const t=r&&typeof r.text==='string'&&r.text.replace(/[֑-ׇ]/g,'').replace(/\s+/g,' ').trim()===text.replace(/\s+/g,' ').trim()?r.text:text;
     if(niqCache.size>200)niqCache.clear();niqCache.set(text,t);return t}catch(e){return text}}
-function ttsStyle(text,rate){return rate<0.8?'Say slowly and clearly: ':'Say warmly: '}
+/* only the words themselves go to the voice model: any instruction text risks being read aloud */
+function sameWords(a,b){const n=x=>String(x||'').replace(/[\u0591-\u05C7]/g,'').replace(/[\s"'״׳.,!?;:()\-–—]+/g,' ').trim().toLowerCase();return n(a)===n(b)}
 let ttsCoolUntil=0;
 const TTS_CHAIN=['gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts','gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts'];
 let ttsCool={};try{ttsCool=JSON.parse(localStorage.getItem('leni.ttsCool')||'{}')||{}}catch(e){}
 function coolModel(m,ms){ttsCool[m]=Date.now()+ms;try{localStorage.setItem('leni.ttsCool',JSON.stringify(ttsCool))}catch(e){}}
 function ttsModels(){const all=[aiCfg.tts,...TTS_CHAIN.filter(m=>m!==aiCfg.tts)];const ok=all.filter(m=>!(ttsCool[m]>Date.now()));return ok}
-async function geminiAudio(text,rate,voice,pre){const spoken=pre||await withNiqqud(text);const models=ttsModels();if(!models.length)throw{code:'rate_limited',message:'כל מכסות הקול החינמיות נוצלו כרגע'};
+async function geminiAudio(text,rate,voice,pre){const spoken=(pre&&sameWords(pre,text))?pre:await withNiqqud(text);const models=ttsModels();if(!models.length)throw{code:'rate_limited',message:'כל מכסות הקול החינמיות נוצלו כרגע'};
   let last=null;
   for(const m of models){try{return await geminiAudioOne(m,text,spoken,rate,voice)}catch(e){last=e;
     if(e&&e.code==='rate_limited'){coolModel(m,/PerDay|per day|daily/i.test(e.detail||'')?6*3600e3:65e3);continue}
@@ -954,7 +955,7 @@ async function geminiAudio(text,rate,voice,pre){const spoken=pre||await withNiqq
     throw e}}
   throw last||{code:'rate_limited'}}
 async function geminiAudioOne(model,text,spoken,rate,voice){
-  const j=await gPost(model,{contents:[{parts:[{text:ttsStyle(text,rate)+spoken}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice||aiCfg.voice||'Kore'}}}}},30000);
+  const j=await gPost(model,{contents:[{parts:[{text:spoken}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice||aiCfg.voice||'Kore'}}}}},30000);
   const p=parts(j).find(x=>x.inlineData);if(!p)throw new Error('no audio');const m=/rate=(\d+)/.exec(p.inlineData.mimeType||'');return{b64:p.inlineData.data,rate:m?+m[1]:24000}}
 function pcmToBuffer(a){const bin=atob(a.b64),n=bin.length>>1,f=new Float32Array(n);
   for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}
