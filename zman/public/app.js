@@ -5,7 +5,7 @@ import {
 } from "./fb.js";
 import {
   ADMINS, PROFESSIONS, profession, THEMES, theme, applyTheme, icon, DAYS, DAYS_SHORT, PAY_METHODS, STATUS,
-  DEFAULT_HOURS, DEFAULT_TEMPLATES, hm, parseHM, dayStart, addDays, sameDay, fmtDate, fmtDateFull, fmtTime, dayName,
+  DEFAULT_HOURS, DEFAULT_TEMPLATES, hoursToStore, hoursFromStore, hm, parseHM, dayStart, addDays, sameDay, fmtDate, fmtDateFull, fmtTime, dayName,
   isoDate, money, normPhone, validPhone, waLink, telLink, fillTemplate, freeSlots, rid, esc,
 } from "./data.js";
 
@@ -116,6 +116,7 @@ async function openBiz(id) {
   const snap = await getDoc(doc(db, "businesses", id));
   if (!snap.exists()) { toast("העסק לא נמצא"); return; }
   st.biz = { id, ...snap.data() };
+  st.biz.hours = hoursFromStore(st.biz.hours);
   const known = st.bizList.find((b) => b.id === id);
   st.role = known?._role || (st.isAdmin ? "admin" : "manager");
   if (st.biz.ownerUid === st.user.uid) st.role = "owner";
@@ -757,7 +758,7 @@ function renderSettings(v) {
     await save({ theme: t.dataset.theme }, `העיצוב "${theme(t.dataset.theme).name}" נשמר`);
   };
   bindHours($("#fHours"));
-  $("#fHours").onsubmit = (e) => { e.preventDefault(); save({ hours: readHours(e.target) }, "השעות נשמרו"); };
+  $("#fHours").onsubmit = async (e) => { e.preventDefault(); const h = readHours(e.target); if (await save({ hours: hoursToStore(h) }, "השעות נשמרו")) st.biz.hours = h; };
   bindServices($("#fSvc"));
   $("#fSvc").onsubmit = (e) => { e.preventDefault(); const s = readServices(e.target); if (!s.length) return toast("צריך לפחות שירות אחד"); save({ services: s }, "השירותים נשמרו"); };
   $("#fRules").onsubmit = (e) => { e.preventDefault(); const f = e.target; save({ autoConfirm: f.autoConfirm.checked, minNotice: Math.round(parseFloat(f.minNotice.value || 0) * 60), daysAhead: Math.min(120, Math.max(1, parseInt(f.daysAhead.value) || 30)), slotStep: parseInt(f.slotStep.value) || 15, cancelNotice: Math.max(0, parseFloat(f.cancelNotice.value) || 0) }); };
@@ -853,7 +854,7 @@ function renderWizard() {
     const id = rid(20), email = (st.user.email || "").toLowerCase();
     const biz = {
       name: W.name, about: W.about, phone: W.phone, address: W.address, slug: W.slug, profession: W.prof, theme: W.theme,
-      hours: W.hours, services: W.services, slotStep: 15, minNotice: 60, daysAhead: 30, cancelNotice: 3, autoConfirm: true,
+      hours: hoursToStore(W.hours), services: W.services, slotStep: 15, minNotice: 60, daysAhead: 30, cancelNotice: 3, autoConfirm: true,
       templates: {}, status: st.isAdmin ? "active" : "pending", ownerUid: st.user.uid, createdAt: Date.now(),
     };
     try {

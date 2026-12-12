@@ -1,7 +1,7 @@
 // דף ההזמנה ללקוח: /b/{slug}  ·  צפייה וביטול: /b/{slug}?a={מזהה התור}
 import { db, doc, getDoc, getDocs, collection, query, where, writeBatch, updateDoc, deleteDoc } from "./fb.js";
 import {
-  applyTheme, profession, icon, freeSlots, dayStart, addDays, sameDay, hm, fmtDate, fmtTime, dayName, DAYS_SHORT,
+  applyTheme, hoursFromStore, profession, icon, freeSlots, dayStart, addDays, sameDay, hm, fmtDate, fmtTime, dayName, DAYS_SHORT,
   money, validPhone, waLink, rid, esc, icsFor, STATUS,
 } from "./data.js";
 
@@ -34,6 +34,7 @@ async function init() {
     const b = await getDoc(doc(db, "businesses", bizId));
     if (!b.exists()) return fail("לא מצאנו את העסק");
     biz = { id: bizId, ...b.data() };
+    biz.hours = hoursFromStore(biz.hours);
   } catch (e) { console.error(e); return fail("אין חיבור כרגע. נסו שוב בעוד רגע."); }
   applyTheme(biz.theme);
   document.title = `קביעת תור · ${biz.name}`;

@@ -109,6 +109,10 @@ export const DEFAULT_HOURS = {
   6: { open: false, ranges: [] },
 };
 
+// Firestore לא שומר מערך בתוך מערך: בשמירה כל טווח הופך ל-{f,t}, ובקריאה חוזר ל-[f,t]
+export const hoursToStore = (h) => Object.fromEntries(Object.entries(h || {}).map(([d, v]) => [d, { open: !!v.open, ranges: (v.ranges || []).map((r) => Array.isArray(r) ? { f: r[0], t: r[1] } : r) }]));
+export const hoursFromStore = (h) => Object.fromEntries(Object.entries(h || {}).map(([d, v]) => [d, { open: !!v.open, ranges: (v.ranges || []).map((r) => Array.isArray(r) ? r : [r.f, r.t]) }]));
+
 export const DEFAULT_TEMPLATES = {
   confirm: "היי {שם}, התור שלך ב{עסק} אושר ✅\n{שירות}\n📅 {יום} {תאריך} בשעה {שעה}\n📍 {כתובת}\nלצפייה או ביטול: {קישור}",
   reminder: "היי {שם}, תזכורת לתור מחר ב{עסק} ⏰\n{שירות}\n📅 {יום} {תאריך} בשעה {שעה}\nמחכים לך! אם משהו השתנה: {קישור}",
