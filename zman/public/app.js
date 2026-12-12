@@ -871,6 +871,32 @@ function renderWizard() {
   draw();
 }
 
+// מחיקת עסק לצמיתות (מנהל מערכת בלבד): העסק, הכתובת, המנהלים, התורים והלקוחות שלו
+function deleteBizSheet(b, onDone) {
+  const s = sheet(`<h2>מחיקת "${esc(b.name)}"</h2>
+    <p>העסק יימחק לצמיתות, כולל כל התורים, הלקוחות, התשלומים והמנהלים שלו. קישור ההזמנה <span class="ltr">/b/${esc(b.slug)}</span> יפסיק לעבוד. <b>אי אפשר לבטל את זה.</b></p>
+    <label class="f"><span>כדי לאשר, הקלידו את שם העסק</span><input class="in" id="delName" autocomplete="off" placeholder="${esc(b.name)}"></label>
+    <div class="row wrap" style="margin-top:14px"><button class="btn danger" id="delGo" disabled>${ic("trash", 18)} מחיקה לצמיתות</button><button class="btn ghost" data-close>ביטול</button></div>`);
+  const inp = $("#delName", s.el), go = $("#delGo", s.el);
+  inp.oninput = () => { go.disabled = inp.value.trim() !== b.name.trim(); };
+  go.onclick = async () => {
+    go.disabled = true; go.textContent = "מוחק…";
+    try {
+      const refs = [];
+      for (const sub of ["appointments", "busy", "clients"]) (await getDocs(collection(db, "businesses", b.id, sub))).docs.forEach((d) => refs.push(d.ref));
+      (await getDocs(query(collection(db, "members"), where("bizId", "==", b.id)))).docs.forEach((d) => refs.push(d.ref));
+      if (b.slug) { const sl = await getDoc(doc(db, "slugs", b.slug)); if (sl.exists() && sl.data().bizId === b.id) refs.push(sl.ref); }
+      for (let i = 0; i < refs.length; i += 400) { const bt = writeBatch(db); refs.slice(i, i + 400).forEach((r) => bt.delete(r)); await bt.commit(); }
+      await deleteDoc(doc(db, "businesses", b.id));
+      st.bizList = st.bizList.filter((x) => x.id !== b.id);
+      if (st.biz?.id === b.id) { st.unsub?.(); st.unsubSeen?.(); st.biz = null; }
+      if (localStorage.getItem("zman-biz") === b.id) localStorage.removeItem("zman-biz");
+      s.close(); toast(`"${b.name}" נמחק`); onDone?.();
+      if (!st.biz) renderShell();
+    } catch (e) { console.error(e); toast("המחיקה לא הצליחה"); go.disabled = false; go.textContent = "מחיקה לצמיתות"; }
+  };
+}
+
 // =================== מנהל מערכת ===================
 async function renderAdmin(v) {
   v.innerHTML = `<h1>ניהול המערכת</h1><div id="adm"><p class="muted">טוען…</p></div>`;
@@ -891,6 +917,7 @@ async function renderAdmin(v) {
         <span class="row wrap" style="flex-basis:100%;padding-inline-start:52px">
           ${b.status !== "active" ? `<button class="btn sm" data-ok="${b.id}">אישור</button>` : `<button class="btn sm danger" data-block="${b.id}">השהיה</button>`}
           <button class="btn sm quiet" data-enter="${b.id}">כניסה</button>
+          <button class="btn sm danger" data-del="${b.id}">${ic("trash", 16)} מחיקה</button>
           <a class="btn sm ghost" href="/b/${esc(b.slug)}?preview" target="_blank" rel="noopener">הדף</a>
         </span></div>`; }).join("") || `<p class="muted">אין עסקים כאן.</p>`}</div>
       <div style="margin-top:20px">${!st.bizList.length ? `<button class="btn ghost" id="admNew">פתיחת עסק משלי</button>` : ""} <button class="btn ghost" id="admOut">${ic("out", 18)} יציאה</button></div>`;
@@ -898,6 +925,7 @@ async function renderAdmin(v) {
     $$("[data-ok]").forEach((x) => x.onclick = async () => { await updateDoc(doc(db, "businesses", x.dataset.ok), { status: "active", approvedAt: Date.now() }); biz.find((b) => b.id === x.dataset.ok).status = "active"; toast("העסק אושר ופתוח להזמנות"); draw(filter); });
     $$("[data-block]").forEach((x) => x.onclick = async () => { if (x.dataset.sure !== "1") { x.dataset.sure = "1"; x.textContent = "בטוח?"; return; } await updateDoc(doc(db, "businesses", x.dataset.block), { status: "blocked" }); biz.find((b) => b.id === x.dataset.block).status = "blocked"; toast("העסק הושהה"); draw(filter); });
     $$("[data-enter]").forEach((x) => x.onclick = () => openBiz(x.dataset.enter));
+    $$("[data-del]").forEach((x) => x.onclick = () => deleteBizSheet(biz.find((b) => b.id === x.dataset.del), () => { biz = biz.filter((b) => b.id !== x.dataset.del); draw(filter); }));
     $("#admNew") && ($("#admNew").onclick = () => renderWizard());
     $("#admOut").onclick = () => logout();
   };

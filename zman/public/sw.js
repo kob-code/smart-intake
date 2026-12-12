@@ -1,5 +1,5 @@
 // Service worker: מאפשר התקנה ופתיחה מהירה. תמיד מנסה קודם את הרשת, כדי שהגרסה תמיד עדכנית.
-const CACHE = "zman-v3";
+const CACHE = "zman-v4";
 const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/data.js", "/fb.js", "/qr.js", "/book.html", "/book.js", "/manifest.webmanifest", "/icons/icon-192.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x))))); self.clients.claim(); });
