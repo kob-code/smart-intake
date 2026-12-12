@@ -23,7 +23,7 @@ const ME_KEY = "zman-me";
 function fail(msg) {
   root.innerHTML = `<div class="welcome"><div class="box"><svg class="hourglass" viewBox="0 0 120 120">${glass()}</svg><h2>${esc(msg)}</h2><p class="muted">בדקו את הקישור שקיבלתם מבעל העסק.</p></div></div>`;
 }
-const glass = () => `<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".5"><path d="M38 20h44M38 100h44M42 20c0 22 36 22 36 40S42 78 42 100M78 20c0 22-36 22-36 40s36 18 36 40"/></g>`;
+const glass = () => `<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".5"><path d="M34 16h52M34 104h52M42 16C42 44 56 50 57 60C56 70 42 76 42 104M78 16C78 44 64 50 63 60C64 70 78 76 78 104"/></g>`;
 
 async function init() {
   if (!slug) return fail("לא נמצא עסק בקישור הזה");
