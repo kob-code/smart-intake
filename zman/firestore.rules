@@ -1,0 +1,99 @@
+rules_version = '2';
+// ניהול הזמן - כללי אבטחה
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function email() { return signedIn() && request.auth.token.email != null ? request.auth.token.email.lower() : ''; }
+    function isAdmin() { return signedIn() && request.auth.token.email_verified == true && email() in ['kobi6855@gmail.com']; }
+    function biz(bizId) { return get(/databases/$(database)/documents/businesses/$(bizId)).data; }
+    function isOwner(bizId) { return signedIn() && biz(bizId).ownerUid == request.auth.uid; }
+    function isStaff(bizId) {
+      return isAdmin() || isOwner(bizId)
+        || (signedIn() && exists(/databases/$(database)/documents/members/$(bizId + '_' + email())));
+    }
+
+    // עסקים: הדף הציבורי קורא עסק לפי מזהה. רשימה: רק בעל העסק (שלו) או המנהל.
+    match /businesses/{bizId} {
+      allow get: if true;
+      allow list: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid
+        && (request.resource.data.status == 'pending' || (isAdmin() && request.resource.data.status == 'active'));
+      allow update: if isStaff(bizId)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && (request.resource.data.status == resource.data.status || isAdmin());
+      allow delete: if isAdmin();
+
+      // תורים: הצוות מנהל הכול. לקוח (בלי התחברות) יכול ליצור תור תקין, לקרוא תור לפי המזהה הארוך שלו, ולבטל אותו.
+      match /appointments/{apptId} {
+        allow get: if true;
+        allow list: if isStaff(bizId);
+        allow create: if isStaff(bizId) || publicBooking(bizId, apptId);
+        allow update: if isStaff(bizId) || clientCancel();
+        allow delete: if isStaff(bizId);
+      }
+
+      // זמנים תפוסים (בלי פרטי לקוח) כדי שהדף הציבורי יחשב שעות פנויות
+      match /busy/{id} {
+        allow read: if true;
+        allow create: if isStaff(bizId) || (
+          request.resource.data.keys().hasOnly(['start', 'end'])
+          && getAfter(/databases/$(database)/documents/businesses/$(bizId)/appointments/$(id)).data.start == request.resource.data.start
+          && getAfter(/databases/$(database)/documents/businesses/$(bizId)/appointments/$(id)).data.end == request.resource.data.end
+          && getAfter(/databases/$(database)/documents/businesses/$(bizId)/appointments/$(id)).data.source == 'online');
+        allow update: if isStaff(bizId);
+        allow delete: if isStaff(bizId)
+          || get(/databases/$(database)/documents/businesses/$(bizId)/appointments/$(id)).data.status == 'cancelled';
+      }
+
+      // הערות על לקוחות: רק הצוות
+      match /clients/{cid} {
+        allow read, write: if isStaff(bizId);
+      }
+    }
+
+    function publicBooking(bizId, apptId) {
+      let d = request.resource.data;
+      let b = biz(bizId);
+      return apptId.size() >= 20
+        && b.status == 'active'
+        && d.keys().hasOnly(['clientName', 'phone', 'note', 'serviceId', 'serviceName', 'duration', 'price',
+                             'start', 'end', 'status', 'source', 'seen', 'createdAt'])
+        && d.source == 'online' && d.seen == false
+        && ((b.autoConfirm == true && d.status == 'confirmed') || (b.autoConfirm != true && d.status == 'pending'))
+        && d.start is int && d.end is int && d.start > request.time.toMillis()
+        && d.end > d.start && d.end - d.start <= 12 * 3600000
+        && d.clientName is string && d.clientName.size() > 1 && d.clientName.size() <= 60
+        && d.phone is string && d.phone.size() >= 9 && d.phone.size() <= 16
+        && d.note is string && d.note.size() <= 200
+        && d.serviceName is string && d.serviceName.size() <= 80;
+    }
+
+    function clientCancel() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledBy', 'seen'])
+        && resource.data.status in ['pending', 'confirmed']
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.cancelledBy == 'client'
+        && request.resource.data.seen == false;
+    }
+
+    // כתובות דפים (slug → עסק)
+    match /slugs/{slug} {
+      allow get: if true;
+      allow create: if signedIn() && slug.matches('^[a-z0-9-]{3,30}$')
+        && (isAdmin() || getAfter(/databases/$(database)/documents/businesses/$(request.resource.data.bizId)).data.ownerUid == request.auth.uid);
+      allow delete: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow update: if false;
+    }
+
+    // מנהלים וצוות של עסק. מזהה המסמך: {bizId}_{email}
+    match /members/{mid} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.email == email())
+        || (signedIn() && isOwner(resource.data.bizId));
+      allow create: if signedIn() && mid == request.resource.data.bizId + '_' + request.resource.data.email
+        && (isAdmin() || getAfter(/databases/$(database)/documents/businesses/$(request.resource.data.bizId)).data.ownerUid == request.auth.uid);
+      allow delete: if isAdmin() || (signedIn() && isOwner(resource.data.bizId) && resource.data.role != 'owner');
+      allow update: if false;
+    }
+  }
+}

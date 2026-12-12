@@ -22,3 +22,8 @@ jobs:
         run: |
           npx -y firebase-tools@latest hosting:sites:create leni-anglit --project smart-intake-cfe72 --non-interactive || true
           npx -y firebase-tools@latest deploy --only hosting:leni-anglit --project smart-intake-cfe72 --non-interactive
+      # ניהול הזמן: מערכת תורים בפרויקט Firebase נפרד (nihul-hazman.web.app). כישלון כאן לא עוצר את שאר האתרים.
+      - name: Deploy Nihul Hazman
+        continue-on-error: true
+        working-directory: zman
+        run: npx -y firebase-tools@latest deploy --only hosting,firestore:rules --project nihul-hazman --non-interactive

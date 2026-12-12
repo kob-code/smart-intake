@@ -10,7 +10,8 @@
         "**/node_modules/**",
         "README.md",
         "CLAUDE.md",
-        "tests/**"
+        "tests/**",
+        "zman/**"
       ],
       "headers": [
         {

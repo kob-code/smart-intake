@@ -1,0 +1,19 @@
+{
+  "name": "ניהול הזמן",
+  "short_name": "ניהול הזמן",
+  "description": "יומן תורים לבעלי מקצוע",
+  "lang": "he",
+  "dir": "rtl",
+  "id": "/",
+  "start_url": "/#cal",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F1F4F8",
+  "theme_color": "#24507A",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
