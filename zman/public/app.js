@@ -88,14 +88,38 @@ onAuthStateChanged(auth, async (user) => {
   if (!user) return renderWelcome();
   st.isAdmin = ADMINS.includes((user.email || "").toLowerCase());
   try { await loadBizList(); } catch (e) { console.error(e); root.innerHTML = `<div class="welcome"><div class="box"><h2>אין חיבור כרגע</h2><p class="muted">נסו לרענן בעוד רגע.</p></div></div>`; return; }
-  const last = localStorage.getItem("zman-biz");
-  const pick = st.bizList.find((b) => b.id === last) || st.bizList[0];
-  if (pick) return openBiz(pick.id);
-  if (st.isAdmin) { st.view = "admin"; return renderShell(); }
-  renderWizard();
+  route();
 });
 
-function cleanup() { st.unsub?.(); st.unsub = null; st.unsubSeen?.(); st.unsubSeen = null; st.range = null; st.appts = []; st.unseen = []; st.all = null; st.firstSeen = true; }
+// לאן להיכנס: העסק האחרון שלך, אחרת מסך הניהול (למנהל), אחרת פתיחת עסק
+function route() {
+  const last = localStorage.getItem("zman-biz");
+  const pick = st.bizList.find((b) => b.id === last) || (!st.isAdmin && st.bizList[0]);
+  if (pick) return openBiz(pick.id);
+  if (st.isAdmin || st.bizList.length) return exitBiz();
+  renderWizard();
+}
+
+// יציאה מהעסק (בלי להתנתק מגוגל): חזרה למסך הניהול או לרשימת העסקים
+function exitBiz(msg) {
+  cleanup();
+  st.biz = null; st.role = null;
+  localStorage.removeItem("zman-biz");
+  applyTheme("minimal");
+  if (st.isAdmin) { st.view = "admin"; history.replaceState(null, "", "#admin"); renderShell(); }
+  else renderPicker();
+  if (msg) toast(msg);
+}
+function renderPicker() {
+  root.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="mark">${icon("star", 22)}</span><span><b>ניהול הזמן</b><small>${esc(st.user.email)}</small></span></div><button class="icon-btn" id="pOut" aria-label="התנתקות מגוגל">${ic("out")}</button></header>
+    <main class="view" style="padding-bottom:40px"><h1>העסקים שלי</h1><div class="list">${st.bizList.map((b) => { const p = profession(b.profession); return `<button class="item" data-b="${b.id}"><span class="av">${icon(p.icon, 20)}</span><span class="grow"><b>${esc(b.name)}</b><small>${esc(p.name)} · ${b._role === "owner" ? "בעלים" : "מנהל/ת"}</small></span></button>`; }).join("")}</div>
+    <button class="btn ghost" id="pNew" style="margin-top:16px">${ic("plus", 18)} פתיחת עסק חדש</button></main></div>`;
+  $$("[data-b]").forEach((b) => b.onclick = () => openBiz(b.dataset.b));
+  $("#pNew").onclick = () => renderWizard();
+  $("#pOut").onclick = () => logout();
+}
+
+function cleanup() { st.unsubBiz?.(); st.unsubBiz = null; st.unsub?.(); st.unsub = null; st.unsubSeen?.(); st.unsubSeen = null; st.range = null; st.appts = []; st.unseen = []; st.all = null; st.firstSeen = true; }
 
 async function loadBizList() {
   const uid = st.user.uid, email = (st.user.email || "").toLowerCase();
@@ -114,17 +138,26 @@ async function loadBizList() {
 async function openBiz(id) {
   cleanup();
   const snap = await getDoc(doc(db, "businesses", id));
-  if (!snap.exists()) { toast("העסק לא נמצא"); return; }
+  if (!snap.exists()) { st.bizList = st.bizList.filter((b) => b.id !== id); return exitBiz("העסק הזה כבר לא קיים"); }
   st.biz = { id, ...snap.data() };
   st.biz.hours = hoursFromStore(st.biz.hours);
   const known = st.bizList.find((b) => b.id === id);
   st.role = known?._role || (st.isAdmin ? "admin" : "manager");
   if (st.biz.ownerUid === st.user.uid) st.role = "owner";
-  localStorage.setItem("zman-biz", id);
+  if (known) localStorage.setItem("zman-biz", id); else localStorage.removeItem("zman-biz");
   applyTheme(st.biz.theme);
   watchUnseen();
-  st.view = (location.hash.slice(1) || "cal");
-  if (st.view === "admin" && !st.isAdmin) st.view = "cal";
+  // מעקב חי אחרי העסק: אישור מנהל מתעדכן מיד, ואם העסק נמחק יוצאים ממנו
+  st.unsubBiz = onSnapshot(doc(db, "businesses", id), (d) => {
+    if (!st.biz || st.biz.id !== id) return;
+    if (!d.exists()) { st.bizList = st.bizList.filter((b) => b.id !== id); return exitBiz("העסק נמחק"); }
+    const prev = st.biz.status;
+    Object.assign(st.biz, d.data(), { hours: hoursFromStore(d.data().hours) });
+    if (d.data().status !== prev) renderShell();
+  }, () => {});
+  st.view = location.hash.slice(1);
+  if (!["cal", "clients", "reports", "settings"].includes(st.view)) st.view = "cal";
+  history.replaceState(null, "", "#" + st.view);
   renderShell();
 }
 const canEditSettings = () => st.role === "owner" || st.isAdmin;
@@ -139,6 +172,7 @@ function renderShell() {
     <header class="topbar">
       <div class="brand">${b ? `<span class="mark">${icon(p.icon, 22)}</span><span class="grow"><b>${esc(b.name)}</b><small>${esc(p.name)}${st.role === "manager" ? " · מנהל/ת" : st.role === "admin" ? " · צפיית מנהל מערכת" : ""}</small></span>`
         : `<span class="mark">${icon("star", 22)}</span><span><b>ניהול הזמן</b><small>מנהל מערכת</small></span>`}</div>
+      ${b && (st.isAdmin || st.bizList.length > 1 || !st.bizList.some((x) => x.id === b.id)) ? `<button class="btn sm quiet" id="exitBiz" aria-label="יציאה מהעסק">${ic("out", 16)} יציאה</button>` : ""}
       ${b ? `<button class="icon-btn" id="shareBtn" aria-label="שיתוף קישור ההזמנה">${ic("share")}</button>
       <button class="icon-btn" id="bellBtn" aria-label="התראות">${ic("bell")}<span class="badge ${st.unseen.length ? "" : "hidden"}" id="bellBadge">${st.unseen.length}</span></button>` : ""}
     </header>
@@ -146,8 +180,9 @@ function renderShell() {
     <main class="view" id="view"></main>
     <nav class="tabbar" aria-label="ניווט">${tabs.map(([id, n, i]) => `<button data-tab="${id}" ${st.view === id ? 'aria-current="page"' : ""}>${ic(i)}<span>${n}</span></button>`).join("")}</nav>
   </div>`;
-  $$(".tabbar button").forEach((x) => x.onclick = () => go(x.dataset.tab));
+  $$(".tabbar button").forEach((x) => x.onclick = () => (x.dataset.tab === "admin" && st.biz ? exitBiz() : go(x.dataset.tab)));
   $("#shareBtn") && ($("#shareBtn").onclick = shareSheet);
+  $("#exitBiz") && ($("#exitBiz").onclick = () => exitBiz());
   $("#bellBtn") && ($("#bellBtn").onclick = bellSheet);
   renderView();
 }
@@ -717,10 +752,11 @@ function renderSettings(v) {
       <div id="installBox" class="hidden" style="margin-top:12px"><button class="btn" id="installBtn">התקנת האפליקציה בטלפון</button></div></section>
     <section class="card"><h2>חשבון</h2><p class="muted" style="margin-top:0">${esc(st.user.email)}</p>
       ${st.bizList.length > 1 || st.isAdmin ? `<label class="f"><span>מעבר לעסק אחר</span><select class="in" id="bizSw">${st.bizList.map((x) => `<option value="${x.id}" ${x.id === b.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}${!st.bizList.some((x) => x.id === b.id) ? `<option selected>${esc(b.name)} (צפיית מנהל)</option>` : ""}</select></label>` : ""}
-      <div class="row wrap" style="margin-top:10px"><button class="btn ghost" id="logoutB">${ic("out", 18)} יציאה</button>${st.isAdmin || !st.bizList.some((x) => x._role === "owner") ? `<button class="btn quiet" id="newBiz">פתיחת עסק חדש</button>` : ""}</div></section>
+      <div class="row wrap" style="margin-top:10px">${st.isAdmin || st.bizList.length > 1 ? `<button class="btn quiet" id="leaveB">יציאה מהעסק</button>` : ""}<button class="btn ghost" id="logoutB">${ic("out", 18)} התנתקות מגוגל</button>${st.isAdmin || !st.bizList.some((x) => x._role === "owner") ? `<button class="btn quiet" id="newBiz">פתיחת עסק חדש</button>` : ""}</div></section>
   </div>`;
   $("#sShare").onclick = shareSheet;
   $("#logoutB").onclick = () => { localStorage.removeItem("zman-biz"); logout(); };
+  $("#leaveB") && ($("#leaveB").onclick = () => exitBiz());
   $("#newBiz") && ($("#newBiz").onclick = () => renderWizard());
   $("#bizSw") && ($("#bizSw").onchange = (e) => openBiz(e.target.value));
   $("#notifBtn").onclick = async () => { if (!("Notification" in window)) return toast("הדפדפן הזה לא תומך בהתראות"); const p = await Notification.requestPermission(); toast(p === "granted" ? "ההתראות הופעלו" : "ההתראות לא אושרו בדפדפן"); renderSettings(v); };
@@ -793,7 +829,7 @@ function renderWizard() {
   const W = { step: 0, prof: null, theme: null, name: "", about: "", phone: "", address: "", slug: "", hours: JSON.parse(JSON.stringify(DEFAULT_HOURS)), services: null };
   const steps = ["מקצוע", "עיצוב", "פרטים", "שעות", "שירותים"];
   root.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="mark">${icon("star", 22)}</span><span><b>ניהול הזמן</b><small>פתיחת עסק חדש</small></span></div><button class="icon-btn" id="wOut" aria-label="יציאה">${ic("out")}</button></header><main class="view"><div class="wizard" id="wz"></div></main></div>`;
-  $("#wOut").onclick = () => (st.biz ? openBiz(st.biz.id) : logout());
+  $("#wOut").onclick = () => (st.bizList.length || st.isAdmin ? route() : logout());
   const el = $("#wz");
   const draw = () => {
     let h = `<div class="steps">${steps.map((_, i) => `<i class="${i <= W.step ? "on" : ""}"></i>`).join("")}</div>`;
@@ -920,13 +956,14 @@ async function renderAdmin(v) {
           <button class="btn sm danger" data-del="${b.id}">${ic("trash", 16)} מחיקה</button>
           <a class="btn sm ghost" href="/b/${esc(b.slug)}?preview" target="_blank" rel="noopener">הדף</a>
         </span></div>`; }).join("") || `<p class="muted">אין עסקים כאן.</p>`}</div>
-      <div style="margin-top:20px">${!st.bizList.length ? `<button class="btn ghost" id="admNew">פתיחת עסק משלי</button>` : ""} <button class="btn ghost" id="admOut">${ic("out", 18)} יציאה</button></div>`;
+      <div style="margin-top:20px">${st.bizList.length ? `<h3>העסקים שלי</h3><div class="row wrap" style="margin-bottom:12px">${st.bizList.map((x) => `<button class="btn sm quiet" data-mine="${x.id}">${esc(x.name)}</button>`).join("")}</div>` : ""}<button class="btn ghost" id="admNew">פתיחת עסק משלי</button> <button class="btn ghost" id="admOut">${ic("out", 18)} התנתקות מגוגל</button></div>`;
     $$("[data-f]").forEach((x) => x.onclick = () => draw(x.dataset.f));
     $$("[data-ok]").forEach((x) => x.onclick = async () => { await updateDoc(doc(db, "businesses", x.dataset.ok), { status: "active", approvedAt: Date.now() }); biz.find((b) => b.id === x.dataset.ok).status = "active"; toast("העסק אושר ופתוח להזמנות"); draw(filter); });
     $$("[data-block]").forEach((x) => x.onclick = async () => { if (x.dataset.sure !== "1") { x.dataset.sure = "1"; x.textContent = "בטוח?"; return; } await updateDoc(doc(db, "businesses", x.dataset.block), { status: "blocked" }); biz.find((b) => b.id === x.dataset.block).status = "blocked"; toast("העסק הושהה"); draw(filter); });
     $$("[data-enter]").forEach((x) => x.onclick = () => openBiz(x.dataset.enter));
     $$("[data-del]").forEach((x) => x.onclick = () => deleteBizSheet(biz.find((b) => b.id === x.dataset.del), () => { biz = biz.filter((b) => b.id !== x.dataset.del); draw(filter); }));
     $("#admNew") && ($("#admNew").onclick = () => renderWizard());
+    $$("[data-mine]").forEach((x) => x.onclick = () => openBiz(x.dataset.mine));
     $("#admOut").onclick = () => logout();
   };
   draw(pend.length ? "pending" : "all");
